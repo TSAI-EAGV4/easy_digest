@@ -22,12 +22,17 @@ export async function launch(): Promise<{ context: BrowserContext; sw: Worker }>
 /** Simulate a toolbar click on the page's tab. */
 export async function toggle(sw: Worker, page: Page) {
   await page.bringToFront();
-  const url = page.url();
-  return sw.evaluate(async (u) => {
-    const tabs = await chrome.tabs.query({});
-    const tab = tabs.find((t) => t.url === u) ?? tabs[0];
+  return sw.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     return (globalThis as any).easyDigestToggle(tab);
-  }, url);
+  });
+}
+
+export async function activeBadge(sw: Worker): Promise<string> {
+  return sw.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return chrome.action.getBadgeText({ tabId: tab.id });
+  });
 }
 
 export function overlay(page: Page) {

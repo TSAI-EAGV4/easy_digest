@@ -12,9 +12,8 @@ export function normalizeUrl(raw: string): string {
       .sort(([a], [b]) => a.localeCompare(b));
     u.search = '';
     for (const [k, v] of kept) u.searchParams.append(k, v);
-    let s = u.toString();
-    if (s.endsWith('/') && u.pathname !== '/') s = s.slice(0, -1);
-    return s;
+    if (u.pathname.length > 1 && u.pathname.endsWith('/')) u.pathname = u.pathname.slice(0, -1);
+    return u.toString();
   } catch {
     return raw;
   }

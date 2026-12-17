@@ -2,6 +2,7 @@
 // All OpenAI calls happen here, so the key never reaches the page.
 
 import type { Request, ResponseMap } from '../shared/messages';
+import { clearCache, getCached, putDeep, putDigest } from './cache';
 import { runDeepen, runDigest } from './digest';
 import { listModels, stats } from './openai';
 import { apiKeyFor, getSettings, saveSettings } from './settings';
@@ -15,13 +16,20 @@ async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'digest': {
       const settings = await getSettings();
+      if (!msg.force) {
+        const hit = await getCached(msg.page, settings.model);
+        if (hit) return { ok: true, data: { digest: hit.digest, deep: hit.deep, cached: true, model: hit.model } };
+      }
       const r = await runDigest(msg.page, settings);
       if (!r.ok) return r;
+      await putDigest(msg.page, settings.model, r.data);
       return { ok: true, data: { digest: r.data, deep: {}, cached: false, model: settings.model } };
     }
     case 'deepen': {
       const settings = await getSettings();
-      return runDeepen(msg.page, msg.digest, msg.level, msg.ids, settings);
+      const r = await runDeepen(msg.page, msg.digest, msg.level, msg.ids, settings);
+      if (r.ok) await putDeep(msg.page, settings.model, r.data);
+      return r;
     }
     case 'getSettings':
       return { settings: await getSettings(), hasEnvKey: !!__OPENAI_API_KEY__ };
@@ -31,7 +39,7 @@ async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
     case 'listModels':
       return listModels(apiKeyFor(await getSettings()));
     case 'clearCache':
-      return { ok: true, removed: 0 };
+      return { ok: true, removed: await clearCache() };
     case 'openOptions':
       await chrome.runtime.openOptionsPage();
       return { ok: true };
