@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
-import { DEFAULT_SETTINGS, type Effort, type Settings as SettingsT } from '../shared/types';
+import { DEFAULT_SETTINGS, type Effort, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
 
 const CUSTOM = '__custom__';
 const EFFORTS: Effort[] = ['low', 'medium', 'high'];
+const THEMES: Array<{ value: ThemeChoice; label: string }> = [
+  { value: 'auto', label: 'Match page' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
-export function Settings(props: { onDone?: () => void }) {
+export function Settings(props: {
+  onDone?: () => void;
+  /** Called when the theme choice changes, before saving, for a live preview. */
+  onThemePreview?: (t: ThemeChoice) => void;
+  onSaved?: (s: SettingsT) => void;
+}) {
   const [settings, setSettings] = useState<SettingsT | null>(null);
   const [hasEnvKey, setHasEnvKey] = useState(false);
   const [models, setModels] = useState<string[]>([]);
@@ -15,7 +25,7 @@ export function Settings(props: { onDone?: () => void }) {
 
   useEffect(() => {
     send({ type: 'getSettings' }).then((v) => {
-      setSettings(v.settings);
+      setSettings({ ...DEFAULT_SETTINGS, ...v.settings });
       setHasEnvKey(v.hasEnvKey);
       loadModels(v.settings.model);
     });
@@ -47,6 +57,7 @@ export function Settings(props: { onDone?: () => void }) {
     await send({ type: 'saveSettings', settings: next });
     setSettings(next);
     setStatus('Saved');
+    props.onSaved?.(next);
     if (!models.includes(next.model)) setModels([next.model, ...models]);
     setCustom(false);
   };
@@ -106,6 +117,38 @@ export function Settings(props: { onDone?: () => void }) {
           ))}
         </div>
         <p class="ed-field-help">Higher effort thinks longer: better digests, slower replies. Medium is the default.</p>
+        <label class="ed-check">
+          <input
+            type="checkbox"
+            data-testid="fast-first-view"
+            checked={settings.fastFirstView}
+            onChange={(e) => update({ fastFirstView: (e.target as HTMLInputElement).checked })}
+          />
+          <span>
+            <b>Fast first view</b> — write the default view with low reasoning so it appears in a few seconds. The
+            other levels still use the effort above.
+          </span>
+        </label>
+      </div>
+
+      <div class="ed-field">
+        <label>Theme</label>
+        <div class="ed-segment" role="group" aria-label="Theme">
+          {THEMES.map((t) => (
+            <button
+              key={t.value}
+              aria-pressed={settings.theme === t.value}
+              data-testid={`theme-${t.value}`}
+              onClick={() => {
+                update({ theme: t.value });
+                props.onThemePreview?.(t.value);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <p class="ed-field-help">"Match page" picks light or dark from the page you're reading.</p>
       </div>
 
       <div class="ed-field">

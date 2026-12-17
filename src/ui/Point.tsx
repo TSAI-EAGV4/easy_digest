@@ -1,4 +1,4 @@
-import type { AppError, DeepPoint, DigestPoint, Level } from '../shared/types';
+import { MAX_LEVEL, POINT_MIN_LEVEL, type AppError, type DeepPoint, type DigestPoint, type Level } from '../shared/types';
 import { IconReset, IconSource } from './icons';
 
 export interface PointProps {
@@ -6,31 +6,66 @@ export interface PointProps {
   index: number;
   level: Level;
   deep?: DeepPoint;
+  /** +2/+3 content is being generated. */
   loading: boolean;
   error?: AppError;
+  /** Levels -1/+1 for all points are still being generated in the background. */
+  levelsPending: boolean;
+  levelsError?: AppError;
   overridden: boolean;
   sourceFound: boolean;
+  /** The point is the current zoom target (hovered). */
+  target: boolean;
+  /** Ctrl/⌘ is held: zoom target is emphasised. */
+  zoomKey: boolean;
+  flash: boolean;
+  interactive: boolean;
+  zoomHint: string;
+  onZoom: (dir: 1 | -1) => void;
   onJump: () => void;
   onReset: () => void;
   onRetry: () => void;
+  onRetryLevels: () => void;
 }
 
 function Shimmer({ lines }: { lines: number }) {
   return (
-    <div aria-label="Going deeper…">
+    <div class="ed-shimmer" aria-label="Loading…">
       {Array.from({ length: lines }, (_, i) => (
-        <div class="ed-bar" style={{ width: `${i === lines - 1 ? 55 : 92 - i * 6}%` }} />
+        <div key={i} class="ed-bar" style={{ width: `${i === lines - 1 ? 55 : 92 - i * 6}%` }} />
       ))}
     </div>
   );
 }
 
-function Body({ point, level, deep, loading, error, onRetry }: PointProps) {
-  if (level <= -1) {
+function LevelsState({ pending, error, onRetry, lines }: { pending: boolean; error?: AppError; onRetry: () => void; lines: number }) {
+  if (error) {
     return (
+      <div class="ed-inline-error" role="alert">
+        <span>{error.message}</span>
+        <button class="ed-btn is-small" onClick={onRetry}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  return pending ? <Shimmer lines={lines} /> : null;
+}
+
+function Body(props: PointProps) {
+  const { point, level, deep, loading, error, onRetry } = props;
+  if (level <= -1) {
+    return point.gist ? (
       <p class="ed-point-line">
         <span class="ed-point-heading">{point.heading}:</span> {point.gist}
       </p>
+    ) : (
+      <>
+        <p class="ed-point-line">
+          <span class="ed-point-heading">{point.heading}</span>
+        </p>
+        <LevelsState pending={props.levelsPending} error={props.levelsError} onRetry={props.onRetryLevels} lines={1} />
+      </>
     );
   }
   if (level === 0) {
@@ -44,7 +79,14 @@ function Body({ point, level, deep, loading, error, onRetry }: PointProps) {
     return (
       <>
         <div class="ed-point-title">{point.heading}</div>
-        <p class="ed-point-text">{point.detail}</p>
+        {point.detail ? (
+          <p class="ed-point-text">{point.detail}</p>
+        ) : (
+          <>
+            <p class="ed-point-text">{point.summary}</p>
+            <LevelsState pending={props.levelsPending} error={props.levelsError} onRetry={props.onRetryLevels} lines={3} />
+          </>
+        )}
       </>
     );
   }
@@ -80,7 +122,7 @@ function Body({ point, level, deep, loading, error, onRetry }: PointProps) {
         </>
       ) : (
         <>
-          <p class="ed-point-text">{point.detail}</p>
+          <p class="ed-point-text">{point.detail || point.summary}</p>
           {loading && <Shimmer lines={level === 3 ? 4 : 3} />}
           {error && !loading && (
             <div class="ed-inline-error" role="alert">
@@ -96,43 +138,75 @@ function Body({ point, level, deep, loading, error, onRetry }: PointProps) {
   );
 }
 
+const fmt = (l: Level) => (l > 0 ? `+${l}` : `${l}`);
+
 export function Point(props: PointProps) {
-  const { point, index, level, overridden, sourceFound, onJump, onReset } = props;
+  const { point, index, level, overridden, sourceFound, target, zoomKey, flash, interactive } = props;
+  const cls = [
+    'ed-point',
+    overridden && 'is-zoomed',
+    target && 'is-target',
+    target && zoomKey && 'is-zoomkey',
+    flash && 'is-flash',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <li
-      class={`ed-point${overridden ? ' is-zoomed' : ''}`}
-      data-point-id={point.id}
-      data-level={level}
-      data-testid="point"
-    >
+    <li class={cls} data-point-id={point.id} data-level={level} data-testid="point">
       <span class="ed-num">
         {index + 1}
         {overridden && (
           <span class="ed-num-badge" data-testid="point-badge">
-            {level > 0 ? `+${level}` : level}
+            {fmt(level)}
           </span>
         )}
       </span>
-      <div class="ed-point-body ed-anim" key={`${level}-${props.deep ? 'd' : 'n'}`}>
+      <div class="ed-point-body ed-anim" key={`${level}-${props.deep ? 'd' : 'n'}-${point.detail ? 'l' : 'p'}`}>
         <Body {...props} />
       </div>
-      <div class="ed-point-actions">
-        {overridden && (
-          <button class="ed-icon-btn" title="Reset to the digest's level" aria-label="Reset this point" onClick={onReset}>
-            <IconReset />
+      {interactive && (
+        <div class="ed-point-tools" data-testid="point-tools" title={props.zoomHint}>
+          <button
+            class="ed-tool-btn"
+            data-testid="point-zoom-out"
+            aria-label={`Shorter: point ${index + 1}`}
+            title="Shorter"
+            disabled={level <= POINT_MIN_LEVEL}
+            onClick={() => props.onZoom(-1)}
+          >
+            −
           </button>
-        )}
-        <button
-          class="ed-icon-btn"
-          data-testid="jump"
-          title={sourceFound ? 'Show this on the page' : "Couldn't locate on page"}
-          aria-label="Show source on page"
-          disabled={!sourceFound}
-          onClick={onJump}
-        >
-          <IconSource />
-        </button>
-      </div>
+          <span class="ed-tool-level" data-testid="point-level">
+            {fmt(level)}
+          </span>
+          <button
+            class="ed-tool-btn"
+            data-testid="point-zoom-in"
+            aria-label={`Deeper: point ${index + 1}`}
+            title="Deeper"
+            disabled={level >= MAX_LEVEL}
+            onClick={() => props.onZoom(1)}
+          >
+            +
+          </button>
+          <span class="ed-tool-sep" />
+          {overridden && (
+            <button class="ed-tool-btn" title="Back to the article's level" aria-label="Reset this point" onClick={props.onReset}>
+              <IconReset />
+            </button>
+          )}
+          <button
+            class="ed-tool-btn"
+            data-testid="jump"
+            title={sourceFound ? 'Show this on the page' : "Couldn't locate on page"}
+            aria-label="Show source on page"
+            disabled={!sourceFound}
+            onClick={props.onJump}
+          >
+            <IconSource />
+          </button>
+        </div>
+      )}
     </li>
   );
 }

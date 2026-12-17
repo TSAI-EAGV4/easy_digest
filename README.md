@@ -28,13 +28,17 @@ Then change the depth:
 | Action | How |
 |---|---|
 | Zoom the whole digest | **+ / −** buttons (top right), the level dots, or the `+` / `-` keys |
-| Zoom one point | Hover it, then **pinch** or **Ctrl/⌘ + scroll** |
+| Zoom one point | Hover it (a box and a − / + toolbar appear), then **pinch**, **Ctrl/⌘ + scroll**, or click − / + |
+| Zoom with the gesture, whole article | Hover outside the points (a dashed "Whole article" box appears), then pinch or Ctrl/⌘ + scroll. Hold Ctrl/⌘ to see which box will zoom |
 | Read / scroll | Plain scroll — the page underneath never moves |
 | See it on the page | Hover a point → **source** icon. The page scrolls to the passage and highlights it |
 | Close | **✕**, **Esc**, or click the toolbar icon again |
 
-Also: estimated reading time per view, Copy as Markdown, Regenerate, light/dark mode, and a per-page
-cache so reopening a page is instant.
+Also: estimated reading time per view, Copy as Markdown, Regenerate, a theme that matches the page
+(light or dark, or forced in settings), and a per-page cache so reopening a page is instant.
+
+**Speed:** the default view streams in as it is written — first text in about 1–2 s, full view in about
+4–8 s on real pages. The other levels are prepared in the background right after.
 
 ## Setup
 
@@ -75,6 +79,9 @@ Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
 - **Model** — dropdown filled from the models your key can use (default `gpt-6-luna`), or a custom id
 - **Reasoning effort** — low / **medium** (default) / high
+- **Fast first view** — on by default: writes the default view with low effort so it shows in seconds;
+  the other levels and +2/+3 still use the effort above
+- **Theme** — **Match page** (default) / Light / Dark
 - **API key** — optional; overrides the key built in from `.env`
 - **Clear cached digests**
 
@@ -88,7 +95,8 @@ toolbar click ─▶ background worker ─▶ injects content script (activeTab)
                        │                    └─ jump-to-source (CSS Custom Highlight API)
                        │
                        ├─ OpenAI Responses API, streamed, strict JSON schema
-                       │    digest  → levels −3…+1 in one call
+                       │    core    → default view, streamed over a port and drawn as it arrives
+                       │    levels  → −3…−1 and +1, in the background right after
                        │    deepen  → +2 / +3 only for the points you zoom into
                        └─ cache in chrome.storage.local (URL + text hash + model, 50 pages)
 ```

@@ -1,45 +1,110 @@
-// The two model calls: digest (levels -3..+1) and deepen (+2/+3).
+// The model calls (SPEC §10):
+//   core   — level 0 only, streamed so the overlay fills in as the model writes
+//   levels — -3, -2, -1 and +1 for the same points, run in the background
+//   deepen — +2 / +3, only for the points someone zooms into
+//
+// Splitting the old single call this way cut time-to-first-view by more than half:
+// the first call writes ~3x fewer tokens, and the later calls reuse the same page
+// prefix, which OpenAI's prompt cache makes cheaper.
 
-import type { DeepLevel, DeepResult, Digest, PageInput, Result, Settings } from '../shared/types';
+import type {
+  DeepLevel,
+  DeepResult,
+  Digest,
+  DigestCore,
+  LevelsResult,
+  PageInput,
+  Result,
+  Settings,
+} from '../shared/types';
+import { parsePartialJson } from '../shared/partialJson';
 import { callStructured } from './openai';
-import { deepenPrompt, digestPrompt } from './prompts';
-import { deepenSchema, digestSchema } from './schema';
+import { corePrompt, deepenPrompt, levelsPrompt } from './prompts';
+import { coreSchema, deepenSchema, levelsSchema } from './schema';
 import { apiKeyFor } from './settings';
 
-/** Defensive clean-up: stable sequential ids, trimmed strings, exact counts. */
-export function sanitizeDigest(d: Digest, page: PageInput): Digest {
-  const t = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
-  return {
-    title: t(d.title) || page.title,
-    takeaway: t(d.takeaway),
-    three_bullets: (d.three_bullets ?? []).map(t).filter(Boolean).slice(0, 3),
-    overview_short: t(d.overview_short),
-    overview: t(d.overview),
-    points: (d.points ?? []).map((p, i) => ({
+const t = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
+const unquote = (s: string) => s.replace(/^["“]|["”]$/g, '');
+
+/** Turn a (possibly partial) core result into a Digest with empty level fields. */
+export function coreToDigest(core: Partial<DigestCore>, page: PageInput, partial = false): Digest {
+  const points = (core.points ?? [])
+    .filter((p) => p && t(p.heading))
+    .map((p, i) => ({
       id: `p${i + 1}`,
       heading: t(p.heading).replace(/:$/, ''),
-      gist: t(p.gist),
+      gist: '',
       summary: t(p.summary),
-      detail: t(p.detail),
-      source_quote: t(p.source_quote).replace(/^["“]|["”]$/g, ''),
-    })),
-    conclusion: t(d.conclusion),
+      detail: '',
+      source_quote: unquote(t(p.source_quote)),
+    }));
+  return {
+    title: t(core.title) || (partial ? '' : page.title),
+    takeaway: '',
+    three_bullets: [],
+    overview_short: '',
+    overview: t(core.overview),
+    points,
+    conclusion: t(core.conclusion),
     coverage_note: page.coveragePct < 100 ? `Covers the first ${page.coveragePct}% of the page.` : '',
   };
 }
 
-export async function runDigest(page: PageInput, settings: Settings): Promise<Result<Digest>> {
-  const { system, user } = digestPrompt(page);
-  const r = await callStructured<Digest>({
+/** Merge the levels call into the digest, matching points by id. */
+export function mergeLevels(digest: Digest, levels: LevelsResult): Digest {
+  const byId = new Map((levels.points ?? []).map((p) => [p.id, p]));
+  return {
+    ...digest,
+    takeaway: t(levels.takeaway),
+    three_bullets: (levels.three_bullets ?? []).map(t).filter(Boolean).slice(0, 3),
+    overview_short: t(levels.overview_short),
+    points: digest.points.map((p) => {
+      const l = byId.get(p.id);
+      return { ...p, gist: t(l?.gist) || p.heading, detail: t(l?.detail) || p.summary };
+    }),
+  };
+}
+
+export async function runCore(
+  page: PageInput,
+  settings: Settings,
+  onPartial?: (d: Digest) => void,
+): Promise<Result<Digest>> {
+  const { system, user } = corePrompt(page);
+  let last = 0;
+  const r = await callStructured<DigestCore>({
+    apiKey: apiKeyFor(settings),
+    model: settings.model,
+    effort: settings.fastFirstView ? 'low' : settings.effort,
+    system,
+    user,
+    schemaName: 'easydigest_core',
+    schema: coreSchema(page.wordCount),
+    onText: onPartial
+      ? (soFar) => {
+          const now = Date.now();
+          if (now - last < 120) return; // ~8 updates a second is plenty
+          last = now;
+          const partial = parsePartialJson<Partial<DigestCore>>(soFar);
+          if (partial) onPartial(coreToDigest(partial, page, true));
+        }
+      : undefined,
+  });
+  return r.ok ? { ok: true, data: coreToDigest(r.data, page) } : r;
+}
+
+export async function runLevels(page: PageInput, digest: Digest, settings: Settings): Promise<Result<Digest>> {
+  const { system, user } = levelsPrompt(page, digest);
+  const r = await callStructured<LevelsResult>({
     apiKey: apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
     system,
     user,
-    schemaName: 'easydigest_digest',
-    schema: digestSchema(page.wordCount),
+    schemaName: 'easydigest_levels',
+    schema: levelsSchema(digest.points.map((p) => p.id)),
   });
-  return r.ok ? { ok: true, data: sanitizeDigest(r.data, page) } : r;
+  return r.ok ? { ok: true, data: mergeLevels(digest, r.data) } : r;
 }
 
 export async function runDeepen(
@@ -62,7 +127,6 @@ export async function runDeepen(
     schema: deepenSchema(valid),
   });
   if (!r.ok) return r;
-  const t = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
   return {
     ok: true,
     data: {
@@ -73,7 +137,7 @@ export async function runDeepen(
           id: p.id,
           blocks: (p.blocks ?? []).map((b) => ({ heading: t(b.heading), text: t(b.text) })).filter((b) => b.text),
           figures: (p.figures ?? []).map(t).filter(Boolean),
-          quotes: (p.quotes ?? []).map(t).filter(Boolean).map((q) => q.replace(/^["“]|["”]$/g, '')),
+          quotes: (p.quotes ?? []).map(t).filter(Boolean).map(unquote),
         })),
     },
   };

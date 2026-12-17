@@ -1,5 +1,5 @@
 // Real-site check (SPEC §13): digests several live pages with the test build and
-// reports time, point count, how many sources can be located, and whether the
+// reports time to first content and to the full default view, the theme it chose, point count, how many sources can be located, and whether the
 // default format holds. Saves screenshots for visual review.
 //
 //   npm run build:test && node scripts/sites-check.mjs <outDir> [url ...]
@@ -16,6 +16,7 @@ const DEFAULT_SITES = [
   'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching',
   'https://www.anthropic.com/engineering/building-effective-agents',
   'https://lilianweng.github.io/posts/2023-06-23-agent/',
+  'https://github.blog/engineering/', // dark page
 ];
 
 const [outDir = 'site-check', ...urls] = process.argv.slice(2);
@@ -47,15 +48,20 @@ async function check(url, i) {
     });
     const ov = page.locator('[data-testid="overlay"]');
     await ov.waitFor({ timeout: 10_000 });
-    await page.waitForFunction(
-      () => {
-        const s = document.querySelector('easydigest-root')?.shadowRoot?.querySelector('[data-testid="overlay"]')?.getAttribute('data-status');
-        return s && s !== 'loading';
-      },
-      null,
-      { timeout: 200_000 },
-    );
-    row.seconds = Math.round((Date.now() - t0) / 1000);
+    const statusIs = (want) =>
+      page.waitForFunction(
+        (want) => {
+          const s = document.querySelector('easydigest-root')?.shadowRoot?.querySelector('[data-testid="overlay"]')?.getAttribute('data-status');
+          return s && want.includes(s);
+        },
+        want,
+        { timeout: 200_000 },
+      );
+    await statusIs(['streaming', 'ready', 'error', 'short', 'empty']);
+    row.firstS = +((Date.now() - t0) / 1000).toFixed(1);
+    await statusIs(['ready', 'error', 'short', 'empty']);
+    row.readyS = +((Date.now() - t0) / 1000).toFixed(1);
+    row.theme = await ov.getAttribute('data-theme');
     row.status = await ov.getAttribute('data-status');
     if (row.status !== 'ready') {
       row.note = (await page.getByTestId('notice').innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -72,6 +78,8 @@ async function check(url, i) {
       (await page.getByTestId('conclusion').count()) === 1;
     row.readingTime = await page.getByTestId('reading-time').innerText();
     await page.screenshot({ path: `${outDir}/${name}-level0.png` });
+    await page.getByTestId('levels-pending').waitFor({ state: 'detached', timeout: 200_000 });
+    row.allLevelsS = +((Date.now() - t0) / 1000).toFixed(1);
     return row;
   } catch (e) {
     row.status = 'failed';

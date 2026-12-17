@@ -1,5 +1,8 @@
 // JSON schemas for OpenAI structured outputs (SPEC §10). strict: true requires
 // every property to be listed in `required` and additionalProperties: false.
+//
+// The model writes properties in schema order, so the core schema is ordered for
+// streaming: title → overview → points → conclusion.
 
 /** How many points to ask for, scaled to page length (SPEC §4: 4–9 points). */
 export function pointRange(words: number): { min: number; max: number } {
@@ -11,23 +14,46 @@ export function pointRange(words: number): { min: number; max: number } {
 
 const str = (description: string) => ({ type: 'string', description });
 
-export function digestSchema(words: number) {
+/** Call 1 (fast, streamed): the default level-0 view only. */
+export function coreSchema(words: number) {
   const { min, max } = pointRange(words);
   return {
     type: 'object',
     additionalProperties: false,
-    required: [
-      'title',
-      'takeaway',
-      'three_bullets',
-      'overview_short',
-      'overview',
-      'points',
-      'conclusion',
-      'coverage_note',
-    ],
+    required: ['title', 'overview', 'points', 'conclusion'],
     properties: {
       title: str('Short, clear title for the page, in plain English.'),
+      overview: str('1 to 3 sentences giving an overview of the whole page.'),
+      points: {
+        type: 'array',
+        minItems: min,
+        maxItems: max,
+        description: `The key points of the page, in the order they appear. Between ${min} and ${max}.`,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['heading', 'summary', 'source_quote'],
+          properties: {
+            heading: str('2 to 6 words, title-like, no trailing colon.'),
+            summary: str('1 to 2 short sentences, under 35 words in total.'),
+            source_quote: str(
+              'A passage of 8 to 25 words copied EXACTLY, character for character, from the page text where this point is made.',
+            ),
+          },
+        },
+      },
+      conclusion: str('1 to 2 sentences: what the reader should take away or do.'),
+    },
+  };
+}
+
+/** Call 2 (background): levels -3, -2, -1 and +1 for the points from call 1. */
+export function levelsSchema(ids: string[]) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['takeaway', 'three_bullets', 'overview_short', 'points'],
+    properties: {
       takeaway: str('Level -3: the single most important idea, one sentence, under 30 words.'),
       three_bullets: {
         type: 'array',
@@ -37,34 +63,26 @@ export function digestSchema(words: number) {
         items: { type: 'string' },
       },
       overview_short: str('Level -1: one-sentence overview, under 25 words.'),
-      overview: str('Level 0+: 1 to 3 sentences giving an overview of the whole page.'),
       points: {
         type: 'array',
-        minItems: min,
-        maxItems: max,
-        description: `The key points of the page, in the order they appear. Between ${min} and ${max}.`,
+        minItems: ids.length,
+        maxItems: ids.length,
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['id', 'heading', 'gist', 'summary', 'detail', 'source_quote'],
+          required: ['id', 'gist', 'detail'],
           properties: {
-            id: str('p1, p2, p3 … in order.'),
-            heading: str('2 to 6 words, title-like, no trailing colon.'),
+            id: { type: 'string', enum: ids },
             gist: str('Level -1: under 10 words.'),
-            summary: str('Level 0: 1 to 2 short sentences, under 35 words in total.'),
-            detail: str('Level +1: a short paragraph of 3 to 5 sentences.'),
-            source_quote: str(
-              'A passage of 8 to 25 words copied EXACTLY, character for character, from the page text where this point is made.',
-            ),
+            detail: str('Level +1: a short paragraph of 3 to 5 sentences explaining the point.'),
           },
         },
       },
-      conclusion: str('1 to 2 sentences: what the reader should take away or do.'),
-      coverage_note: str('Empty string unless told the input was truncated.'),
     },
   };
 }
 
+/** Levels +2 / +3, on demand. */
 export function deepenSchema(ids: string[]) {
   return {
     type: 'object',

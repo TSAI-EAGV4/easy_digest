@@ -15,18 +15,25 @@ async function ctrlWheel(page: Page, target: Locator, deltaY: number) {
   await page.waitForTimeout(450); // one level per gesture: let the lock expire
 }
 
-test('digest, zoom levels, per-point zoom, deepen, jump to source, cache, close', async () => {
+test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cache, close', async () => {
   const { context, sw } = await launch();
   const page = await context.newPage();
   await page.goto(`${FIXTURES}/article.html`);
 
   // --- Open and digest ---
+  const t0 = Date.now();
   await toggle(sw, page);
   const ov = overlay(page);
   await expect(ov).toBeVisible();
   await expect(page.getByTestId('skeleton')).toBeVisible();
+  // The default view streams in: points appear while the model is still writing.
+  await expect(page.getByTestId('writing')).toBeVisible({ timeout: READY });
+  const firstContent = Date.now() - t0;
   await expect(ov).toHaveAttribute('data-status', 'ready', { timeout: READY });
-  expect(await apiCalls(sw)).toBe(1);
+  console.log(`first content ${firstContent} ms, default view ready ${Date.now() - t0} ms`);
+  // The other levels are written by a second call in the background.
+  await expect(page.getByTestId('levels-pending')).toHaveCount(0, { timeout: READY });
+  expect(await apiCalls(sw)).toBe(2);
 
   // --- Level 0 format: overview, numbered "Heading: 1–2 lines", conclusion ---
   await expect(page.getByTestId('overview')).not.toBeEmpty();
@@ -41,7 +48,7 @@ test('digest, zoom levels, per-point zoom, deepen, jump to source, cache, close'
   await expect(page.getByTestId('conclusion')).not.toBeEmpty();
   const headings = await page.locator('.ed-point-heading').allInnerTexts();
 
-  // --- Global levels -3..+1 come from the first call: no new requests ---
+  // --- Global levels -3..+1 come from those two calls: no new requests ---
   const label = page.getByTestId('level-label');
   const time = page.getByTestId('reading-time');
   const time0 = await time.innerText();
@@ -61,7 +68,7 @@ test('digest, zoom levels, per-point zoom, deepen, jump to source, cache, close'
   await expect(label).toContainText('+1');
   await expect(points.first().locator('.ed-point-text')).not.toBeEmpty();
   expect(await page.locator('.ed-point-title').allInnerTexts()).toEqual(headings.map((h) => h.replace(/:$/, '')));
-  expect(await apiCalls(sw)).toBe(1);
+  expect(await apiCalls(sw)).toBe(2);
 
   // Keyboard: "-" zooms out when the overlay has focus.
   await page.keyboard.press('-');
@@ -89,14 +96,14 @@ test('digest, zoom levels, per-point zoom, deepen, jump to source, cache, close'
   await ctrlWheel(page, p2, -100);
   await expect(p2).toHaveAttribute('data-level', '2');
   await expect(p2.locator('.ed-blocks')).toBeVisible({ timeout: READY }); // deepen call
-  expect(await apiCalls(sw)).toBe(2);
+  expect(await apiCalls(sw)).toBe(3);
   const blocks2 = await p2.locator('.ed-block').count();
   expect(blocks2).toBeGreaterThanOrEqual(2);
 
   await ctrlWheel(page, p2, -100);
   await expect(p2).toHaveAttribute('data-level', '3');
   await expect(p2.locator('.ed-blocks')).toBeVisible({ timeout: READY });
-  expect(await apiCalls(sw)).toBe(3);
+  expect(await apiCalls(sw)).toBe(4);
 
   // Back down: cached levels, no new calls.
   await ctrlWheel(page, p2, 100);
@@ -106,9 +113,27 @@ test('digest, zoom levels, per-point zoom, deepen, jump to source, cache, close'
   await ctrlWheel(page, p2, 100);
   await expect(p2).toHaveAttribute('data-level', '0');
   await expect(p2.getByTestId('point-badge')).toHaveCount(0);
-  expect(await apiCalls(sw)).toBe(3);
+  expect(await apiCalls(sw)).toBe(4);
 
-  // Ctrl + scroll away from points zooms the whole digest.
+  // --- Hover shows what a zoom would act on: a point box with its own − / + ---
+  await p2.hover();
+  await expect(p2).toHaveClass(/is-target/);
+  await expect(page.getByTestId('zoom-guide')).toContainText('Point 2');
+  await page.keyboard.down('Control');
+  await expect(p2).toHaveClass(/is-zoomkey/);
+  await page.keyboard.up('Control');
+  await p2.getByTestId('point-zoom-in').click();
+  await expect(p2).toHaveAttribute('data-level', '1');
+  await expect(p2.getByTestId('point-level')).toHaveText('+1');
+  await p2.getByTestId('point-zoom-out').click();
+  await expect(p2).toHaveAttribute('data-level', '0');
+
+  // Away from points the whole article is boxed, and Ctrl + scroll zooms it all.
+  const article = page.getByTestId('article');
+  await page.getByTestId('overview').hover();
+  await expect(article).toHaveClass(/is-target/);
+  await expect(p2).not.toHaveClass(/is-target/);
+  await expect(page.getByTestId('zoom-guide')).toContainText('Whole article');
   await ctrlWheel(page, page.getByTestId('overview'), 100);
   await expect(label).toContainText('-1');
   await ctrlWheel(page, page.getByTestId('overview'), -100);
@@ -119,7 +144,7 @@ test('digest, zoom levels, per-point zoom, deepen, jump to source, cache, close'
   await page.getByTestId('zoom-in').click();
   await expect(label).toContainText('+2');
   await expect(page.locator('.ed-point .ed-blocks')).toHaveCount(n, { timeout: READY });
-  expect(await apiCalls(sw)).toBe(4);
+  expect(await apiCalls(sw)).toBe(5);
   for (let i = 0; i < 2; i++) await page.getByTestId('zoom-out').click();
 
   // --- Jump to source ---

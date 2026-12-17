@@ -9,6 +9,7 @@ import {
   type Digest,
   type Level,
   type PageInput,
+  type ThemeChoice,
 } from '../shared/types';
 import {
   deepFor,
@@ -20,8 +21,9 @@ import {
   type PointLevels,
 } from '../shared/view';
 import { clampLevel } from '../shared/util';
+import { send } from '../shared/messages';
 import type { Api } from './api';
-import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, Mark } from './icons';
+import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
 import { Point } from './Point';
 import { Settings } from './Settings';
 import { levelLabel, ZoomControl } from './Zoom';
@@ -33,19 +35,22 @@ export interface PageHost {
   jump(quote: string): boolean;
   clearHighlight(): void;
   copy(text: string): Promise<boolean>;
+  /** The page's own look, measured when the overlay opened. */
+  pageTheme: 'light' | 'dark';
   isMac: boolean;
 }
 
-type Status = 'loading' | 'ready' | 'error' | 'short' | 'empty';
+type Status = 'loading' | 'streaming' | 'ready' | 'error' | 'short' | 'empty';
+type LevelsStatus = 'pending' | 'ready' | 'error';
+/** What a zoom gesture would change right now: a point id, the whole article, or nothing. */
+type Target = string | 'article' | null;
 
 const MIN_WORDS = 150;
-const HINT_KEY = 'easydigest:hintSeen';
 
 const STAGES = [
   { at: 0, text: 'Reading the page…' },
-  { at: 3000, text: 'Finding the key points…' },
-  { at: 12000, text: 'Writing your digest…' },
-  { at: 35000, text: 'Still thinking — long pages take a little longer…' },
+  { at: 2500, text: 'Finding the key points…' },
+  { at: 12000, text: 'Still thinking — long pages take a little longer…' },
 ];
 
 interface Loaded {
@@ -62,11 +67,18 @@ export interface AppProps {
   registerClose: (fn: () => void) => void;
 }
 
+export function resolveTheme(choice: ThemeChoice, pageTheme: 'light' | 'dark'): 'light' | 'dark' {
+  return choice === 'auto' ? pageTheme : choice;
+}
+
 export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   const [status, setStatus] = useState<Status>('loading');
   const [stage, setStage] = useState(0);
   const [page, setPage] = useState<PageInput | null>(null);
+  const [partial, setPartial] = useState<Digest | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
+  const [levels, setLevels] = useState<LevelsStatus>('pending');
+  const [levelsError, setLevelsError] = useState<AppError | undefined>();
   const [deep, setDeep] = useState<DeepCache>({});
   const [global, setGlobalLevel] = useState<Level>(0);
   const [pointLevels, setPointLevels] = useState<PointLevels>({});
@@ -77,20 +89,31 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   const [peek, setPeek] = useState(false);
   const [closing, setClosing] = useState(false);
   const [found, setFound] = useState<Record<string, boolean>>({});
-  const [hint, setHint] = useState(false);
   const [toast, setToast] = useState('');
+  const [target, setTarget] = useState<Target>(null);
+  const [zoomKey, setZoomKey] = useState(false);
+  const [flash, setFlash] = useState<Target>(null);
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>('auto');
+  const [themePreview, setThemePreview] = useState<ThemeChoice | null>(null);
+  const [elapsed, setElapsed] = useState(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const runId = useRef(0);
+  const stopStream = useRef<() => void>(() => {});
   const toastTimer = useRef<number>(0);
+  const flashTimer = useRef<number>(0);
+
+  const theme = resolveTheme(themePreview ?? themeChoice, host.pageTheme);
 
   // ---------- Loading the digest ----------
 
-  async function run(force: boolean, allowShort = false) {
+  function run(force: boolean, allowShort = false) {
     const id = ++runId.current;
+    stopStream.current();
     setView('digest');
     setError(null);
+    setPartial(null);
     setStatus('loading');
     setStage(0);
     let p: PageInput;
@@ -105,44 +128,88 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     if (p.wordCount === 0) return setStatus('empty');
     if (p.wordCount < MIN_WORDS && !allowShort) return setStatus('short');
 
-    const r = await api.digest(p, force);
-    if (id !== runId.current) return; // a newer run started
-    if (!r.ok) {
-      setError(r.error);
-      setStatus('error');
-      return;
-    }
-    setData({ digest: r.data.digest, model: r.data.model, cached: r.data.cached });
-    setDeep(r.data.deep ?? {});
-    setGlobalLevel(0);
-    setPointLevels({});
-    setPending({});
-    setDeepErrors({});
-    setStatus('ready');
-
-    // Which points can jump to their source? Checked after paint.
-    setTimeout(() => {
-      const f: Record<string, boolean> = {};
-      for (const pt of r.data.digest.points) f[pt.id] = host.canLocate(pt.source_quote);
-      setFound(f);
-    }, 0);
-
-    chrome.storage?.local.get(HINT_KEY).then((v) => {
-      if (!v[HINT_KEY]) setHint(true);
+    const live = () => id === runId.current;
+    stopStream.current = api.digest(p, force, {
+      onPartial(d) {
+        if (!live()) return;
+        setPartial(d);
+        if (d.overview || d.points.length) setStatus('streaming');
+      },
+      onCore(r) {
+        if (!live()) return;
+        setData({ digest: r.digest, model: r.model, cached: r.cached });
+        setPartial(null);
+        setDeep(r.deep ?? {});
+        setLevels(r.levelsReady ? 'ready' : 'pending');
+        setLevelsError(undefined);
+        setGlobalLevel(0);
+        setPointLevels({});
+        setPending({});
+        setDeepErrors({});
+        setStatus('ready');
+        // Which points can jump to their source? Checked after paint.
+        setTimeout(() => {
+          const f: Record<string, boolean> = {};
+          for (const pt of r.digest.points) f[pt.id] = host.canLocate(pt.source_quote);
+          setFound(f);
+        }, 0);
+      },
+      onLevels(d) {
+        if (!live()) return;
+        setData((cur) => (cur ? { ...cur, digest: d } : cur));
+        setLevels('ready');
+      },
+      onLevelsError(e) {
+        if (!live()) return;
+        setLevels('error');
+        setLevelsError(e);
+      },
+      onError(e) {
+        if (!live()) return;
+        setError(e);
+        setStatus('error');
+      },
     });
+  }
+
+  async function retryLevels() {
+    if (!data || !page) return;
+    const id = runId.current;
+    setLevels('pending');
+    setLevelsError(undefined);
+    const r = await api.levels(page, data.digest);
+    if (id !== runId.current) return;
+    if (r.ok) {
+      setData((cur) => (cur ? { ...cur, digest: r.data } : cur));
+      setLevels('ready');
+    } else {
+      setLevels('error');
+      setLevelsError(r.error);
+    }
   }
 
   useEffect(() => {
     run(false);
     rootRef.current?.focus();
+    send({ type: 'getSettings' })
+      .then((v) => setThemeChoice(v.settings.theme ?? 'auto'))
+      .catch(() => {});
+    return () => stopStream.current();
   }, []);
 
-  // Staged loading messages.
+  // Staged loading messages + elapsed seconds.
+  const busy = status === 'loading' || status === 'streaming';
   useEffect(() => {
-    if (status !== 'loading') return;
+    if (!busy) return;
+    const started = Date.now();
+    setElapsed(0);
+    const tick = window.setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
     const timers = STAGES.slice(1).map((s, i) => window.setTimeout(() => setStage(i + 1), s.at));
-    return () => timers.forEach(clearTimeout);
-  }, [status]);
+    return () => {
+      clearInterval(tick);
+      timers.forEach(clearTimeout);
+    };
+  }, [busy]);
 
   // ---------- Deepening (+2 / +3) ----------
 
@@ -182,10 +249,17 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
 
   // ---------- Zoom ----------
 
+  function pulse(t: Target) {
+    setFlash(t);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(null), 650);
+  }
+
   function setGlobal(l: number) {
     const next = clampLevel(l, MIN_LEVEL, MAX_LEVEL) as Level;
     setGlobalLevel(next);
     setPointLevels({});
+    pulse('article');
   }
 
   function zoomPoint(id: string, dir: 1 | -1) {
@@ -198,6 +272,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
       else copy[id] = next;
       return copy;
     });
+    pulse(id);
   }
 
   function resetPoint(id: string) {
@@ -206,11 +281,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
       delete copy[id];
       return copy;
     });
-  }
-
-  function dismissHint() {
-    setHint(false);
-    chrome.storage?.local.set({ [HINT_KEY]: true });
+    pulse(id);
   }
 
   // ---------- Closing / peek ----------
@@ -250,8 +321,8 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   }
 
   // Latest state for the native listeners below (registered once).
-  const latest = useRef({ global, status, view, peek, zoomPoint, setGlobal, close, unpeek, dismissHint, hint });
-  latest.current = { global, status, view, peek, zoomPoint, setGlobal, close, unpeek, dismissHint, hint };
+  const latest = useRef({ global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target });
+  latest.current = { global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target };
 
   useEffect(() => registerClose(() => latest.current.close()), []);
 
@@ -314,18 +385,31 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
       s.lockedAt = now;
       if (target && showsPoints(L.global)) L.zoomPoint(target, dir);
       else L.setGlobal(L.global + dir);
-      if (L.hint) L.dismissHint();
     }
 
     root.addEventListener('wheel', onWheel, { passive: false });
     return () => root.removeEventListener('wheel', onWheel);
   }, []);
 
-  // ---------- Keyboard: Esc closes, + / − zoom ----------
+  // ---------- Hover target: which box a zoom would act on ----------
+
+  function onPointerMove(e: PointerEvent) {
+    const path = e.composedPath();
+    const pointEl = path.find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset?.pointId);
+    const next: Target = pointEl?.dataset.pointId ?? 'article';
+    if (next !== latest.current.target) setTarget(next);
+  }
+
+  // ---------- Keyboard: Esc closes, + / − zoom, Ctrl/⌘ highlights the target ----------
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const L = latest.current;
+      if (e.key === 'Control' || e.key === 'Meta') {
+        setZoomKey(e.type === 'keydown');
+        return;
+      }
+      if (e.type !== 'keydown') return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -346,25 +430,37 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
         L.setGlobal(L.global - 1);
       }
     }
+    const blur = () => setZoomKey(false);
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKey, true);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
+      window.removeEventListener('blur', blur);
+    };
   }, []);
 
   // ---------- Render ----------
 
   const zoomedCount = Object.keys(pointLevels).length;
-  const title = data?.digest.title || page?.title || document.title || 'This page';
+  const shown = data?.digest ?? partial;
+  const title = shown?.title || page?.title || document.title || 'This page';
   const kbd = host.isMac ? '⌘' : 'Ctrl';
+  const ready = status === 'ready' && view === 'digest' && !!data;
+  const targetIndex =
+    data && target && target !== 'article' ? data.digest.points.findIndex((p) => p.id === target) : -1;
 
   return (
     <div
       ref={rootRef}
       tabIndex={-1}
       style={{ outline: 'none' }}
-      class={`ed ed-root${peek ? ' is-peek' : ''}${closing ? ' is-closing' : ''}`}
+      class={`ed ed-root${theme === 'dark' ? ' is-dark' : ''}${peek ? ' is-peek' : ''}${closing ? ' is-closing' : ''}`}
       data-testid="overlay"
       data-status={status}
       data-level={global}
+      data-theme={theme}
     >
       <div class="ed-backdrop" />
 
@@ -375,7 +471,8 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
               <Mark />
               EasyDigest
             </span>
-            <ZoomControl level={global} onChange={setGlobal} disabled={status !== 'ready' || view !== 'digest'} />
+            <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
+            <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
             <span class="ed-sep" />
             <button
               class="ed-icon-btn"
@@ -383,7 +480,10 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
               aria-label="Settings"
               title="Settings"
               aria-pressed={view === 'settings'}
-              onClick={() => setView(view === 'settings' ? 'digest' : 'settings')}
+              onClick={() => {
+                setThemePreview(null);
+                setView(view === 'settings' ? 'digest' : 'settings');
+              }}
             >
               <IconGear />
             </button>
@@ -417,15 +517,37 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           </div>
         </header>
 
-        <div class={`ed-body${hint ? ' has-hint' : ''}`} ref={bodyRef} data-testid="body">
-          <div class="ed-content">
-            {view === 'settings' ? (
-              <Settings onDone={() => setView('digest')} />
-            ) : status === 'loading' ? (
-              <Skeleton text={STAGES[stage].text} />
-            ) : status === 'error' && error ? (
+        <div
+          class="ed-body"
+          ref={bodyRef}
+          data-testid="body"
+          onPointerMove={ready ? onPointerMove : undefined}
+          onPointerLeave={() => setTarget(null)}
+        >
+          {view === 'settings' ? (
+            <div class="ed-content">
+              <Settings
+                onDone={() => {
+                  setThemePreview(null);
+                  setView('digest');
+                }}
+                onThemePreview={setThemePreview}
+                onSaved={(s) => {
+                  setThemeChoice(s.theme);
+                  setThemePreview(null);
+                }}
+              />
+            </div>
+          ) : status === 'loading' ? (
+            <div class="ed-content">
+              <Skeleton text={STAGES[stage].text} elapsed={elapsed} />
+            </div>
+          ) : status === 'error' && error ? (
+            <div class="ed-content">
               <ErrorNotice error={error} onRetry={() => run(false)} onSettings={() => setView('settings')} />
-            ) : status === 'short' ? (
+            </div>
+          ) : status === 'short' ? (
+            <div class="ed-content">
               <Notice
                 icon={<IconLeaf />}
                 title="This page is already short"
@@ -436,7 +558,9 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
                   </button>
                 }
               />
-            ) : status === 'empty' ? (
+            </div>
+          ) : status === 'empty' ? (
+            <div class="ed-content">
               <Notice
                 icon={<IconAlert />}
                 title="Couldn't find readable text"
@@ -447,17 +571,45 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
                   </button>
                 }
               />
-            ) : data ? (
+            </div>
+          ) : shown ? (
+            <div
+              class={[
+                'ed-content',
+                'ed-article',
+                ready && target === 'article' && 'is-target',
+                ready && target === 'article' && zoomKey && 'is-zoomkey',
+                flash === 'article' && 'is-flash',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              data-testid="article"
+            >
+              {ready && (
+                <span class="ed-article-tag" aria-hidden="true">
+                  Whole article · {levelLabel(global)}
+                </span>
+              )}
               <DigestBody
-                digest={data.digest}
-                global={global}
+                digest={shown}
+                streaming={status === 'streaming'}
+                global={status === 'ready' ? global : 0}
                 pointLevels={pointLevels}
                 deep={deep}
                 pending={pending}
                 deepErrors={deepErrors}
                 found={found}
+                levels={levels}
+                levelsError={levelsError}
+                target={ready ? target : null}
+                zoomKey={zoomKey}
+                flash={flash}
+                interactive={ready}
+                zoomHint={`Zoom this point: pinch or ${kbd} + scroll, or use − / +`}
+                onZoom={zoomPoint}
                 onJump={jump}
                 onReset={resetPoint}
+                onRetryLevels={retryLevels}
                 onRetry={(level, id) =>
                   setDeepErrors((e) => {
                     const n = { ...e };
@@ -466,11 +618,36 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
                   })
                 }
               />
-            ) : null}
-          </div>
+              {status === 'streaming' && (
+                <div class="ed-status is-inline" role="status" data-testid="writing">
+                  <span class="ed-spinner" />
+                  Writing…{' '}
+                  {shown.points.length > 0 &&
+                    `${shown.points.length} point${shown.points.length > 1 ? 's' : ''} so far`}
+                </div>
+              )}
+            </div>
+          ) : null}
         </div>
 
-        {view === 'digest' && status === 'ready' && data && (
+        {ready && (
+          <div class={`ed-guide${zoomKey ? ' is-active' : ''}`} data-testid="zoom-guide" aria-live="polite">
+            <IconZoom />
+            {targetIndex >= 0 ? (
+              <span>
+                <b>Point {targetIndex + 1}</b> · pinch or <kbd>{kbd}</kbd> + scroll to zoom only this point, or use
+                its − / +
+              </span>
+            ) : (
+              <span>
+                <b>Whole article</b> · pinch or <kbd>{kbd}</kbd> + scroll, or − / + at the top. Hover a point to zoom
+                just that point.
+              </span>
+            )}
+          </div>
+        )}
+
+        {ready && (
           <footer class="ed-footer">
             <button class="ed-btn is-small" data-testid="copy" onClick={copyMarkdown}>
               <IconCopy /> Copy as Markdown
@@ -479,22 +656,13 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
               <IconRefresh /> Regenerate
             </button>
             <span class="ed-footer-meta" data-testid="model-meta">
-              {data.model}
-              {data.cached ? ' · from cache' : ''}
+              {levels === 'pending' && <span data-testid="levels-pending">preparing other levels… · </span>}
+              {data!.model}
+              {data!.cached ? ' · from cache' : ''}
             </span>
           </footer>
         )}
 
-        {hint && status === 'ready' && view === 'digest' && !toast && (
-          <div class="ed-hint" role="note" data-testid="hint">
-            <span>
-              Tip: pinch or <kbd>{kbd}</kbd> + scroll on any point to go deeper
-            </span>
-            <button aria-label="Dismiss tip" onClick={dismissHint}>
-              <IconClose />
-            </button>
-          </div>
-        )}
         {toast && (
           <div class="ed-toast" role="status" data-testid="toast">
             {toast}
@@ -513,22 +681,53 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
 
 function DigestBody(props: {
   digest: Digest;
+  streaming: boolean;
   global: Level;
   pointLevels: PointLevels;
   deep: DeepCache;
   pending: Record<string, true>;
   deepErrors: Record<string, AppError>;
   found: Record<string, boolean>;
+  levels: LevelsStatus;
+  levelsError?: AppError;
+  target: Target;
+  zoomKey: boolean;
+  flash: Target;
+  interactive: boolean;
+  zoomHint: string;
+  onZoom: (id: string, dir: 1 | -1) => void;
   onJump: (id: string, quote: string) => void;
   onReset: (id: string) => void;
   onRetry: (level: Level, id: string) => void;
+  onRetryLevels: () => void;
 }) {
-  const { digest, global, pointLevels, deep, pending, deepErrors, found } = props;
+  const { digest, global, pointLevels, deep, pending, deepErrors, found, levels } = props;
+  const levelsPending = levels === 'pending';
+  const levelsError = levels === 'error' ? props.levelsError : undefined;
+
+  const waitingForLevels = (lines: number) =>
+    levelsError ? (
+      <div class="ed-inline-error" role="alert">
+        <span>{levelsError.message}</span>
+        <button class="ed-btn is-small" onClick={props.onRetryLevels}>
+          Retry
+        </button>
+      </div>
+    ) : (
+      <div class="ed-shimmer" data-testid="levels-shimmer">
+        <div class="ed-status is-inline">
+          <span class="ed-spinner" /> Preparing this level…
+        </div>
+        {Array.from({ length: lines }, (_, i) => (
+          <div key={i} class="ed-bar" style={{ width: `${90 - i * 12}%` }} />
+        ))}
+      </div>
+    );
 
   if (global === -3) {
     return (
       <div class="ed-anim" key="l-3" data-testid="takeaway">
-        <p class="ed-takeaway">{digest.takeaway}</p>
+        {digest.takeaway ? <p class="ed-takeaway">{digest.takeaway}</p> : waitingForLevels(2)}
         <Coverage note={digest.coverage_note} />
       </div>
     );
@@ -536,21 +735,28 @@ function DigestBody(props: {
   if (global === -2) {
     return (
       <div class="ed-anim" key="l-2">
-        <ul class="ed-bullets" data-testid="bullets">
-          {digest.three_bullets.map((b, i) => (
-            <li key={i}>{b}</li>
-          ))}
-        </ul>
+        {digest.three_bullets.length ? (
+          <ul class="ed-bullets" data-testid="bullets">
+            {digest.three_bullets.map((b, i) => (
+              <li key={i}>{b}</li>
+            ))}
+          </ul>
+        ) : (
+          waitingForLevels(3)
+        )}
         <Coverage note={digest.coverage_note} />
       </div>
     );
   }
 
+  const overview = global === -1 ? digest.overview_short || digest.overview : digest.overview;
   return (
-    <div class="ed-anim" key={`l${global}`}>
-      <p class="ed-overview" data-testid="overview">
-        {global === -1 ? digest.overview_short : digest.overview}
-      </p>
+    <div class={props.streaming ? '' : 'ed-anim'} key={`l${global}`}>
+      {overview && (
+        <p class="ed-overview" data-testid="overview">
+          {overview}
+        </p>
+      )}
       <ol class="ed-points" data-testid="points">
         {digest.points.map((p, i) => {
           const level = effectiveLevel(p.id, global, pointLevels);
@@ -564,11 +770,20 @@ function DigestBody(props: {
               deep={deepFor(deep, level, p.id)}
               loading={!!pending[key]}
               error={deepErrors[key]}
+              levelsPending={levelsPending}
+              levelsError={levelsError}
               overridden={pointLevels[p.id] !== undefined}
               sourceFound={found[p.id] !== false}
+              target={props.target === p.id}
+              zoomKey={props.zoomKey}
+              flash={props.flash === p.id}
+              interactive={props.interactive}
+              zoomHint={props.zoomHint}
+              onZoom={(dir) => props.onZoom(p.id, dir)}
               onJump={() => props.onJump(p.id, p.source_quote)}
               onReset={() => props.onReset(p.id)}
               onRetry={() => props.onRetry(level, p.id)}
+              onRetryLevels={props.onRetryLevels}
             />
           );
         })}
@@ -588,12 +803,13 @@ function Coverage({ note }: { note: string }) {
   return note ? <p class="ed-coverage">{note}</p> : null;
 }
 
-function Skeleton({ text }: { text: string }) {
+function Skeleton({ text, elapsed }: { text: string; elapsed: number }) {
   return (
     <div class="ed-skeleton" data-testid="skeleton" aria-busy="true">
       <div class="ed-status" role="status">
         <span class="ed-spinner" />
         {text}
+        {elapsed >= 3 && <span class="ed-elapsed">{elapsed}s</span>}
       </div>
       <div class="ed-bar" style={{ width: '96%' }} />
       <div class="ed-bar" style={{ width: '90%' }} />
@@ -611,7 +827,13 @@ function Skeleton({ text }: { text: string }) {
   );
 }
 
-function Notice(props: { icon: preact.ComponentChildren; title: string; text: string; actions?: preact.ComponentChildren; error?: boolean }) {
+function Notice(props: {
+  icon: preact.ComponentChildren;
+  title: string;
+  text: string;
+  actions?: preact.ComponentChildren;
+  error?: boolean;
+}) {
   return (
     <div class={`ed-notice ed-anim${props.error ? ' is-error' : ''}`} data-testid="notice">
       <div class="ed-notice-icon">{props.icon}</div>

@@ -12,10 +12,12 @@
   --muted: #646b67;
   --faint: #9aa09c;
   --line: #e8e6e0;
+  --line-strong: #c9c5bb;
   --hover: #f3f1ec;
   --accent: #3e7c6b;
   --accent-strong: #2f6858;
   --accent-soft: #e5efeb;
+  --accent-line: rgba(62, 124, 107, 0.45);
   --danger: #a4473b;
   --danger-soft: #f6e7e4;
   --shadow: -18px 0 48px rgba(24, 28, 26, 0.1);
@@ -23,6 +25,7 @@
   --serif: 'Iowan Old Style', 'Charter', 'Source Serif Pro', Georgia, 'Times New Roman', serif;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
+  color-scheme: light;
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.6;
@@ -35,23 +38,24 @@
   box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  .ed {
-    --bg: #161917;
-    --surface: #1d211f;
-    --text: #e6e9e7;
-    --muted: #a3aba6;
-    --faint: #6f7773;
-    --line: #2b312e;
-    --hover: #212623;
-    --accent: #84bba9;
-    --accent-strong: #a3d0c1;
-    --accent-soft: #223129;
-    --danger: #e59a8f;
-    --danger-soft: #3a2421;
-    --shadow: -18px 0 48px rgba(0, 0, 0, 0.45);
-    --scrim: rgba(0, 0, 0, 0.45);
-  }
+.ed.is-dark {
+  color-scheme: dark;
+  --bg: #161917;
+  --surface: #1d211f;
+  --text: #e6e9e7;
+  --muted: #a3aba6;
+  --faint: #6f7773;
+  --line: #2b312e;
+  --line-strong: #4a524e;
+  --hover: #212623;
+  --accent: #84bba9;
+  --accent-strong: #a3d0c1;
+  --accent-soft: #223129;
+  --accent-line: rgba(132, 187, 169, 0.5);
+  --danger: #e59a8f;
+  --danger-soft: #3a2421;
+  --shadow: -18px 0 48px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(0, 0, 0, 0.45);
 }
 
 .ed *,
@@ -346,13 +350,9 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 22px 28px 48px;
+  padding: 28px 28px 48px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-}
-
-.ed-body.has-hint {
-  padding-bottom: 96px;
 }
 
 .ed-content {
@@ -422,13 +422,31 @@
   padding: 12px 14px 12px 10px;
   margin: 0 -14px 0 -10px;
   border-radius: 12px;
-  transition: background 0.15s ease;
-}
-.ed-point:hover {
-  background: var(--hover);
+  border: 1.5px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .ed-point.is-zoomed {
   background: var(--accent-soft);
+}
+/* Zoom target: the hovered point gets a box and its own − / + control. */
+.ed-point.is-target {
+  border-color: var(--accent-line);
+  background: var(--surface);
+}
+.ed-point.is-zoomed.is-target {
+  background: var(--accent-soft);
+}
+.ed-point.is-zoomkey {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.ed-point.is-flash,
+.ed-article.is-flash {
+  animation: ed-pulse 0.6s ease-out;
+}
+@keyframes ed-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent-line); }
+  100% { box-shadow: 0 0 0 10px transparent; }
 }
 
 .ed-num {
@@ -542,37 +560,171 @@
   color: var(--muted);
 }
 
-.ed-point-actions {
+.ed-point-tools {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: -15px;
+  right: 12px;
   display: flex;
-  gap: 2px;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--accent-line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  opacity: 0;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 2;
+}
+.ed-point.is-target .ed-point-tools,
+.ed-point:focus-within .ed-point-tools {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.ed-tool-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px !important;
+  border-radius: 999px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text) !important;
+  font-size: 16px;
+  line-height: 1;
+}
+.ed-tool-btn:hover:not(:disabled) {
+  background: var(--hover) !important;
+  color: var(--accent) !important;
+}
+.ed-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ed-tool-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.ed-tool-level {
+  min-width: 22px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.ed-tool-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
+/* Whole-article zoom target: a box around everything that isn't a point. */
+.ed-article {
+  position: relative;
+  padding: 18px 18px 14px;
+  margin: -6px -18px 0;
+  border-radius: 16px;
+  border: 1.5px dashed transparent;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ed-article.is-target {
+  border-color: var(--line-strong);
+}
+.ed-article.is-zoomkey {
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.ed-article-tag {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 0 8px;
+  background: var(--bg);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--muted);
   opacity: 0;
   transition: opacity 0.15s ease;
+  pointer-events: none;
+  white-space: nowrap;
 }
-.ed-point:hover .ed-point-actions,
-.ed-point:focus-within .ed-point-actions {
+.ed-article.is-target .ed-article-tag,
+.ed-article.is-flash .ed-article-tag {
   opacity: 1;
 }
-.ed-point-actions .ed-icon-btn {
-  width: 28px;
-  height: 28px;
-  background: var(--bg) !important;
+.ed-article.is-zoomkey .ed-article-tag {
+  color: var(--accent);
 }
-.ed-point-actions .ed-icon-btn:hover {
-  background: var(--surface) !important;
+
+/* Header: say what the top − / + controls. */
+.ed-zoom-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color 0.2s ease;
 }
-.ed-point-actions .ed-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.ed-zoom-label.is-flash {
+  color: var(--accent);
 }
-.ed-point-actions svg {
+
+/* Always-visible guide: what will zoom, and how. */
+.ed-guide {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 28px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.ed-guide svg {
   width: 15px;
   height: 15px;
+  flex: none;
+  color: var(--accent);
 }
-.ed-point:hover .ed-point-body {
-  padding-right: 44px;
+.ed-guide b {
+  color: var(--text);
+  font-weight: 650;
+}
+.ed-guide kbd {
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+.ed-guide.is-active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.ed-shimmer {
+  margin-top: 8px;
+}
+.ed-status.is-inline {
+  margin: 10px 0 8px;
+  font-size: 13px;
+}
+.ed-elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
 }
 
 .ed-conclusion {
@@ -759,47 +911,7 @@
   text-overflow: ellipsis;
 }
 
-/* ---------- Hint toast ---------- */
-
-.ed-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 68px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: calc(100% - 48px);
-  padding: 9px 10px 9px 16px;
-  border-radius: 999px;
-  background: var(--text);
-  color: var(--bg);
-  font-size: 13.5px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
-  animation: ed-rise 0.3s ease-out;
-  white-space: nowrap;
-}
-.ed-hint kbd {
-  font-family: inherit;
-  font-weight: 700;
-}
-.ed-hint button {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px !important;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--bg) !important;
-  opacity: 0.7;
-}
-.ed-hint button:hover {
-  opacity: 1;
-}
-.ed-hint svg {
-  width: 14px;
-  height: 14px;
-}
+/* ---------- Toast ---------- */
 
 .ed-toast {
   position: absolute;
@@ -903,4 +1015,37 @@
   font-size: 13px;
   color: var(--accent);
   font-weight: 600;
+}
+
+/* Dark theme: the accent is light, so text on it must be dark. */
+.ed.is-dark .ed-btn.is-primary,
+.ed.is-dark .ed-peek-pill,
+.ed.is-dark .ed-point.is-zoomed .ed-num {
+  color: #10201a !important;
+}
+.ed.is-dark .ed-point-tools {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ed-check {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0 0 !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.45;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ed-check b {
+  color: var(--text);
+  font-weight: 650;
+}
+.ed-check input {
+  margin: 2px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex: none;
 }

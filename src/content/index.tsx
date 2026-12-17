@@ -8,6 +8,7 @@ import { backgroundApi } from '../ui/api';
 import type { ContentMessage } from '../shared/messages';
 import { extractPage } from './extract';
 import { canLocate, clearHighlight, jumpTo } from './locate';
+import { detectPageTheme } from './theme';
 
 declare global {
   interface Window {
@@ -39,6 +40,7 @@ async function copy(text: string): Promise<boolean> {
 }
 
 const host: PageHost = {
+  pageTheme: 'light',
   extract: () => extractPage(document),
   canLocate,
   jump: jumpTo,
@@ -58,6 +60,12 @@ function unmount() {
 }
 
 function mount() {
+  // Measure the page's look before our overlay covers it.
+  try {
+    host.pageTheme = detectPageTheme();
+  } catch {
+    host.pageTheme = 'light';
+  }
   hostEl = document.createElement(TAG);
   hostEl.setAttribute('style', 'all: initial; position: fixed; inset: 0; z-index: 2147483647;');
   hostEl.tabIndex = -1;

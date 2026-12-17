@@ -14,6 +14,8 @@ export interface CacheEntry {
   model: string;
   digest: Digest;
   deep: DeepCache;
+  /** False until levels -3..-1 and +1 have been generated. */
+  levelsReady: boolean;
   createdAt: number;
 }
 
@@ -68,8 +70,20 @@ async function write(key: string, entry: CacheEntry) {
   await touch(key);
 }
 
-export function putDigest(page: PageInput, model: string, digest: Digest): Promise<void> {
-  return locked(() => write(cacheKey(page, model), { url: page.url, model, digest, deep: {}, createdAt: Date.now() }));
+export function putDigest(page: PageInput, model: string, digest: Digest, levelsReady: boolean): Promise<void> {
+  return locked(() =>
+    write(cacheKey(page, model), { url: page.url, model, digest, deep: {}, levelsReady, createdAt: Date.now() }),
+  );
+}
+
+/** Store the digest once the background levels call has filled in -3..-1 and +1. */
+export function putLevels(page: PageInput, model: string, digest: Digest): Promise<void> {
+  return locked(async () => {
+    const key = cacheKey(page, model);
+    const entry = (await chrome.storage.local.get(key))[key] as CacheEntry | undefined;
+    if (!entry) return;
+    await write(key, { ...entry, digest, levelsReady: true });
+  });
 }
 
 /** Merge deepened points into the page's entry (if it is still cached). */

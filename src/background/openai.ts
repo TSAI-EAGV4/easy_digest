@@ -22,6 +22,8 @@ export interface StructuredCall {
   schemaName: string;
   schema: object;
   timeoutMs?: number;
+  /** Called with all text received so far, as the model writes it. */
+  onText?: (soFar: string) => void;
 }
 
 type Fail = { ok: false; error: AppError };
@@ -126,6 +128,7 @@ async function attempt(call: StructuredCall, withReasoning: boolean): Promise<At
         switch (ev.type) {
           case 'response.output_text.delta':
             deltas += ev.delta ?? '';
+            call.onText?.(deltas);
             break;
           case 'response.refusal.done':
             return { kind: 'refused' };

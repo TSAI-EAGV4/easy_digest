@@ -28,25 +28,37 @@ ${page.text}
 </page>`;
 }
 
-export function digestPrompt(page: PageInput): { system: string; user: string } {
+export function corePrompt(page: PageInput): { system: string; user: string } {
   const { min, max } = pointRange(page.wordCount);
-  const coverage =
-    page.coveragePct < 100
-      ? `Set coverage_note to: "Covers the first ${page.coveragePct}% of the page."`
-      : 'Set coverage_note to an empty string.';
   return {
     system: RULES,
     user: `${pageBlock(page)}
 
-Create a layered digest of this page that a reader can zoom in and out of:
+Write the default digest of this page: a 1–3 sentence overview, then ${min} to ${max} numbered key points that cover the whole page in reading order with no overlap (each a short heading plus a 1–2 sentence summary and an exact source quote), then a 1–2 sentence conclusion.`,
+  };
+}
+
+function outline(digest: Digest, mark?: string[]): string {
+  return digest.points
+    .map((p) => `${p.id}. ${p.heading}: ${p.summary}${mark?.includes(p.id) ? '   <-- EXPAND' : ''}`)
+    .join('\n');
+}
+
+export function levelsPrompt(page: PageInput, digest: Digest): { system: string; user: string } {
+  return {
+    system: RULES,
+    user: `${pageBlock(page)}
+
+A default digest of this page already exists:
+Overview: ${digest.overview}
+${outline(digest)}
+Conclusion: ${digest.conclusion}
+
+Write the other zoom levels of this same digest, keeping the same points and ids:
 - takeaway (level -3): the one idea to remember.
 - three_bullets (level -2): the three most important points.
-- overview_short + each point's gist (level -1): an outline.
-- overview + each point's summary + conclusion (level 0, the default view): 1–3 sentence overview, then numbered "Heading: 1–2 lines" points, then a 1–2 sentence conclusion.
-- each point's detail (level +1): a short paragraph explaining the point.
-
-Choose ${min} to ${max} points that cover the whole page in reading order, with no overlap. Keep each point's heading identical across levels; the levels only change how much is said.
-${coverage}`,
+- overview_short and each point's gist (level -1): an outline.
+- each point's detail (level +1): a short paragraph explaining the point with the page's specifics.`,
   };
 }
 
@@ -61,15 +73,12 @@ export function deepenPrompt(
   level: DeepLevel,
   ids: string[],
 ): { system: string; user: string } {
-  const outline = digest.points
-    .map((p) => `${p.id}. ${p.heading}: ${p.summary}${ids.includes(p.id) ? '   <-- EXPAND' : ''}`)
-    .join('\n');
   return {
     system: RULES,
     user: `${pageBlock(page)}
 
 A digest of this page already exists. Its points are:
-${outline}
+${outline(digest, ids)}
 
 Expand ONLY the points marked EXPAND (${ids.join(', ')}), going deeper into the page than the summary does. Stay within what each point covers; do not repeat other points.
 ${DEPTH[level]}

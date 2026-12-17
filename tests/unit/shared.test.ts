@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { clampLevel, countWords, hash, normalizeForMatch, normalizeUrl, readingTime, truncateWords } from '../../src/shared/util';
 import { missingDeep, showsPoints, toMarkdown, viewWords } from '../../src/shared/view';
 import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../../src/shared/sample';
-import { digestSchema, deepenSchema, pointRange } from '../../src/background/schema';
-import { sanitizeDigest } from '../../src/background/digest';
+import { coreSchema, deepenSchema, levelsSchema, pointRange } from '../../src/background/schema';
+import { coreToDigest, mergeLevels } from '../../src/background/digest';
 import type { PageInput } from '../../src/shared/types';
 
 describe('normalizeUrl', () => {
@@ -89,27 +89,51 @@ describe('schemas', () => {
       }
       if (s?.type === 'array') check(s.items);
     };
-    check(digestSchema(1000));
+    check(coreSchema(1000));
+    check(levelsSchema(['p1', 'p2']));
     check(deepenSchema(['p1', 'p2']));
+  });
+  it('core schema streams in reading order: title, overview, points, conclusion', () => {
+    expect(Object.keys(coreSchema(1000).properties)).toEqual(['title', 'overview', 'points', 'conclusion']);
   });
 });
 
-describe('sanitizeDigest', () => {
+describe('coreToDigest / mergeLevels', () => {
   const page: PageInput = { url: 'https://ex.com', title: 'T', siteName: '', text: '', wordCount: 100, coveragePct: 40 };
-  it('renumbers ids, trims, strips colons and adds the truncation note', () => {
-    const d = sanitizeDigest(
-      {
-        ...SAMPLE_DIGEST,
-        title: ' ',
-        three_bullets: ['a', 'b', 'c', 'd'],
-        points: SAMPLE_DIGEST.points.map((p) => ({ ...p, id: 'x', heading: ` ${p.heading}: ` })),
-      },
-      page,
-    );
+  const core = {
+    title: ' ',
+    overview: ' Overview. ',
+    points: [
+      { heading: ' First: ', summary: 'One.', source_quote: '"quoted text"' },
+      { heading: 'Second', summary: 'Two.', source_quote: 'more' },
+    ],
+    conclusion: 'End.',
+  };
+  it('numbers points, trims, strips colons and quotes, adds the truncation note', () => {
+    const d = coreToDigest(core, page);
     expect(d.title).toBe('T');
-    expect(d.three_bullets).toEqual(['a', 'b', 'c']);
-    expect(d.points.map((p) => p.id)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
-    expect(d.points[0].heading).toBe(SAMPLE_DIGEST.points[0].heading);
+    expect(d.overview).toBe('Overview.');
+    expect(d.points.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(d.points[0].heading).toBe('First');
+    expect(d.points[0].source_quote).toBe('quoted text');
+    expect(d.points[0].gist).toBe('');
     expect(d.coverage_note).toBe('Covers the first 40% of the page.');
+  });
+  it('drops half-streamed points with no heading yet', () => {
+    const d = coreToDigest({ ...core, points: [core.points[0], { summary: 'x' } as any] }, page, true);
+    expect(d.points).toHaveLength(1);
+    expect(d.title).toBe('');
+  });
+  it('merges levels by id and falls back for missing points', () => {
+    const d = mergeLevels(coreToDigest(core, page), {
+      takeaway: ' Big idea. ',
+      three_bullets: ['a', 'b', 'c', 'd'],
+      overview_short: 'Short.',
+      points: [{ id: 'p2', gist: 'Two gist', detail: 'Two detail' }],
+    });
+    expect(d.takeaway).toBe('Big idea.');
+    expect(d.three_bullets).toEqual(['a', 'b', 'c']);
+    expect(d.points[1]).toMatchObject({ gist: 'Two gist', detail: 'Two detail', summary: 'Two.' });
+    expect(d.points[0]).toMatchObject({ gist: 'First', detail: 'One.' });
   });
 });

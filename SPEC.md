@@ -64,6 +64,12 @@ Rules:
 - **Per-point level** is set by Ctrl/⌘ + scroll or pinch while hovering a point. A point's own range is
   −1 (heading + few words) to +3. Zooming out past −1 is ignored.
 - A point with its own level shows a small level badge on its number; a "reset" affordance returns it to the global level.
+- **Showing what will zoom.** Hovering a point draws a box around it with a small − / level / + toolbar
+  (plus reset and jump to source). Hovering anywhere else draws a dashed box around the whole digest,
+  labelled "Whole article · level". Holding Ctrl/⌘ makes the current box solid and accented, so it is clear
+  what a scroll will change. The box pulses briefly after each zoom. A guide bar above the footer always
+  says the same in words ("Point 2 · pinch or ⌘ + scroll to zoom only this point…" / "Whole article · …"),
+  and the header − / + are labelled "Whole article".
 - Changing the global level **clears all per-point overrides**.
 - Ctrl/⌘ + scroll **not over a point** (overview, conclusion, empty space) zooms the whole digest.
 - At global levels −3 and −2 the numbered points are not shown, so per-point zoom does not apply.
@@ -83,7 +89,7 @@ Rules:
 - **One level per gesture:** accumulate `deltaY`; change one level when it crosses a threshold
   (~60 px), then ignore further input for ~300 ms. Prevents a trackpad swipe from jumping several levels.
 - Wheel up / pinch out = **deeper** (+); wheel down / pinch in = **shorter** (−).
-- First time the overlay opens, a dismissible hint: "Pinch or ⌘ + scroll on any point to go deeper."
+- The guide bar (§4.1) replaces a one-time hint, so the gesture is always explained in context.
 
 **Keyboard** (when the overlay has focus): `Esc` close · `+` / `=` zoom in · `-` zoom out (global).
 
@@ -105,8 +111,11 @@ Rules:
 - **Body:** overview → numbered points → conclusion. Generous line height, comfortable measure (~68ch).
 - **Footer:** "Copy as Markdown" · "Regenerate" · model name in small muted text.
 - **Style:** minimal and calm. Neutral palette, one soft accent colour, system UI font, no heavy shadows,
-  subtle 150–250 ms transitions when text grows or shrinks. Follows the system light/dark setting.
-- **States:** loading skeleton · digest · deepening a point (inline shimmer on that point only) · error · "page too short".
+  subtle 150–250 ms transitions when text grows or shrinks.
+- **Theme:** by default it matches the page: when the overlay opens it samples the page's background
+  colour (a 3×3 grid of points, median luminance), falling back to the text colour and then `color-scheme`.
+  Settings can force Light or Dark. The options page follows the system setting when set to "Match page".
+- **States:** loading skeleton · streaming (points appear as they are written, zoom disabled, "Writing…") · digest · deepening a point (inline shimmer on that point only) · error · "page too short".
 
 ## 7. Settings
 
@@ -116,6 +125,8 @@ Opened from the ⚙ icon (inside the overlay) and also available as the extensio
 |---|---|---|
 | Model | Dropdown, filled from the OpenAI models list for this key, plus "Custom…" text entry | `GPT-6 Luna` (exact API id verified at build time) |
 | Reasoning effort | Dropdown: low · medium · high | **medium** |
+| Fast first view | Checkbox: write the default view with low effort; other levels and +2/+3 keep the effort above | on |
+| Theme | Match page · Light · Dark | Match page |
 | API key override | Password field (optional). Overrides the key from `.env` | empty |
 | Cache | "Clear cached digests" button | — |
 
@@ -158,33 +169,40 @@ can think longer than that on a long page.
 
 | Call | When | Returns |
 |---|---|---|
-| `digest` | Overlay opens (cache miss) or Regenerate | Levels −3 … +1 for the whole page |
+| `core` | Overlay opens (cache miss) or Regenerate | The default view: title, overview, points (heading, summary, source quote), conclusion. Streamed and drawn as it arrives |
+| `levels` | Right after `core`, in the background | Levels −3, −2, −1 and +1: takeaway, three bullets, short overview, each point's gist and detail |
 | `deepen_point` | A point is zoomed to +2 or +3 and that point/level is not cached | That point at the requested level |
 | `deepen_all` | Global zoom to +2 or +3, not cached | All points at the requested level, in one call |
 
-### 10.1 `digest` schema
+### 10.1 `core` and `levels` schemas
+
+The default view used to come from one call that wrote every level at once, which took 12–24 s.
+It is now split, so the first view only waits for what it shows:
 
 ```json
+// core — fields in reading order, so the stream can be drawn top to bottom
 {
   "title": "string",
-  "takeaway": "string — level −3, one sentence",
-  "three_bullets": ["string", "string", "string"],
-  "overview_short": "string — level −1, one sentence",
-  "overview": "string — levels 0+, 1–3 sentences",
+  "overview": "string — 1–3 sentences",
   "points": [
-    {
-      "id": "p1",
-      "heading": "string — 2–6 words",
-      "gist": "string — level −1, ≤ 10 words",
-      "summary": "string — level 0, 1–2 sentences",
-      "detail": "string — level +1, 3–5 sentences",
-      "source_quote": "string — verbatim from the page, ≤ 25 words"
-    }
+    { "heading": "string — 2–6 words", "summary": "string — 1–2 sentences", "source_quote": "verbatim, ≤ 25 words" }
   ],
-  "conclusion": "string — 1–2 sentences",
-  "coverage_note": "string — empty unless the input was truncated"
+  "conclusion": "string — 1–2 sentences"
+}
+
+// levels — given the core digest; point ids are an enum and the count is exact
+{
+  "takeaway": "string — level −3",
+  "three_bullets": ["string", "string", "string"],
+  "overview_short": "string — level −1",
+  "points": [ { "id": "p1", "gist": "≤ 10 words — level −1", "detail": "3–5 sentences — level +1" } ]
 }
 ```
+
+The streamed JSON is parsed as it arrives (`src/shared/partialJson.ts` closes open strings and brackets)
+and sent to the overlay over a port about every 120 ms. Until `levels` returns, levels −3…−1 and +1 show a
+"Preparing this level…" shimmer; if it fails, they show a Retry button. The page text comes first in
+every prompt so OpenAI's prompt caching can reuse it across the three kinds of call.
 
 ### 10.2 `deepen_point` / `deepen_all` schema
 
@@ -275,11 +293,20 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 - Site name comes from `og:site_name` / `application-name` / hostname, not Readability's publisher field.
 - Cmd/Ctrl + W is not used to close (Chrome reserves it); Esc, ✕ and the toolbar icon close the overlay.
 
+**Speed (December 2026 update)**
+- Before: one call for every level, 16–24 s before anything showed on real sites.
+- Now: the split `core` call is streamed, with low effort for the first view (setting, on by default; measured
+  first text 0.7–1.7 s at low against 10–16 s at medium), and `levels` runs in the background at the chosen effort.
+- Real sites: first text in 1.0–2.4 s, full default view in 4.2–7.6 s, all levels ready in 10–18 s.
+
 **Tests (all passing)**
-- Unit (Vitest): 16 tests — URL/text helpers, level views, per-point overrides, deepen planning, schema shape, output sanitising.
+- Unit (Vitest): 25 tests — URL/text helpers, level views, per-point overrides, deepen planning, schema shape,
+  core/levels merging, partial JSON parsing.
 - End-to-end (Playwright, real `gpt-6-luna`, medium effort): 5 tests covering acceptance criteria 1–14 —
   default format, levels −3…+1 with no extra calls, plain scroll vs zoom, per-point zoom without browser zoom,
   one level per gesture, +2/+3 deepening per point and for all points, jump to source, cache hits with zero calls,
-  Esc / ✕ / toolbar toggle, invalid key, unknown model, short page, `chrome://` badge, settings.
+  Esc / ✕ / toolbar toggle, invalid key, unknown model, short page, `chrome://` badge, settings; plus streaming,
+  the point and whole-article zoom boxes, the point toolbar, and theme (dark page, light page, setting override).
 - Real sites (`scripts/sites-check.mjs`): Wikipedia, Paul Graham, Martin Fowler, MDN, Anthropic engineering blog,
-  Lilian Weng — 6/6 digested in 16–24 s, default format held on all, source located for 51/51 points.
+  Lilian Weng, GitHub blog (dark) — 7/7 ready, default format held on all, source located for 57/57 points,
+  dark theme chosen for the dark page only.

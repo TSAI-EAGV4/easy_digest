@@ -37,6 +37,28 @@ export interface Digest {
   coverage_note: string;
 }
 
+/** First, fast call: just the default (level 0) view. Field order = streaming order. */
+export interface CorePoint {
+  heading: string;
+  summary: string;
+  source_quote: string;
+}
+
+export interface DigestCore {
+  title: string;
+  overview: string;
+  points: CorePoint[];
+  conclusion: string;
+}
+
+/** Second call, run in the background: levels -3, -2, -1 and +1 for the same points. */
+export interface LevelsResult {
+  takeaway: string;
+  three_bullets: string[];
+  overview_short: string;
+  points: Array<{ id: string; gist: string; detail: string }>;
+}
+
 export interface DeepBlock {
   heading: string;
   text: string;
@@ -71,16 +93,27 @@ export interface PageInput {
 
 export type Effort = 'low' | 'medium' | 'high';
 
+/** auto = match the page's own light/dark look. */
+export type ThemeChoice = 'auto' | 'light' | 'dark';
+
 export interface Settings {
   model: string;
   effort: Effort;
   apiKeyOverride: string;
+  theme: ThemeChoice;
+  /**
+   * Write the first (default) view with low reasoning: about 3x faster to show.
+   * Background levels and +2/+3 still use `effort`.
+   */
+  fastFirstView: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   model: 'gpt-6-luna',
   effort: 'medium',
   apiKeyOverride: '',
+  theme: 'auto',
+  fastFirstView: true,
 };
 
 export type ErrorCode =
@@ -107,4 +140,6 @@ export interface DigestResponse {
   deep: DeepCache;
   cached: boolean;
   model: string;
+  /** False until the background call for levels -3..-1 and +1 has finished. */
+  levelsReady: boolean;
 }
