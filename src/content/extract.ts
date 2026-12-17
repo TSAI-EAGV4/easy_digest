@@ -48,7 +48,6 @@ export function visibleText(doc: Document = document): string {
 
 export function extractPage(doc: Document = document): PageInput {
   let title = doc.title;
-  let siteName = '';
   let text = '';
 
   try {
@@ -58,7 +57,6 @@ export function extractPage(doc: Document = document): PageInput {
     if (article?.content) {
       text = htmlToText(article.content);
       title = article.title || title;
-      siteName = article.siteName || '';
     }
   } catch {
     // Readability can throw on unusual documents; fall back below.
@@ -69,11 +67,11 @@ export function extractPage(doc: Document = document): PageInput {
     if (countWords(vis) > countWords(text)) text = vis;
   }
 
-  if (!siteName) {
-    siteName =
-      doc.querySelector<HTMLMetaElement>('meta[property="og:site_name"]')?.content ||
-      location.hostname.replace(/^www\./, '');
-  }
+  // Prefer the site's own name over Readability's publisher (e.g. "Wikimedia Foundation, Inc.").
+  const siteName =
+    doc.querySelector<HTMLMetaElement>('meta[property="og:site_name"]')?.content?.trim() ||
+    doc.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content?.trim() ||
+    location.hostname.replace(/^www\./, '');
 
   const { text: capped, pct } = truncateWords(text, MAX_WORDS);
   return {

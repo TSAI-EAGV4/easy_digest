@@ -1,0 +1,91 @@
+// Real-site check (SPEC §13): digests several live pages with the test build and
+// reports time, point count, how many sources can be located, and whether the
+// default format holds. Saves screenshots for visual review.
+//
+//   npm run build:test && node scripts/sites-check.mjs <outDir> [url ...]
+
+import { chromium } from '@playwright/test';
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
+
+const DEFAULT_SITES = [
+  'https://en.wikipedia.org/wiki/Sourdough',
+  'https://paulgraham.com/greatwork.html',
+  'https://martinfowler.com/articles/microservices.html',
+  'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching',
+  'https://www.anthropic.com/engineering/building-effective-agents',
+  'https://lilianweng.github.io/posts/2023-06-23-agent/',
+];
+
+const [outDir = 'site-check', ...urls] = process.argv.slice(2);
+const sites = urls.length ? urls : DEFAULT_SITES;
+fs.mkdirSync(outDir, { recursive: true });
+
+const EXT = path.resolve('dist-test');
+const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'ed-sites-')), {
+  channel: 'chromium',
+  headless: true,
+  viewport: { width: 1440, height: 900 },
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
+});
+let [sw] = ctx.serviceWorkers();
+if (!sw) sw = await ctx.waitForEvent('serviceworker');
+
+async function check(url, i) {
+  const name = `${i + 1}-${new URL(url).hostname.replace(/^www\./, '').split('.')[0]}`;
+  const page = await ctx.newPage();
+  const row = { site: name, url };
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.waitForTimeout(2500);
+    await page.bringToFront();
+    const t0 = Date.now();
+    await sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      return globalThis.easyDigestToggle(tab);
+    });
+    const ov = page.locator('[data-testid="overlay"]');
+    await ov.waitFor({ timeout: 10_000 });
+    await page.waitForFunction(
+      () => {
+        const s = document.querySelector('easydigest-root')?.shadowRoot?.querySelector('[data-testid="overlay"]')?.getAttribute('data-status');
+        return s && s !== 'loading';
+      },
+      null,
+      { timeout: 200_000 },
+    );
+    row.seconds = Math.round((Date.now() - t0) / 1000);
+    row.status = await ov.getAttribute('data-status');
+    if (row.status !== 'ready') {
+      row.note = (await page.getByTestId('notice').innerText().catch(() => '')).replace(/\s+/g, ' ');
+      await page.screenshot({ path: `${outDir}/${name}-status.png` });
+      return row;
+    }
+    const points = page.getByTestId('point');
+    row.points = await points.count();
+    await page.waitForTimeout(300);
+    row.located = await page.getByTestId('jump').evaluateAll((els) => els.filter((e) => !e.disabled).length);
+    const lines = await points.evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    row.formatOk =
+      lines.every((l, k) => new RegExp(`^${k + 1} .+?: .+`).test(l)) &&
+      (await page.getByTestId('conclusion').count()) === 1;
+    row.readingTime = await page.getByTestId('reading-time').innerText();
+    await page.screenshot({ path: `${outDir}/${name}-level0.png` });
+    return row;
+  } catch (e) {
+    row.status = 'failed';
+    row.note = String(e.message).split('\n')[0];
+    await page.screenshot({ path: `${outDir}/${name}-failed.png` }).catch(() => {});
+    return row;
+  }
+}
+
+// Three at a time keeps it quick without hammering the API.
+const results = [];
+for (let i = 0; i < sites.length; i += 3) {
+  results.push(...(await Promise.all(sites.slice(i, i + 3).map((u, k) => check(u, i + k)))));
+}
+console.table(results.map(({ url, ...r }) => r));
+fs.writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
+await ctx.close();

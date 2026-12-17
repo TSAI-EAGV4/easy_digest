@@ -417,7 +417,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           </div>
         </header>
 
-        <div class="ed-body" ref={bodyRef} data-testid="body">
+        <div class={`ed-body${hint ? ' has-hint' : ''}`} ref={bodyRef} data-testid="body">
           <div class="ed-content">
             {view === 'settings' ? (
               <Settings onDone={() => setView('digest')} />

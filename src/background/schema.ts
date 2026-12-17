@@ -51,7 +51,7 @@ export function digestSchema(words: number) {
             id: str('p1, p2, p3 … in order.'),
             heading: str('2 to 6 words, title-like, no trailing colon.'),
             gist: str('Level -1: under 10 words.'),
-            summary: str('Level 0: 1 to 2 sentences, under 45 words.'),
+            summary: str('Level 0: 1 to 2 short sentences, under 35 words in total.'),
             detail: str('Level +1: a short paragraph of 3 to 5 sentences.'),
             source_quote: str(
               'A passage of 8 to 25 words copied EXACTLY, character for character, from the page text where this point is made.',

@@ -29,16 +29,16 @@ const fail = (code: AppError['code'], message: string): Fail => ({ ok: false, er
 
 function classify(status: number, code: string, message: string, model: string): Fail {
   if (status === 401 || code === 'invalid_api_key') {
-    return fail('bad_key', 'Your OpenAI key was rejected. Check it in settings.');
+    return fail('bad_key', 'It may be mistyped, revoked or from another project. Check it in settings.');
   }
   if (status === 404 || code === 'model_not_found' || /model.*(does not exist|not found|do not have access)/i.test(message)) {
     return fail('bad_model', `Model "${model}" isn't available for this key. Pick another one in settings.`);
   }
   if (code === 'insufficient_quota' || (status === 429 && /quota|billing/i.test(message))) {
-    return fail('quota', 'Your OpenAI account has run out of credit. Check billing on platform.openai.com.');
+    return fail('quota', 'Add credit at platform.openai.com, or use a different key in settings.');
   }
   if (status === 429 || code === 'rate_limit_exceeded') {
-    return fail('rate_limit', 'OpenAI is rate-limiting requests. Try again in a moment.');
+    return fail('rate_limit', 'Too many requests in a short time. Wait a moment and try again.');
   }
   if (status >= 500) return fail('server', `OpenAI returned an error (${status}). Try again in a moment.`);
   return fail('unknown', message || `OpenAI returned an error (${status}).`);
@@ -154,7 +154,7 @@ async function attempt(call: StructuredCall, withReasoning: boolean): Promise<At
 
 export async function callStructured<T>(call: StructuredCall): Promise<Result<T>> {
   if (!call.apiKey) {
-    return fail('no_key', 'EasyDigest needs an OpenAI API key. Paste one in settings, or add it to .env and rebuild.');
+    return fail('no_key', 'Paste a key in settings, or add it to .env and rebuild the extension.');
   }
   let withReasoning = true;
   let last: Fail = fail('unknown', 'Something went wrong.');
@@ -177,9 +177,9 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
       case 'refused':
         return fail('bad_json', 'The model declined to digest this page.');
       case 'timeout':
-        return fail('timeout', 'OpenAI took too long to reply. Try again, or pick a lower reasoning effort in settings.');
+        return fail('timeout', 'Try again, or pick a lower reasoning effort in settings for faster replies.');
       case 'network':
-        return fail('network', "Couldn't reach OpenAI. Check your internet connection and try again.");
+        return fail('network', 'Check your internet connection and try again.');
       case 'http':
         if (r.status === 400 && withReasoning && /reasoning/i.test(r.message)) {
           withReasoning = false;

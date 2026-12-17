@@ -146,6 +146,14 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   animation: ed-rise 0.25s ease-out;
 }
+.ed-peek-pill svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.ed-peek-pill {
+  white-space: nowrap;
+}
 .ed-peek-pill:hover {
   background: var(--accent-strong) !important;
 }
@@ -341,6 +349,10 @@
   padding: 22px 28px 48px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+}
+
+.ed-body.has-hint {
+  padding-bottom: 96px;
 }
 
 .ed-content {

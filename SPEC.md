@@ -3,7 +3,7 @@
 > A Chrome extension that reads any web page and turns it into a calm, zoomable digest.
 > Zoom out for the gist; zoom in — on the whole digest or on a single point — to go deeper.
 
-Status: **v1 spec, agreed** · Owner: Arjun Gupta · Course: TSAI EAG V4, Session 1 assignment
+Status: **v1 built (M0–M5 done)** — see §16 for what changed during the build and the test results · Owner: Arjun Gupta · Course: TSAI EAG V4, Session 1 assignment
 
 ---
 
@@ -90,12 +90,14 @@ Rules:
 **Jump to source**
 - Each point carries a short verbatim `source_quote` (≤ 25 words) copied from the page text.
 - Clicking the point's source link finds that text in the live page (normalised whitespace/case,
-  fuzzy fallback on the longest matching run), scrolls it into view and highlights it for ~2.5 s.
+  fuzzy fallback on the longest matching run of ≥ 5 words), scrolls it into view and highlights it.
+- **Peek mode:** the panel slides away so the passage is visible (the panel would otherwise cover it),
+  leaving a "Back to digest" pill. The pill or **Esc** brings the panel back and clears the highlight.
 - If the quote cannot be found, the link is shown disabled with a tooltip "Couldn't locate on page".
 
 ## 6. Layout and visual style
 
-- **Overlay:** right-docked panel, ~50% of the viewport width (min 420 px, max 780 px), full height.
+- **Overlay:** right-docked panel, ~52% of the viewport width (min 420 px, max 800 px), full height.
   The rest of the page stays visible, dimmed with a light blur. Clicking the dimmed area does **not** close it.
 - **Isolation:** rendered inside a Shadow DOM root so page CSS cannot leak in and ours cannot leak out.
 - **Header:** EasyDigest wordmark · page title (one line, truncated) · reading time ·
@@ -131,8 +133,8 @@ Settings are saved in `chrome.storage.local`.
 
 ## 9. Architecture
 
-**Stack:** TypeScript · Vite (multi-entry build) · Manifest V3 · Preact for the overlay UI ·
-`@mozilla/readability` for extraction.
+**Stack:** TypeScript · esbuild (one IIFE bundle per entry — scripts injected with `chrome.scripting`
+can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/readability` for extraction.
 
 | Part | Responsibility |
 |---|---|
@@ -150,7 +152,9 @@ No "read and change all your data on all websites" warning.
 ## 10. Model calls
 
 All calls use the OpenAI **Responses API** with `reasoning.effort` from settings and
-**structured outputs** (`text.format` = `json_schema`, `strict: true`).
+**structured outputs** (`text.format` = `json_schema`, `strict: true`). Requests are **streamed**: an MV3
+service worker is shut down if a `fetch()` response takes more than 30 s to arrive, and a reasoning model
+can think longer than that on a long page.
 
 | Call | When | Returns |
 |---|---|---|
@@ -223,7 +227,7 @@ The full page text is sent again so the model stays grounded in the original.
 | 401 invalid key | "Your OpenAI key was rejected." + settings button. |
 | 404 / unknown model | "Model `<id>` isn't available for this key." + settings button. |
 | 429 rate limit / quota | "OpenAI is rate-limiting requests. Try again in a moment." + Retry. |
-| Timeout (> 90 s) or network error | "Couldn't reach OpenAI." + Retry. |
+| Timeout (> 150 s) or network error | "OpenAI took too long" / "Couldn't reach OpenAI." + Retry. |
 | Invalid / truncated JSON | One automatic retry, then "Something went wrong generating the digest." + Retry. |
 | Restricted page (`chrome://`, Web Store) | Toolbar badge + "EasyDigest can't run on this page." |
 | No readable text | "Couldn't find readable text on this page." |
@@ -261,4 +265,21 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 
 ## 15. Open items
 
-- Confirm the exact API model id for "GPT-6 Luna" from the OpenAI models list before M2.
+- ~~Confirm the exact API model id for "GPT-6 Luna"~~ — confirmed: `gpt-6-luna`.
+
+## 16. Build notes and test results
+
+**Changes from the original plan**
+- esbuild instead of Vite (see §9); streamed requests (see §10); timeout raised to 150 s.
+- Jump to source uses a peek mode instead of a 2.5 s flash, because the panel covers the right half of the page.
+- Site name comes from `og:site_name` / `application-name` / hostname, not Readability's publisher field.
+- Cmd/Ctrl + W is not used to close (Chrome reserves it); Esc, ✕ and the toolbar icon close the overlay.
+
+**Tests (all passing)**
+- Unit (Vitest): 16 tests — URL/text helpers, level views, per-point overrides, deepen planning, schema shape, output sanitising.
+- End-to-end (Playwright, real `gpt-6-luna`, medium effort): 5 tests covering acceptance criteria 1–14 —
+  default format, levels −3…+1 with no extra calls, plain scroll vs zoom, per-point zoom without browser zoom,
+  one level per gesture, +2/+3 deepening per point and for all points, jump to source, cache hits with zero calls,
+  Esc / ✕ / toolbar toggle, invalid key, unknown model, short page, `chrome://` badge, settings.
+- Real sites (`scripts/sites-check.mjs`): Wikipedia, Paul Graham, Martin Fowler, MDN, Anthropic engineering blog,
+  Lilian Weng — 6/6 digested in 16–24 s, default format held on all, source located for 51/51 points.
