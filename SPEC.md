@@ -1,0 +1,264 @@
+# EasyDigest — Specification
+
+> A Chrome extension that reads any web page and turns it into a calm, zoomable digest.
+> Zoom out for the gist; zoom in — on the whole digest or on a single point — to go deeper.
+
+Status: **v1 spec, agreed** · Owner: Arjun Gupta · Course: TSAI EAG V4, Session 1 assignment
+
+---
+
+## 1. Problem
+
+Long blogs and web pages take too long to read line by line. Fixed-length summaries are either too
+short to trust or too long to save time. Readers need to choose *how deep* to go, and change that
+choice point by point while reading.
+
+## 2. Goals and non-goals
+
+**Goals (v1)**
+- One click on the toolbar icon opens a digest of the current page in an overlay.
+- The default view has a fixed, skimmable format (see §4, level 0).
+- Seven depth levels, from −3 (one line) to +3 (section by section).
+- Zoom the **whole digest** with the + / − buttons, or **a single point** with Ctrl/⌘ + scroll or a trackpad pinch over it.
+- Every point can jump to and highlight its source text on the page.
+- Minimal, calm, simple UI that uses a good share of the screen.
+- All model output is **structured JSON** (OpenAI structured outputs, strict schema).
+
+**Non-goals (v1)**
+- Languages other than English (the digest is always in English).
+- PDFs opened in Chrome's PDF viewer, video/audio transcripts, canvas-rendered apps.
+- Chrome's own pages (`chrome://`, Chrome Web Store) — Chrome does not allow extensions there.
+- Publishing to the Chrome Web Store.
+- Sync across devices, accounts, history of digests.
+
+## 3. User flow
+
+1. The user is on any page that contains text.
+2. They click the **EasyDigest** toolbar icon (or press **Alt+Shift+D**).
+3. The overlay slides in from the right, showing a calm loading skeleton and "Reading the page…".
+4. The digest appears at **level 0**.
+5. They zoom the whole digest with **+ / −**, or hover a point and use **Ctrl/⌘ + scroll** or **pinch** to zoom just that point.
+6. They click a point's source link to scroll the page to that passage, which is briefly highlighted.
+7. They close the overlay with **✕**, **Esc**, or by clicking the toolbar icon again.
+
+## 4. Zoom levels
+
+| Level | Name | What the reader sees |
+|---|---|---|
+| −3 | Takeaway | One sentence: the single most important idea. |
+| −2 | Three bullets | Three short bullets, no overview. |
+| −1 | Outline | One-sentence overview, then the numbered points as `Heading: few words`. |
+| **0** | **Default** | **1–3 line overview → numbered list of `Heading: 1–2 lines` → 1–2 line conclusion.** |
+| +1 | Explained | Same points, each expanded to a short paragraph (3–5 sentences). |
+| +2 | Detailed | Each point gets sub-points, plus examples, numbers and short quotes from the page. |
+| +3 | Walkthrough | Section-by-section explanation, close to the original, still in plain English. |
+
+Rules:
+- **Points are stable across levels.** Point *n* at level 0 is the same point *n* at −1, +1, +2 and +3 (stable IDs `p1…pN`).
+- Number of points scales with page length: **4–9 points**.
+- Each view shows its **estimated reading time** (words ÷ 230 wpm, rounded, e.g. "~20 s read", "~2 min read").
+
+### 4.1 Whole-digest zoom vs per-point zoom
+
+- **Global level** (−3…+3) is set with the + / − buttons and shown as a 7-dot indicator.
+- **Per-point level** is set by Ctrl/⌘ + scroll or pinch while hovering a point. A point's own range is
+  −1 (heading + few words) to +3. Zooming out past −1 is ignored.
+- A point with its own level shows a small level badge on its number; a "reset" affordance returns it to the global level.
+- Changing the global level **clears all per-point overrides**.
+- Ctrl/⌘ + scroll **not over a point** (overview, conclusion, empty space) zooms the whole digest.
+- At global levels −3 and −2 the numbered points are not shown, so per-point zoom does not apply.
+
+## 5. Interaction details
+
+**Opening / closing**
+- Open: toolbar icon click, or **Alt+Shift+D** (Chrome `commands`, `_execute_action`).
+- Close: **✕** button (top right), **Esc**, or toolbar icon click again (toggle).
+- Cmd/Ctrl + W is **not** used: Chrome reserves it to close the tab and extensions cannot intercept it.
+
+**Scrolling vs zooming (option A)**
+- **Plain wheel / two-finger scroll** scrolls the digest content. The page underneath never scrolls
+  while the overlay is open (`overscroll-behavior: contain` + scroll lock).
+- **Ctrl/⌘ + wheel** and **trackpad pinch** (delivered by Chrome as `wheel` with `ctrlKey = true`) zoom.
+  The handler calls `preventDefault()` so the browser's own page zoom does not fire.
+- **One level per gesture:** accumulate `deltaY`; change one level when it crosses a threshold
+  (~60 px), then ignore further input for ~300 ms. Prevents a trackpad swipe from jumping several levels.
+- Wheel up / pinch out = **deeper** (+); wheel down / pinch in = **shorter** (−).
+- First time the overlay opens, a dismissible hint: "Pinch or ⌘ + scroll on any point to go deeper."
+
+**Keyboard** (when the overlay has focus): `Esc` close · `+` / `=` zoom in · `-` zoom out (global).
+
+**Jump to source**
+- Each point carries a short verbatim `source_quote` (≤ 25 words) copied from the page text.
+- Clicking the point's source link finds that text in the live page (normalised whitespace/case,
+  fuzzy fallback on the longest matching run), scrolls it into view and highlights it for ~2.5 s.
+- If the quote cannot be found, the link is shown disabled with a tooltip "Couldn't locate on page".
+
+## 6. Layout and visual style
+
+- **Overlay:** right-docked panel, ~50% of the viewport width (min 420 px, max 780 px), full height.
+  The rest of the page stays visible, dimmed with a light blur. Clicking the dimmed area does **not** close it.
+- **Isolation:** rendered inside a Shadow DOM root so page CSS cannot leak in and ours cannot leak out.
+- **Header:** EasyDigest wordmark · page title (one line, truncated) · reading time ·
+  `−` · 7-dot level indicator · `+` · ⚙ settings · ✕.
+- **Body:** overview → numbered points → conclusion. Generous line height, comfortable measure (~68ch).
+- **Footer:** "Copy as Markdown" · "Regenerate" · model name in small muted text.
+- **Style:** minimal and calm. Neutral palette, one soft accent colour, system UI font, no heavy shadows,
+  subtle 150–250 ms transitions when text grows or shrinks. Follows the system light/dark setting.
+- **States:** loading skeleton · digest · deepening a point (inline shimmer on that point only) · error · "page too short".
+
+## 7. Settings
+
+Opened from the ⚙ icon (inside the overlay) and also available as the extension's options page.
+
+| Setting | Control | Default |
+|---|---|---|
+| Model | Dropdown, filled from the OpenAI models list for this key, plus "Custom…" text entry | `GPT-6 Luna` (exact API id verified at build time) |
+| Reasoning effort | Dropdown: low · medium · high | **medium** |
+| API key override | Password field (optional). Overrides the key from `.env` | empty |
+| Cache | "Clear cached digests" button | — |
+
+Settings are saved in `chrome.storage.local`.
+
+## 8. Content extraction
+
+1. In the page, clone the document and run **Mozilla Readability** on the clone.
+2. If Readability returns fewer than ~150 words, fall back to the visible text of `document.body`
+   (skipping `nav`, `header`, `footer`, `aside`, scripts, hidden elements).
+3. **Too short:** under ~150 words → show "This page is already short" with a "Digest anyway" button.
+4. **Too long:** text is capped at ~60,000 words. If truncated, the digest shows
+   "Covers the first N% of the page."
+5. Sent to the model: page title, URL, site name, and the extracted text (plain text with headings marked).
+
+## 9. Architecture
+
+**Stack:** TypeScript · Vite (multi-entry build) · Manifest V3 · Preact for the overlay UI ·
+`@mozilla/readability` for extraction.
+
+| Part | Responsibility |
+|---|---|
+| `background` (service worker) | Toolbar click / command → inject content script (`chrome.scripting`) or toggle the overlay. **All OpenAI calls.** Cache read/write. |
+| `content` script | Extraction, overlay UI in Shadow DOM, zoom gestures, jump-to-source highlighting. Talks to background via `chrome.runtime` messages. |
+| `options` page | Settings (same component as the in-overlay settings). |
+
+**API key:** read from `.env` (`OPENAI_API_KEY`) and injected into the background bundle at build time.
+The settings override, if set, takes precedence. `.env` and `dist/` are git-ignored. The key never reaches
+the content script or the page.
+
+**Permissions:** `activeTab`, `scripting`, `storage`; host permission `https://api.openai.com/*` only.
+No "read and change all your data on all websites" warning.
+
+## 10. Model calls
+
+All calls use the OpenAI **Responses API** with `reasoning.effort` from settings and
+**structured outputs** (`text.format` = `json_schema`, `strict: true`).
+
+| Call | When | Returns |
+|---|---|---|
+| `digest` | Overlay opens (cache miss) or Regenerate | Levels −3 … +1 for the whole page |
+| `deepen_point` | A point is zoomed to +2 or +3 and that point/level is not cached | That point at the requested level |
+| `deepen_all` | Global zoom to +2 or +3, not cached | All points at the requested level, in one call |
+
+### 10.1 `digest` schema
+
+```json
+{
+  "title": "string",
+  "takeaway": "string — level −3, one sentence",
+  "three_bullets": ["string", "string", "string"],
+  "overview_short": "string — level −1, one sentence",
+  "overview": "string — levels 0+, 1–3 sentences",
+  "points": [
+    {
+      "id": "p1",
+      "heading": "string — 2–6 words",
+      "gist": "string — level −1, ≤ 10 words",
+      "summary": "string — level 0, 1–2 sentences",
+      "detail": "string — level +1, 3–5 sentences",
+      "source_quote": "string — verbatim from the page, ≤ 25 words"
+    }
+  ],
+  "conclusion": "string — 1–2 sentences",
+  "coverage_note": "string — empty unless the input was truncated"
+}
+```
+
+### 10.2 `deepen_point` / `deepen_all` schema
+
+```json
+{
+  "level": 2,
+  "points": [
+    {
+      "id": "p3",
+      "blocks": [ { "heading": "string", "text": "string" } ],
+      "figures": ["string — numbers, examples or facts from the page"],
+      "quotes": ["string — short verbatim quotes"]
+    }
+  ]
+}
+```
+
+Level +2: 2–4 blocks per point, short. Level +3: 3–6 blocks per point, walking through the source section in order.
+The full page text is sent again so the model stays grounded in the original.
+
+### 10.3 Prompt rules (both calls)
+- Only use information from the page. No outside facts, no opinions.
+- Plain, simple English; short sentences; no jargon unless the page depends on it (then explain it).
+- Keep point IDs and headings exactly as given in deepen calls.
+- `source_quote` must be copied character-for-character from the input text.
+
+## 11. Caching
+
+- Stored in `chrome.storage.local`, keyed by **normalised URL** (no `#hash`, no `utm_*` / tracking params)
+  + **hash of extracted text** + **model id**.
+- Holds the digest and any deepened point/levels fetched later.
+- Keeps the 50 most recently used pages (LRU).
+- **Regenerate** ignores and replaces the cache entry for the page.
+
+## 12. Error handling
+
+| Situation | What the user sees |
+|---|---|
+| No API key | "Add your OpenAI key" with a button that opens settings. |
+| 401 invalid key | "Your OpenAI key was rejected." + settings button. |
+| 404 / unknown model | "Model `<id>` isn't available for this key." + settings button. |
+| 429 rate limit / quota | "OpenAI is rate-limiting requests. Try again in a moment." + Retry. |
+| Timeout (> 90 s) or network error | "Couldn't reach OpenAI." + Retry. |
+| Invalid / truncated JSON | One automatic retry, then "Something went wrong generating the digest." + Retry. |
+| Restricted page (`chrome://`, Web Store) | Toolbar badge + "EasyDigest can't run on this page." |
+| No readable text | "Couldn't find readable text on this page." |
+| Deepen fails for one point | Inline error on that point only; the rest of the digest stays usable. |
+
+## 13. Acceptance criteria
+
+1. On a typical blog post, clicking the icon shows the overlay with a skeleton within 300 ms, and the level-0 digest when the model responds.
+2. Level 0 always has: an overview of 1–3 lines, a numbered list where every item is `Heading: 1–2 lines`, and a 1–2 line conclusion.
+3. All seven levels are reachable with + / −; the indicator and reading time update on every change.
+4. Switching between levels −3 … +1 makes **no** network request.
+5. Ctrl/⌘ + scroll and pinch over a point change only that point's level, one level per gesture, and never trigger browser page zoom.
+6. Plain scrolling scrolls the digest and never scrolls the page underneath.
+7. Point *n* keeps the same ID and heading across all levels.
+8. Clicking a point's source link scrolls the page to the matching text and highlights it, for at least 80% of points on typical articles.
+9. Reopening the overlay on a previously digested page shows the cached digest with no network request.
+10. Esc, ✕ and a second toolbar click each close the overlay and restore page scrolling.
+11. Page CSS does not change the overlay's look (tested on 5+ different sites).
+12. Model and reasoning effort changed in settings are used by the next request.
+13. Every error in §12 shows its message and recovery action; none leaves a blank overlay.
+14. No API key appears in the git history or in any committed file.
+
+## 14. Milestones
+
+Each milestone ends with a commit on `main` (clear title + message explaining what changed and why) and a push.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Spec, repo hygiene | This file, `.gitignore`, `.env.example` committed |
+| M1 | Extension shell + overlay with sample data | Icon toggles the overlay; layout, levels, + / −, Esc/✕ work on hard-coded JSON |
+| M2 | Extraction + `digest` call | Real pages produce a real digest at levels −3 … +1 |
+| M3 | Per-point zoom + `deepen` calls | Ctrl/⌘ + scroll / pinch per point; +2/+3 generated and cached |
+| M4 | Jump to source, cache, settings, errors | §5, §7, §11, §12 implemented |
+| M5 | Polish + testing | Animations, dark mode, acceptance criteria checked on 5–6 real sites |
+
+## 15. Open items
+
+- Confirm the exact API model id for "GPT-6 Luna" from the OpenAI models list before M2.

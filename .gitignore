@@ -1,0 +1,19 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Build output (contains the API key injected at build time)
+dist/
+*.zip
+*.crx
+*.pem
+
+# Dependencies
+node_modules/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.log
