@@ -37,6 +37,9 @@ export interface PageHost {
   copy(text: string): Promise<boolean>;
   /** The page's own look, measured when the overlay opened. */
   pageTheme: 'light' | 'dark';
+  /** Panel width the user dragged to, in px; 0 = default. */
+  panelWidth: number;
+  savePanelWidth(w: number): void;
   isMac: boolean;
 }
 
@@ -46,6 +49,9 @@ type LevelsStatus = 'pending' | 'ready' | 'error';
 type Target = string | 'article' | null;
 
 const MIN_WORDS = 150;
+const MIN_WIDTH = 360;
+/** Always leave this much of the page visible to the left of the panel. */
+const PAGE_GAP = 48;
 
 const STAGES = [
   { at: 0, text: 'Reading the page…' },
@@ -96,9 +102,13 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>('auto');
   const [themePreview, setThemePreview] = useState<ThemeChoice | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [panelWidth, setPanelWidth] = useState(host.panelWidth);
+  const [resizing, setResizing] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const widthLabelRef = useRef<HTMLSpanElement>(null);
   const runId = useRef(0);
   const stopStream = useRef<() => void>(() => {});
   const toastTimer = useRef<number>(0);
@@ -154,10 +164,10 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           setFound(f);
         }, 0);
       },
-      onLevels(d) {
+      onLevels(d, done) {
         if (!live()) return;
         setData((cur) => (cur ? { ...cur, digest: d } : cur));
-        setLevels('ready');
+        if (done) setLevels('ready');
       },
       onLevelsError(e) {
         if (!live()) return;
@@ -441,6 +451,60 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     };
   }, []);
 
+  // ---------- Resize: drag the panel's left edge ----------
+
+  const clampWidth = (w: number) => Math.round(Math.max(MIN_WIDTH, Math.min(window.innerWidth - PAGE_GAP, w)));
+  const drag = useRef({ startX: 0, startW: 0, w: 0 });
+
+  function applyWidth(w: number) {
+    // Set the style directly while dragging: no re-render on every pointer move.
+    const panel = panelRef.current;
+    if (panel) panel.style.width = `${w}px`;
+    if (widthLabelRef.current) widthLabelRef.current.textContent = `${Math.round((w / window.innerWidth) * 100)}% of window`;
+  }
+
+  function onResizeStart(e: PointerEvent) {
+    if (e.button !== 0 || e.detail > 1) return; // the 2nd press of a double-click resets instead
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const w = panelRef.current!.getBoundingClientRect().width;
+    drag.current = { startX: e.clientX, startW: w, w };
+    applyWidth(w);
+    setResizing(true);
+  }
+
+  function onResizeMove(e: PointerEvent) {
+    if (!resizing) return;
+    const w = clampWidth(drag.current.startW + (drag.current.startX - e.clientX));
+    drag.current.w = w;
+    applyWidth(w);
+  }
+
+  function onResizeEnd() {
+    if (!resizing) return;
+    setResizing(false);
+    commitWidth(drag.current.w);
+  }
+
+  function commitWidth(w: number) {
+    setPanelWidth(w);
+    host.savePanelWidth(w);
+  }
+
+  function resetWidth() {
+    if (panelRef.current) panelRef.current.style.width = '';
+    commitWidth(0);
+  }
+
+  function onResizeKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 120 : 40;
+    const cur = panelRef.current!.getBoundingClientRect().width;
+    if (e.key === 'ArrowLeft') commitWidth(clampWidth(cur + step));
+    else if (e.key === 'ArrowRight') commitWidth(clampWidth(cur - step));
+    else if (e.key === 'Enter') resetWidth();
+    else return;
+    e.preventDefault();
+  }
+
   // ---------- Render ----------
 
   const zoomedCount = Object.keys(pointLevels).length;
@@ -456,7 +520,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
       ref={rootRef}
       tabIndex={-1}
       style={{ outline: 'none' }}
-      class={`ed ed-root${theme === 'dark' ? ' is-dark' : ''}${peek ? ' is-peek' : ''}${closing ? ' is-closing' : ''}`}
+      class={`ed ed-root${theme === 'dark' ? ' is-dark' : ''}${peek ? ' is-peek' : ''}${closing ? ' is-closing' : ''}${resizing ? ' is-resizing' : ''}`}
       data-testid="overlay"
       data-status={status}
       data-level={global}
@@ -464,7 +528,33 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     >
       <div class="ed-backdrop" />
 
-      <div class="ed-panel" role="dialog" aria-modal="true" aria-label="EasyDigest">
+      <div
+        class="ed-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="EasyDigest"
+        data-testid="panel"
+        style={panelWidth ? { width: `${clampWidth(panelWidth)}px` } : undefined}
+      >
+        <div
+          class="ed-resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize panel"
+          title="Drag to resize · double-click to reset"
+          tabIndex={0}
+          data-testid="resize"
+          onPointerDown={onResizeStart}
+          onPointerMove={onResizeMove}
+          onPointerUp={onResizeEnd}
+          onPointerCancel={onResizeEnd}
+          onDblClick={resetWidth}
+          onKeyDown={onResizeKey}
+        >
+          <span class="ed-resize-grip" />
+          <span class="ed-resize-label" ref={widthLabelRef} data-testid={resizing ? 'resize-label' : undefined} />
+        </div>
         <header class="ed-header">
           <div class="ed-toolbar">
             <span class="ed-brand">

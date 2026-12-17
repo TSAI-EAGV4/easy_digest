@@ -104,6 +104,11 @@ Rules:
 ## 6. Layout and visual style
 
 - **Overlay:** right-docked panel, ~52% of the viewport width (min 420 px, max 800 px), full height.
+- **Resizing:** drag the panel's left edge (a grip at mid-height; the edge lights up on hover) to make it
+  wider or narrower. While dragging, a label shows the share of the window. Width is kept between 360 px
+  and the window width minus 48 px, saved in `chrome.storage.local` (`panelWidth`) and reused on every page.
+  Double-click the edge to reset. Keyboard: focus the edge, ← / → change it by 40 px (Shift: 120 px),
+  Enter resets. A wider panel also gets a wider reading column (82ch from 860 px, 96ch from 1100 px).
   The rest of the page stays visible, dimmed with a light blur. Clicking the dimmed area does **not** close it.
 - **Isolation:** rendered inside a Shadow DOM root so page CSS cannot leak in and ours cannot leak out.
 - **Header:** EasyDigest wordmark · page title (one line, truncated) · reading time ·
@@ -125,7 +130,8 @@ Opened from the ⚙ icon (inside the overlay) and also available as the extensio
 |---|---|---|
 | Model | Dropdown, filled from the OpenAI models list for this key, plus "Custom…" text entry | `GPT-6 Luna` (exact API id verified at build time) |
 | Reasoning effort | Dropdown: low · medium · high | **medium** |
-| Fast first view | Checkbox: write the default view with low effort; other levels and +2/+3 keep the effort above | on |
+| Fast first view | Checkbox: write the default view with no reasoning and low verbosity; other levels and +2/+3 keep the effort above | on |
+| Priority processing | Checkbox: OpenAI `service_tier: "priority"` for every call, ~40% faster, billed at a higher rate | off |
 | Theme | Match page · Light · Dark | Match page |
 | API key override | Password field (optional). Overrides the key from `.env` | empty |
 | Cache | "Clear cached digests" button | — |
@@ -170,11 +176,12 @@ can think longer than that on a long page.
 | Call | When | Returns |
 |---|---|---|
 | `core` | Overlay opens (cache miss) or Regenerate | The default view: title, overview, points (heading, summary, source quote), conclusion. Streamed and drawn as it arrives |
-| `levels` | Right after `core`, in the background | Levels −3, −2, −1 and +1: takeaway, three bullets, short overview, each point's gist and detail |
+| `overview_levels` | At the same time as `core` (it needs only the page) | Levels −3, −2 and the −1 overview: takeaway, three bullets, short overview |
+| `point_details` | As soon as `core` finishes | Each point's −1 gist and +1 detail |
 | `deepen_point` | A point is zoomed to +2 or +3 and that point/level is not cached | That point at the requested level |
 | `deepen_all` | Global zoom to +2 or +3, not cached | All points at the requested level, in one call |
 
-### 10.1 `core` and `levels` schemas
+### 10.1 `core`, `overview_levels` and `point_details` schemas
 
 The default view used to come from one call that wrote every level at once, which took 12–24 s.
 It is now split, so the first view only waits for what it shows:
@@ -190,17 +197,21 @@ It is now split, so the first view only waits for what it shows:
   "conclusion": "string — 1–2 sentences"
 }
 
-// levels — given the core digest; point ids are an enum and the count is exact
+// overview_levels — from the page alone, so it runs in parallel with core
 {
   "takeaway": "string — level −3",
   "three_bullets": ["string", "string", "string"],
-  "overview_short": "string — level −1",
+  "overview_short": "string — level −1"
+}
+
+// point_details — given the core digest; point ids are an enum and the count is exact
+{
   "points": [ { "id": "p1", "gist": "≤ 10 words — level −1", "detail": "3–5 sentences — level +1" } ]
 }
 ```
 
 The streamed JSON is parsed as it arrives (`src/shared/partialJson.ts` closes open strings and brackets)
-and sent to the overlay over a port about every 120 ms. Until `levels` returns, levels −3…−1 and +1 show a
+and sent to the overlay over a port about every 120 ms. Until the level calls return, levels −3…−1 and +1 show a
 "Preparing this level…" shimmer; if it fails, they show a Retry button. The page text comes first in
 every prompt so OpenAI's prompt caching can reuse it across the three kinds of call.
 
@@ -299,14 +310,30 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
   first text 0.7–1.7 s at low against 10–16 s at medium), and `levels` runs in the background at the chosen effort.
 - Real sites: first text in 1.0–2.4 s, full default view in 4.2–7.6 s, all levels ready in 10–18 s.
 
+**Speed, second pass**
+- First view with **no reasoning** (`effort: "none"`) and `text.verbosity: "low"`: first text in 0.7–0.9 s
+  every time (with `low`, the model sometimes still thought for up to 4.5 s). Models that reject either
+  option are retried with `low` / without verbosity.
+- The page-wide levels (−3, −2, −1 overview) now run **in parallel** with the first view, so zooming out
+  works as soon as the first view is done (6–10 s) instead of after another call (15–21 s).
+- The connection to OpenAI is opened (`HEAD /v1/models`) the moment the toolbar is clicked, while the
+  page is still being read.
+- Optional **priority processing**: default view in 3–7 s and all levels in 7–12 s on the same sites,
+  instead of 6–9 s and 14–26 s, billed at a higher rate, so off by default.
+- Tried and dropped: shorter source quotes, and moving quotes out of the first call. No measurable time
+  saved (the model wrote longer summaries instead), and shorter quotes located fewer passages (54/57).
+- Most of the remaining time is the model writing ~500–800 output tokens; the API's speed varies by
+  roughly ±30% from run to run.
+
 **Tests (all passing)**
 - Unit (Vitest): 25 tests — URL/text helpers, level views, per-point overrides, deepen planning, schema shape,
   core/levels merging, partial JSON parsing.
-- End-to-end (Playwright, real `gpt-6-luna`, medium effort): 5 tests covering acceptance criteria 1–14 —
+- End-to-end (Playwright, real `gpt-6-luna`, medium effort): 7 tests covering acceptance criteria 1–14 —
   default format, levels −3…+1 with no extra calls, plain scroll vs zoom, per-point zoom without browser zoom,
   one level per gesture, +2/+3 deepening per point and for all points, jump to source, cache hits with zero calls,
   Esc / ✕ / toolbar toggle, invalid key, unknown model, short page, `chrome://` badge, settings; plus streaming,
-  the point and whole-article zoom boxes, the point toolbar, and theme (dark page, light page, setting override).
+  the point and whole-article zoom boxes, the point toolbar, theme (dark page, light page, setting override),
+  and panel resizing (drag, saved width, limits, keyboard, double-click reset).
 - Real sites (`scripts/sites-check.mjs`): Wikipedia, Paul Graham, Martin Fowler, MDN, Anthropic engineering blog,
   Lilian Weng, GitHub blog (dark) — 7/7 ready, default format held on all, source located for 57/57 points,
   dark theme chosen for the dark page only.

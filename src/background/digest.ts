@@ -1,6 +1,7 @@
 // The model calls (SPEC §10):
 //   core   — level 0 only, streamed so the overlay fills in as the model writes
-//   levels — -3, -2, -1 and +1 for the same points, run in the background
+//   overview levels — -3, -2 and the -1 overview, from the page alone, run alongside core
+//   point details   — each point's -1 gist and +1 detail, run once core has its points
 //   deepen — +2 / +3, only for the points someone zooms into
 //
 // Splitting the old single call this way cut time-to-first-view by more than half:
@@ -13,14 +14,16 @@ import type {
   Digest,
   DigestCore,
   LevelsResult,
+  OverviewLevels,
   PageInput,
+  PointDetails,
   Result,
   Settings,
 } from '../shared/types';
 import { parsePartialJson } from '../shared/partialJson';
 import { callStructured } from './openai';
-import { corePrompt, deepenPrompt, levelsPrompt } from './prompts';
-import { coreSchema, deepenSchema, levelsSchema } from './schema';
+import { corePrompt, deepenPrompt, overviewLevelsPrompt, pointDetailsPrompt } from './prompts';
+import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema } from './schema';
 import { apiKeyFor } from './settings';
 
 const t = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
@@ -50,14 +53,21 @@ export function coreToDigest(core: Partial<DigestCore>, page: PageInput, partial
   };
 }
 
-/** Merge the levels call into the digest, matching points by id. */
-export function mergeLevels(digest: Digest, levels: LevelsResult): Digest {
-  const byId = new Map((levels.points ?? []).map((p) => [p.id, p]));
+/** Merge levels -3, -2 and the -1 overview into the digest. */
+export function mergeOverviewLevels(digest: Digest, levels: OverviewLevels): Digest {
   return {
     ...digest,
     takeaway: t(levels.takeaway),
     three_bullets: (levels.three_bullets ?? []).map(t).filter(Boolean).slice(0, 3),
     overview_short: t(levels.overview_short),
+  };
+}
+
+/** Merge each point's gist and detail, matching by id; missing ones fall back to heading / summary. */
+export function mergePointDetails(digest: Digest, details: PointDetails): Digest {
+  const byId = new Map((details.points ?? []).map((p) => [p.id, p]));
+  return {
+    ...digest,
     points: digest.points.map((p) => {
       const l = byId.get(p.id);
       return { ...p, gist: t(l?.gist) || p.heading, detail: t(l?.detail) || p.summary };
@@ -75,7 +85,9 @@ export async function runCore(
   const r = await callStructured<DigestCore>({
     apiKey: apiKeyFor(settings),
     model: settings.model,
-    effort: settings.fastFirstView ? 'low' : settings.effort,
+    effort: settings.fastFirstView ? 'none' : settings.effort,
+    verbosity: settings.fastFirstView ? 'low' : undefined,
+    priority: settings.priority,
     system,
     user,
     schemaName: 'easydigest_core',
@@ -93,18 +105,44 @@ export async function runCore(
   return r.ok ? { ok: true, data: coreToDigest(r.data, page) } : r;
 }
 
-export async function runLevels(page: PageInput, digest: Digest, settings: Settings): Promise<Result<Digest>> {
-  const { system, user } = levelsPrompt(page, digest);
-  const r = await callStructured<LevelsResult>({
+export function mergeLevels(digest: Digest, levels: LevelsResult): Digest {
+  return mergePointDetails(mergeOverviewLevels(digest, levels), levels);
+}
+
+export function runOverviewLevels(page: PageInput, settings: Settings): Promise<Result<OverviewLevels>> {
+  const { system, user } = overviewLevelsPrompt(page);
+  return callStructured<OverviewLevels>({
     apiKey: apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
+    priority: settings.priority,
     system,
     user,
-    schemaName: 'easydigest_levels',
-    schema: levelsSchema(digest.points.map((p) => p.id)),
+    schemaName: 'easydigest_overview_levels',
+    schema: overviewLevelsSchema(),
   });
-  return r.ok ? { ok: true, data: mergeLevels(digest, r.data) } : r;
+}
+
+export function runPointDetails(page: PageInput, digest: Digest, settings: Settings): Promise<Result<PointDetails>> {
+  const { system, user } = pointDetailsPrompt(page, digest);
+  return callStructured<PointDetails>({
+    apiKey: apiKeyFor(settings),
+    model: settings.model,
+    effort: settings.effort,
+    priority: settings.priority,
+    system,
+    user,
+    schemaName: 'easydigest_point_details',
+    schema: pointDetailsSchema(digest.points.map((p) => p.id)),
+  });
+}
+
+/** Both level calls at once, merged: used to retry, and for cache entries saved before levels finished. */
+export async function runLevels(page: PageInput, digest: Digest, settings: Settings): Promise<Result<Digest>> {
+  const [o, d] = await Promise.all([runOverviewLevels(page, settings), runPointDetails(page, digest, settings)]);
+  if (!o.ok) return o;
+  if (!d.ok) return d;
+  return { ok: true, data: mergePointDetails(mergeOverviewLevels(digest, o.data), d.data) };
 }
 
 export async function runDeepen(
@@ -121,6 +159,7 @@ export async function runDeepen(
     apiKey: apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
+    priority: settings.priority,
     system,
     user,
     schemaName: `easydigest_level_${level}`,

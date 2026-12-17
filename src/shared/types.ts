@@ -52,12 +52,19 @@ export interface DigestCore {
 }
 
 /** Second call, run in the background: levels -3, -2, -1 and +1 for the same points. */
-export interface LevelsResult {
+/** Levels -3, -2 and the -1 overview: written from the page alone, alongside the first view. */
+export interface OverviewLevels {
   takeaway: string;
   three_bullets: string[];
   overview_short: string;
+}
+
+/** Each point's -1 gist and +1 detail: written once the first view's points exist. */
+export interface PointDetails {
   points: Array<{ id: string; gist: string; detail: string }>;
 }
+
+export type LevelsResult = OverviewLevels & PointDetails;
 
 export interface DeepBlock {
   heading: string;
@@ -102,10 +109,12 @@ export interface Settings {
   apiKeyOverride: string;
   theme: ThemeChoice;
   /**
-   * Write the first (default) view with low reasoning: about 3x faster to show.
-   * Background levels and +2/+3 still use `effort`.
+   * Write the first (default) view without reasoning and with low verbosity: it starts
+   * in under a second. Background levels and +2/+3 still use `effort`.
    */
   fastFirstView: boolean;
+  /** OpenAI priority processing: about 40% faster replies, billed at a higher rate. */
+  priority: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -114,6 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   apiKeyOverride: '',
   theme: 'auto',
   fastFirstView: true,
+  priority: false,
 };
 
 export type ErrorCode =

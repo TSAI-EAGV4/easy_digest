@@ -76,6 +76,20 @@ await page.keyboard.up('Control');
 await p2.getByTestId('point-zoom-in').click();
 await shot('f-point-plus1');
 
+// --- Resize: mid-drag, then the wider panel ---
+{
+  await page.getByTestId('panel').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const h = await page.getByTestId('resize').boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await shot('f2-resize-hover');
+  await page.mouse.down();
+  await page.mouse.move(h.x - 220, h.y + h.height / 2, { steps: 6 });
+  await shot('f3-resize-drag');
+  await page.mouse.up();
+  await shot('f4-resized');
+  await page.getByTestId('resize').dblclick();
+}
+
 // --- Levels ---
 for (let i = 0; i < 3; i++) await page.getByTestId('zoom-out').click();
 await page.mouse.move(bb.x + 40, bb.y + 200);

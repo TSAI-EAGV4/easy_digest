@@ -44,7 +44,19 @@ function outline(digest: Digest, mark?: string[]): string {
     .join('\n');
 }
 
-export function levelsPrompt(page: PageInput, digest: Digest): { system: string; user: string } {
+export function overviewLevelsPrompt(page: PageInput): { system: string; user: string } {
+  return {
+    system: RULES,
+    user: `${pageBlock(page)}
+
+Write the shortest views of this page:
+- takeaway (level -3): the one idea to remember.
+- three_bullets (level -2): the three most important points, in the page's order.
+- overview_short (level -1): a one-sentence overview.`,
+  };
+}
+
+export function pointDetailsPrompt(page: PageInput, digest: Digest): { system: string; user: string } {
   return {
     system: RULES,
     user: `${pageBlock(page)}
@@ -54,11 +66,9 @@ Overview: ${digest.overview}
 ${outline(digest)}
 Conclusion: ${digest.conclusion}
 
-Write the other zoom levels of this same digest, keeping the same points and ids:
-- takeaway (level -3): the one idea to remember.
-- three_bullets (level -2): the three most important points.
-- overview_short and each point's gist (level -1): an outline.
-- each point's detail (level +1): a short paragraph explaining the point with the page's specifics.`,
+For each of these points, keeping the same ids, write:
+- gist (level -1): the point in under 10 words, for an outline.
+- detail (level +1): a short paragraph explaining the point with the page's specifics.`,
   };
 }
 

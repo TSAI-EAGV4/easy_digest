@@ -125,8 +125,20 @@ export function Settings(props: {
             onChange={(e) => update({ fastFirstView: (e.target as HTMLInputElement).checked })}
           />
           <span>
-            <b>Fast first view</b> — write the default view with low reasoning so it appears in a few seconds. The
-            other levels still use the effort above.
+            <b>Fast first view</b> — write the default view without reasoning so it starts appearing in about a
+            second. The other levels and +2 / +3 still use the effort above.
+          </span>
+        </label>
+        <label class="ed-check">
+          <input
+            type="checkbox"
+            data-testid="priority"
+            checked={settings.priority}
+            onChange={(e) => update({ priority: (e.target as HTMLInputElement).checked })}
+          />
+          <span>
+            <b>Priority processing</b> — OpenAI replies about 40% faster, but these requests are billed at a higher
+            rate. Off by default.
           </span>
         </label>
       </div>

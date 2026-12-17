@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clampLevel, countWords, hash, normalizeForMatch, normalizeUrl, readingTime, truncateWords } from '../../src/shared/util';
 import { missingDeep, showsPoints, toMarkdown, viewWords } from '../../src/shared/view';
 import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../../src/shared/sample';
-import { coreSchema, deepenSchema, levelsSchema, pointRange } from '../../src/background/schema';
+import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema, pointRange } from '../../src/background/schema';
 import { coreToDigest, mergeLevels } from '../../src/background/digest';
 import type { PageInput } from '../../src/shared/types';
 
@@ -90,7 +90,8 @@ describe('schemas', () => {
       if (s?.type === 'array') check(s.items);
     };
     check(coreSchema(1000));
-    check(levelsSchema(['p1', 'p2']));
+    check(overviewLevelsSchema());
+    check(pointDetailsSchema(['p1', 'p2']));
     check(deepenSchema(['p1', 'p2']));
   });
   it('core schema streams in reading order: title, overview, points, conclusion', () => {

@@ -32,13 +32,15 @@ Then change the depth:
 | Zoom with the gesture, whole article | Hover outside the points (a dashed "Whole article" box appears), then pinch or Ctrl/⌘ + scroll. Hold Ctrl/⌘ to see which box will zoom |
 | Read / scroll | Plain scroll — the page underneath never moves |
 | See it on the page | Hover a point → **source** icon. The page scrolls to the passage and highlights it |
+| Make the panel wider | Drag its **left edge** (double-click it to reset). The width is remembered |
 | Close | **✕**, **Esc**, or click the toolbar icon again |
 
 Also: estimated reading time per view, Copy as Markdown, Regenerate, a theme that matches the page
 (light or dark, or forced in settings), and a per-page cache so reopening a page is instant.
 
-**Speed:** the default view streams in as it is written — first text in about 1–2 s, full view in about
-4–8 s on real pages. The other levels are prepared in the background right after.
+**Speed:** the default view streams in as it is written — first text in about 1 s, full view in about
+6–9 s on real pages (3–7 s with priority processing). The zoomed-out levels are written at the same time,
+and each point's +1 detail right after.
 
 ## Setup
 
@@ -79,8 +81,9 @@ Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
 - **Model** — dropdown filled from the models your key can use (default `gpt-6-luna`), or a custom id
 - **Reasoning effort** — low / **medium** (default) / high
-- **Fast first view** — on by default: writes the default view with low effort so it shows in seconds;
-  the other levels and +2/+3 still use the effort above
+- **Fast first view** — on by default: writes the default view without reasoning so it starts in about a
+  second; the other levels and +2/+3 still use the effort above
+- **Priority processing** — off by default: OpenAI priority tier, about 40% faster, billed at a higher rate
 - **Theme** — **Match page** (default) / Light / Dark
 - **API key** — optional; overrides the key built in from `.env`
 - **Clear cached digests**
@@ -96,7 +99,8 @@ toolbar click ─▶ background worker ─▶ injects content script (activeTab)
                        │
                        ├─ OpenAI Responses API, streamed, strict JSON schema
                        │    core    → default view, streamed over a port and drawn as it arrives
-                       │    levels  → −3…−1 and +1, in the background right after
+                       │    overview levels → −3, −2, −1 overview, in parallel with core
+                       │    point details   → each point's −1 gist and +1 detail, right after core
                        │    deepen  → +2 / +3 only for the points you zoom into
                        └─ cache in chrome.storage.local (URL + text hash + model, 50 pages)
 ```

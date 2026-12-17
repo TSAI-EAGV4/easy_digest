@@ -38,7 +38,8 @@ export interface ResponseMap {
 /**
  * The digest itself streams over a long-lived port (name "digest"):
  * the page sends `start`, the worker answers with partial digests while the
- * model writes, then `core` (level 0 done), then `levels` (all levels done).
+ * model writes, then `core` (level 0 done), then `levels` as each set of the other
+ * levels arrives (`done` once all are in), or `levelsError`.
  */
 export const DIGEST_PORT = 'digest';
 
@@ -47,7 +48,7 @@ export type DigestPortIn = { type: 'start'; page: PageInput; force: boolean };
 export type DigestPortOut =
   | { type: 'partial'; digest: Digest }
   | { type: 'core'; data: DigestResponse }
-  | { type: 'levels'; digest: Digest }
+  | { type: 'levels'; digest: Digest; done: boolean }
   | { type: 'levelsError'; error: AppError }
   | { type: 'error'; error: AppError };
 

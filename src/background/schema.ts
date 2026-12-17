@@ -47,12 +47,12 @@ export function coreSchema(words: number) {
   };
 }
 
-/** Call 2 (background): levels -3, -2, -1 and +1 for the points from call 1. */
-export function levelsSchema(ids: string[]) {
+/** Runs alongside call 1: levels -3, -2 and the -1 overview, from the page alone. */
+export function overviewLevelsSchema() {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['takeaway', 'three_bullets', 'overview_short', 'points'],
+    required: ['takeaway', 'three_bullets', 'overview_short'],
     properties: {
       takeaway: str('Level -3: the single most important idea, one sentence, under 30 words.'),
       three_bullets: {
@@ -63,6 +63,17 @@ export function levelsSchema(ids: string[]) {
         items: { type: 'string' },
       },
       overview_short: str('Level -1: one-sentence overview, under 25 words.'),
+    },
+  };
+}
+
+/** After call 1: each point's -1 gist and +1 detail. */
+export function pointDetailsSchema(ids: string[]) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['points'],
+    properties: {
       points: {
         type: 'array',
         minItems: ids.length,

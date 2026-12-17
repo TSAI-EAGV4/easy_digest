@@ -39,8 +39,15 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
+const WIDTH_KEY = 'panelWidth';
+
 const host: PageHost = {
   pageTheme: 'light',
+  panelWidth: 0,
+  savePanelWidth(w) {
+    host.panelWidth = w;
+    chrome.storage.local.set({ [WIDTH_KEY]: w }).catch(() => {});
+  },
   extract: () => extractPage(document),
   canLocate,
   jump: jumpTo,
@@ -84,7 +91,14 @@ function mount() {
   document.documentElement.appendChild(hostEl);
 
   const el = hostEl;
-  render(
+  // The saved width is read before the first paint, so the panel opens at its size.
+  const width = chrome.storage.local
+    .get(WIDTH_KEY)
+    .then((v) => (host.panelWidth = Number(v[WIDTH_KEY]) || 0))
+    .catch(() => 0);
+  width.then(() => {
+    if (hostEl !== el) return; // closed meanwhile
+    render(
     <App
       api={backgroundApi}
       host={host}
@@ -94,6 +108,7 @@ function mount() {
     />,
     container,
   );
+  });
 }
 
 function toggle() {

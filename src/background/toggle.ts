@@ -1,5 +1,7 @@
 // Toolbar click / Alt+Shift+D → open or close the overlay in the active tab.
 
+import { preconnect } from './openai';
+
 const RESTRICTED = [
   /^chrome:/,
   /^chrome-extension:/,
@@ -33,6 +35,8 @@ export async function toggleOverlay(tab: chrome.tabs.Tab): Promise<'toggled' | '
     await flagRestricted(tabId);
     return 'restricted';
   }
+  // Open the connection to OpenAI now, while the page is injected and read.
+  preconnect();
   try {
     await chrome.tabs.sendMessage(tabId, { type: 'toggle' });
     return 'toggled';

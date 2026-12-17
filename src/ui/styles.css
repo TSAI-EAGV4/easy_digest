@@ -1049,3 +1049,115 @@
   accent-color: var(--accent);
   flex: none;
 }
+
+/* ---------- Resize handle: the panel's left edge ---------- */
+
+.ed-panel {
+  min-width: 360px;
+  max-width: calc(100vw - 48px);
+}
+.ed-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -7px;
+  width: 14px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.ed-resize::before {
+  /* the edge line lights up on hover */
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+.ed-resize-grip {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 8px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+  transition: height 0.15s ease, margin 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.ed-resize-grip::before {
+  /* two short ridges */
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 1px;
+  height: 14px;
+  margin-top: -7px;
+  background: var(--line-strong);
+  box-shadow: 2px 0 0 var(--line-strong);
+}
+.ed-resize:hover::before,
+.ed-resize:focus-visible::before,
+.ed-root.is-resizing .ed-resize::before {
+  background: var(--accent);
+}
+.ed-resize:hover .ed-resize-grip,
+.ed-resize:focus-visible .ed-resize-grip,
+.ed-root.is-resizing .ed-resize-grip {
+  height: 64px;
+  margin-top: -32px;
+  border-color: var(--accent);
+}
+.ed-resize-label {
+  position: absolute;
+  top: calc(50% + 42px);
+  left: 14px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ed-resize-label {
+  display: none;
+}
+.ed-root.is-resizing .ed-resize-label {
+  display: block;
+}
+.ed-root.is-resizing,
+.ed-root.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.ed-root.is-resizing .ed-panel {
+  transition: none;
+}
+.ed-root.is-peek .ed-resize {
+  display: none;
+}
+
+/* A wider panel gets a wider reading column. */
+.ed-body {
+  container-type: inline-size;
+}
+@container (min-width: 860px) {
+  .ed-content {
+    max-width: 82ch;
+  }
+}
+@container (min-width: 1100px) {
+  .ed-content {
+    max-width: 96ch;
+  }
+}

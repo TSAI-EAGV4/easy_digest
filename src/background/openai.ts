@@ -13,10 +13,17 @@ export const TIMEOUT_MS = 150_000;
 /** Counter read by the e2e tests to check that cached views make no requests. */
 export const stats = { calls: 0 };
 
+/** 'none' = no reasoning at all; used for the fast first view. */
+export type CallEffort = Effort | 'none';
+
 export interface StructuredCall {
   apiKey: string;
   model: string;
-  effort: Effort;
+  effort: CallEffort;
+  /** Ask for terser output (GPT-5-style `text.verbosity`). Dropped if the model refuses it. */
+  verbosity?: 'low' | 'medium' | 'high';
+  /** OpenAI priority processing (faster, costs more). Dropped if not available. */
+  priority?: boolean;
   system: string;
   user: string;
   schemaName: string;
@@ -65,7 +72,19 @@ type Attempt =
   | { kind: 'timeout' }
   | { kind: 'network' };
 
-async function attempt(call: StructuredCall, withReasoning: boolean): Promise<Attempt> {
+/** What a request may include; options the model rejects are switched off and the request is retried. */
+interface Options {
+  effort: CallEffort | null;
+  verbosity: StructuredCall['verbosity'] | null;
+  priority: boolean;
+}
+
+/** Warm up DNS + TLS to OpenAI while the page is being read, so the real request starts sooner. */
+export function preconnect() {
+  fetch(`${API}/models`, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+}
+
+async function attempt(call: StructuredCall, opt: Options): Promise<Attempt> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), call.timeoutMs ?? TIMEOUT_MS);
   // Belt and braces: touching an extension API resets the worker's idle timer.
@@ -78,12 +97,16 @@ async function attempt(call: StructuredCall, withReasoning: boolean): Promise<At
       headers: { 'content-type': 'application/json', authorization: `Bearer ${call.apiKey}` },
       body: JSON.stringify({
         model: call.model,
-        ...(withReasoning ? { reasoning: { effort: call.effort } } : {}),
+        ...(opt.effort ? { reasoning: { effort: opt.effort } } : {}),
+        ...(opt.priority ? { service_tier: 'priority' } : {}),
         input: [
           { role: 'developer', content: call.system },
           { role: 'user', content: call.user },
         ],
-        text: { format: { type: 'json_schema', name: call.schemaName, strict: true, schema: call.schema } },
+        text: {
+          format: { type: 'json_schema', name: call.schemaName, strict: true, schema: call.schema },
+          ...(opt.verbosity ? { verbosity: opt.verbosity } : {}),
+        },
         max_output_tokens: 32_000,
         store: false,
         stream: true,
@@ -159,13 +182,13 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
   if (!call.apiKey) {
     return fail('no_key', 'Paste a key in settings, or add it to .env and rebuild the extension.');
   }
-  let withReasoning = true;
+  const opt: Options = { effort: call.effort, verbosity: call.verbosity ?? null, priority: !!call.priority };
   let last: Fail = fail('unknown', 'Something went wrong.');
 
-  // Up to 3 attempts: a retry for unreadable/cut-off replies, and a fallback
-  // for models that don't accept the reasoning parameter.
-  for (let i = 0; i < 3; i++) {
-    const r = await attempt(call, withReasoning);
+  // Up to 5 attempts: a retry for unreadable/cut-off replies, and fallbacks for
+  // models that reject an option (effort "none", verbosity, priority, or reasoning at all).
+  for (let i = 0; i < 5; i++) {
+    const r = await attempt(call, opt);
     switch (r.kind) {
       case 'done':
         try {
@@ -184,9 +207,24 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
       case 'network':
         return fail('network', 'Check your internet connection and try again.');
       case 'http':
-        if (r.status === 400 && withReasoning && /reasoning/i.test(r.message)) {
-          withReasoning = false;
-          continue;
+        if (r.status === 400 || r.status === 403) {
+          const m = r.message;
+          if (opt.verbosity && /verbosity/i.test(m)) {
+            opt.verbosity = null;
+            continue;
+          }
+          if (opt.priority && /service.?tier|priority/i.test(m)) {
+            opt.priority = false;
+            continue;
+          }
+          if (opt.effort === 'none' && /effort|'none'|"none"/i.test(m)) {
+            opt.effort = 'low';
+            continue;
+          }
+          if (opt.effort && /reasoning/i.test(m)) {
+            opt.effort = null;
+            continue;
+          }
         }
         return classify(r.status, r.code, r.message, call.model);
     }

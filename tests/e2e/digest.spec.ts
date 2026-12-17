@@ -31,9 +31,10 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   const firstContent = Date.now() - t0;
   await expect(ov).toHaveAttribute('data-status', 'ready', { timeout: READY });
   console.log(`first content ${firstContent} ms, default view ready ${Date.now() - t0} ms`);
-  // The other levels are written by a second call in the background.
+  // The other levels come from two more calls: the page-wide ones (-3, -2, -1 overview)
+  // run alongside the first view, each point's gist / detail right after it.
   await expect(page.getByTestId('levels-pending')).toHaveCount(0, { timeout: READY });
-  expect(await apiCalls(sw)).toBe(2);
+  expect(await apiCalls(sw)).toBe(3);
 
   // --- Level 0 format: overview, numbered "Heading: 1–2 lines", conclusion ---
   await expect(page.getByTestId('overview')).not.toBeEmpty();
@@ -68,7 +69,7 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   await expect(label).toContainText('+1');
   await expect(points.first().locator('.ed-point-text')).not.toBeEmpty();
   expect(await page.locator('.ed-point-title').allInnerTexts()).toEqual(headings.map((h) => h.replace(/:$/, '')));
-  expect(await apiCalls(sw)).toBe(2);
+  expect(await apiCalls(sw)).toBe(3);
 
   // Keyboard: "-" zooms out when the overlay has focus.
   await page.keyboard.press('-');
@@ -96,14 +97,14 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   await ctrlWheel(page, p2, -100);
   await expect(p2).toHaveAttribute('data-level', '2');
   await expect(p2.locator('.ed-blocks')).toBeVisible({ timeout: READY }); // deepen call
-  expect(await apiCalls(sw)).toBe(3);
+  expect(await apiCalls(sw)).toBe(4);
   const blocks2 = await p2.locator('.ed-block').count();
   expect(blocks2).toBeGreaterThanOrEqual(2);
 
   await ctrlWheel(page, p2, -100);
   await expect(p2).toHaveAttribute('data-level', '3');
   await expect(p2.locator('.ed-blocks')).toBeVisible({ timeout: READY });
-  expect(await apiCalls(sw)).toBe(4);
+  expect(await apiCalls(sw)).toBe(5);
 
   // Back down: cached levels, no new calls.
   await ctrlWheel(page, p2, 100);
@@ -113,7 +114,7 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   await ctrlWheel(page, p2, 100);
   await expect(p2).toHaveAttribute('data-level', '0');
   await expect(p2.getByTestId('point-badge')).toHaveCount(0);
-  expect(await apiCalls(sw)).toBe(4);
+  expect(await apiCalls(sw)).toBe(5);
 
   // --- Hover shows what a zoom would act on: a point box with its own − / + ---
   await p2.hover();
@@ -144,7 +145,7 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   await page.getByTestId('zoom-in').click();
   await expect(label).toContainText('+2');
   await expect(page.locator('.ed-point .ed-blocks')).toHaveCount(n, { timeout: READY });
-  expect(await apiCalls(sw)).toBe(5);
+  expect(await apiCalls(sw)).toBe(6);
   for (let i = 0; i < 2; i++) await page.getByTestId('zoom-out').click();
 
   // --- Jump to source ---

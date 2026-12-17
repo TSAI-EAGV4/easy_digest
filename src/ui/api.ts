@@ -18,8 +18,8 @@ export interface DigestStream {
   onPartial(digest: Digest): void;
   /** Level 0 is complete (or served from cache). */
   onCore(res: DigestResponse): void;
-  /** Levels -3..-1 and +1 are ready (full digest). */
-  onLevels(digest: Digest): void;
+  /** More of levels -3..-1 and +1 arrived; `done` once all of them are in. */
+  onLevels(digest: Digest, done: boolean): void;
   onLevelsError(error: AppError): void;
   onError(error: AppError): void;
 }
@@ -62,9 +62,12 @@ export const backgroundApi: Api = {
           if (stage === 'done') port.disconnect();
           break;
         case 'levels':
-          stage = 'done';
-          s.onLevels(m.digest);
-          port.disconnect();
+          if (stage !== 'levels') break;
+          s.onLevels(m.digest, m.done);
+          if (m.done) {
+            stage = 'done';
+            port.disconnect();
+          }
           break;
         case 'levelsError':
           stage = 'done';
@@ -124,7 +127,7 @@ export const sampleApi: Api = {
       const core = { ...blank, points: SAMPLE_DIGEST.points.map((p) => ({ ...p, gist: '', detail: '' })) };
       s.onCore({ digest: core, deep: SAMPLE_DEEP, cached: false, model: 'sample data', levelsReady: false });
       await wait(1200);
-      if (!stopped) s.onLevels(SAMPLE_DIGEST);
+      if (!stopped) s.onLevels(SAMPLE_DIGEST, true);
     })();
     return () => (stopped = true);
   },

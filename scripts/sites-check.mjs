@@ -2,7 +2,7 @@
 // reports time to first content and to the full default view, the theme it chose, point count, how many sources can be located, and whether the
 // default format holds. Saves screenshots for visual review.
 //
-//   npm run build:test && node scripts/sites-check.mjs <outDir> [url ...]
+//   npm run build:test && [PRIORITY=1] node scripts/sites-check.mjs <outDir> [url ...]
 
 import { chromium } from '@playwright/test';
 import path from 'node:path';
@@ -32,6 +32,10 @@ const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.t
 });
 let [sw] = ctx.serviceWorkers();
 if (!sw) sw = await ctx.waitForEvent('serviceworker');
+// PRIORITY=1 measures with OpenAI priority processing on (billed at a higher rate).
+if (process.env.PRIORITY === '1') {
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { priority: true } }));
+}
 
 async function check(url, i) {
   const name = `${i + 1}-${new URL(url).hostname.replace(/^www\./, '').split('.')[0]}`;
@@ -42,10 +46,12 @@ async function check(url, i) {
     await page.waitForTimeout(2500);
     await page.bringToFront();
     const t0 = Date.now();
-    await sw.evaluate(async () => {
-      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    // Target this page's own tab: three sites run at once, so "the active tab" would race.
+    await sw.evaluate(async (href) => {
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs.find((t) => t.url === href) ?? tabs.find((t) => t.active);
       return globalThis.easyDigestToggle(tab);
-    });
+    }, page.url());
     const ov = page.locator('[data-testid="overlay"]');
     await ov.waitFor({ timeout: 10_000 });
     const statusIs = (want) =>
@@ -78,6 +84,11 @@ async function check(url, i) {
       (await page.getByTestId('conclusion').count()) === 1;
     row.readingTime = await page.getByTestId('reading-time').innerText();
     await page.screenshot({ path: `${outDir}/${name}-level0.png` });
+    // Zoom all the way out: how soon is the one-line takeaway (-3) there?
+    for (let k = 0; k < 3; k++) await page.getByTestId('zoom-out').click();
+    await page.locator('.ed-takeaway').waitFor({ timeout: 200_000 });
+    row.takeawayS = +((Date.now() - t0) / 1000).toFixed(1);
+    for (let k = 0; k < 3; k++) await page.getByTestId('zoom-in').click();
     await page.getByTestId('levels-pending').waitFor({ state: 'detached', timeout: 200_000 });
     row.allLevelsS = +((Date.now() - t0) / 1000).toFixed(1);
     return row;
