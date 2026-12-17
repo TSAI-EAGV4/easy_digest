@@ -1,8 +1,10 @@
 // Background service worker: toolbar toggle and message router.
+// All OpenAI calls happen here, so the key never reaches the page.
 
 import type { Request, ResponseMap } from '../shared/messages';
-import { DEFAULT_SETTINGS } from '../shared/types';
-import { sampleApi } from '../ui/api';
+import { runDeepen, runDigest } from './digest';
+import { listModels, stats } from './openai';
+import { apiKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 
 chrome.action.onClicked.addListener((tab) => {
@@ -11,16 +13,23 @@ chrome.action.onClicked.addListener((tab) => {
 
 async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
-    case 'digest':
-      return sampleApi.digest(msg.page, msg.force);
-    case 'deepen':
-      return sampleApi.deepen(msg.page, msg.digest, msg.level, msg.ids);
+    case 'digest': {
+      const settings = await getSettings();
+      const r = await runDigest(msg.page, settings);
+      if (!r.ok) return r;
+      return { ok: true, data: { digest: r.data, deep: {}, cached: false, model: settings.model } };
+    }
+    case 'deepen': {
+      const settings = await getSettings();
+      return runDeepen(msg.page, msg.digest, msg.level, msg.ids, settings);
+    }
     case 'getSettings':
-      return { settings: DEFAULT_SETTINGS, hasEnvKey: !!__OPENAI_API_KEY__ };
+      return { settings: await getSettings(), hasEnvKey: !!__OPENAI_API_KEY__ };
     case 'saveSettings':
+      await saveSettings(msg.settings);
       return { ok: true };
     case 'listModels':
-      return { ok: true, data: [DEFAULT_SETTINGS.model] };
+      return listModels(apiKeyFor(await getSettings()));
     case 'clearCache':
       return { ok: true, removed: 0 };
     case 'openOptions':
@@ -37,6 +46,7 @@ chrome.runtime.onMessage.addListener((msg: Request, _sender, sendResponse) => {
 });
 
 if (__TEST_BUILD__) {
-  // Lets Playwright open the overlay without a real toolbar click.
+  // Test hooks: open the overlay without a real toolbar click, and count API calls.
   (globalThis as any).easyDigestToggle = toggleOverlay;
+  (globalThis as any).easyDigestStats = stats;
 }

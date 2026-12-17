@@ -11,7 +11,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
-    "types": ["chrome"],
+    "types": ["chrome", "node"],
     "noEmit": true,
     "isolatedModules": true
   },

@@ -1,0 +1,221 @@
+// OpenAI Responses API client with structured outputs and friendly errors (SPEC §10, §12).
+//
+// Requests are streamed. An MV3 service worker is shut down if a fetch() response
+// takes more than 30 s to arrive, and a reasoning model can think for longer than
+// that on a long page. With streaming, response headers arrive immediately and
+// events keep flowing, so the worker stays alive until the digest is complete.
+
+import type { AppError, Effort, Result } from '../shared/types';
+
+const API = 'https://api.openai.com/v1';
+export const TIMEOUT_MS = 150_000;
+
+/** Counter read by the e2e tests to check that cached views make no requests. */
+export const stats = { calls: 0 };
+
+export interface StructuredCall {
+  apiKey: string;
+  model: string;
+  effort: Effort;
+  system: string;
+  user: string;
+  schemaName: string;
+  schema: object;
+  timeoutMs?: number;
+}
+
+type Fail = { ok: false; error: AppError };
+const fail = (code: AppError['code'], message: string): Fail => ({ ok: false, error: { code, message } });
+
+function classify(status: number, code: string, message: string, model: string): Fail {
+  if (status === 401 || code === 'invalid_api_key') {
+    return fail('bad_key', 'Your OpenAI key was rejected. Check it in settings.');
+  }
+  if (status === 404 || code === 'model_not_found' || /model.*(does not exist|not found|do not have access)/i.test(message)) {
+    return fail('bad_model', `Model "${model}" isn't available for this key. Pick another one in settings.`);
+  }
+  if (code === 'insufficient_quota' || (status === 429 && /quota|billing/i.test(message))) {
+    return fail('quota', 'Your OpenAI account has run out of credit. Check billing on platform.openai.com.');
+  }
+  if (status === 429 || code === 'rate_limit_exceeded') {
+    return fail('rate_limit', 'OpenAI is rate-limiting requests. Try again in a moment.');
+  }
+  if (status >= 500) return fail('server', `OpenAI returned an error (${status}). Try again in a moment.`);
+  return fail('unknown', message || `OpenAI returned an error (${status}).`);
+}
+
+/** Pull the JSON text out of a completed Responses API object. */
+function outputText(response: any): string | null {
+  for (const item of response?.output ?? []) {
+    if (item.type !== 'message') continue;
+    for (const c of item.content ?? []) {
+      if (c.type === 'output_text' && typeof c.text === 'string') return c.text;
+    }
+  }
+  return null;
+}
+
+type Attempt =
+  | { kind: 'done'; text: string }
+  | { kind: 'incomplete'; reason: string }
+  | { kind: 'refused' }
+  | { kind: 'http'; status: number; code: string; message: string }
+  | { kind: 'timeout' }
+  | { kind: 'network' };
+
+async function attempt(call: StructuredCall, withReasoning: boolean): Promise<Attempt> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), call.timeoutMs ?? TIMEOUT_MS);
+  // Belt and braces: touching an extension API resets the worker's idle timer.
+  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), 20_000);
+  stats.calls++;
+  try {
+    const res = await fetch(`${API}/responses`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${call.apiKey}` },
+      body: JSON.stringify({
+        model: call.model,
+        ...(withReasoning ? { reasoning: { effort: call.effort } } : {}),
+        input: [
+          { role: 'developer', content: call.system },
+          { role: 'user', content: call.user },
+        ],
+        text: { format: { type: 'json_schema', name: call.schemaName, strict: true, schema: call.schema } },
+        max_output_tokens: 32_000,
+        store: false,
+        stream: true,
+      }),
+    });
+
+    if (!res.ok || !res.body) {
+      let code = '';
+      let message = '';
+      try {
+        const body = await res.json();
+        code = body?.error?.code ?? '';
+        message = body?.error?.message ?? '';
+      } catch {
+        /* not JSON */
+      }
+      return { kind: 'http', status: res.status, code, message };
+    }
+
+    // Read server-sent events until the response completes.
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let deltas = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl).trim();
+        buffer = buffer.slice(nl + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        let ev: any;
+        try {
+          ev = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        switch (ev.type) {
+          case 'response.output_text.delta':
+            deltas += ev.delta ?? '';
+            break;
+          case 'response.refusal.done':
+            return { kind: 'refused' };
+          case 'response.completed': {
+            const text = outputText(ev.response) ?? deltas;
+            return text ? { kind: 'done', text } : { kind: 'refused' };
+          }
+          case 'response.incomplete':
+            return { kind: 'incomplete', reason: ev.response?.incomplete_details?.reason ?? '' };
+          case 'response.failed':
+          case 'error': {
+            const e = ev.response?.error ?? ev.error ?? ev;
+            return { kind: 'http', status: 500, code: e?.code ?? '', message: e?.message ?? '' };
+          }
+        }
+      }
+    }
+    return deltas ? { kind: 'done', text: deltas } : { kind: 'network' };
+  } catch (e) {
+    return (e as Error).name === 'AbortError' ? { kind: 'timeout' } : { kind: 'network' };
+  } finally {
+    clearTimeout(timer);
+    clearInterval(keepAlive);
+  }
+}
+
+export async function callStructured<T>(call: StructuredCall): Promise<Result<T>> {
+  if (!call.apiKey) {
+    return fail('no_key', 'EasyDigest needs an OpenAI API key. Paste one in settings, or add it to .env and rebuild.');
+  }
+  let withReasoning = true;
+  let last: Fail = fail('unknown', 'Something went wrong.');
+
+  // Up to 3 attempts: a retry for unreadable/cut-off replies, and a fallback
+  // for models that don't accept the reasoning parameter.
+  for (let i = 0; i < 3; i++) {
+    const r = await attempt(call, withReasoning);
+    switch (r.kind) {
+      case 'done':
+        try {
+          return { ok: true, data: JSON.parse(r.text) as T };
+        } catch {
+          last = fail('bad_json', 'The model returned an unreadable reply. Try again.');
+          continue;
+        }
+      case 'incomplete':
+        last = fail('bad_json', 'The reply was cut short. Try again, or pick a lower reasoning effort in settings.');
+        continue;
+      case 'refused':
+        return fail('bad_json', 'The model declined to digest this page.');
+      case 'timeout':
+        return fail('timeout', 'OpenAI took too long to reply. Try again, or pick a lower reasoning effort in settings.');
+      case 'network':
+        return fail('network', "Couldn't reach OpenAI. Check your internet connection and try again.");
+      case 'http':
+        if (r.status === 400 && withReasoning && /reasoning/i.test(r.message)) {
+          withReasoning = false;
+          continue;
+        }
+        return classify(r.status, r.code, r.message, call.model);
+    }
+  }
+  return last;
+}
+
+const EXCLUDE =
+  /(audio|realtime|tts|transcribe|image|embedding|search|moderation|instruct|dall-e|whisper|davinci|babbage|healthcare|computer-use|deep-research)/i;
+
+/** Text models available to this key, newest families first. */
+export async function listModels(apiKey: string): Promise<Result<string[]>> {
+  if (!apiKey) return fail('no_key', 'Add an OpenAI key first.');
+  let res: Response;
+  try {
+    res = await fetch(`${API}/models`, { headers: { authorization: `Bearer ${apiKey}` } });
+  } catch {
+    return fail('network', "Couldn't reach OpenAI.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    return classify(res.status, body?.error?.code ?? '', body?.error?.message ?? '', '');
+  }
+  const body = await res.json();
+  const ids: string[] = (body.data ?? [])
+    .map((m: { id: string }) => m.id)
+    .filter((id: string) => /^(gpt-|o\d|chatgpt-)/.test(id) && !EXCLUDE.test(id))
+    .filter((id: string) => !/-\d{4}-\d{2}-\d{2}$/.test(id) && !/-\d{4}$/.test(id)); // skip dated snapshots
+  const version = (id: string) => {
+    const m = id.match(/^gpt-(\d+(?:\.\d+)?)/);
+    return m ? parseFloat(m[1]) : 0;
+  };
+  ids.sort((a, b) => version(b) - version(a) || a.localeCompare(b));
+  return { ok: true, data: ids };
+}

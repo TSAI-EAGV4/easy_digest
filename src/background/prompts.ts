@@ -1,0 +1,78 @@
+// Prompt text for the digest and deepen calls (SPEC §10.3).
+
+import type { DeepLevel, Digest, PageInput } from '../shared/types';
+import { pointRange } from './schema';
+
+const RULES = `You are EasyDigest, a reading assistant that helps busy people understand long web pages.
+
+Rules:
+- Use ONLY information from the page. Do not add outside facts, opinions or advice the page does not give.
+- Write in plain, simple English with short sentences, even if the page is in another language.
+- Avoid jargon. If the page depends on a technical term, keep it and explain it in a few words.
+- Be specific: prefer the page's own names, numbers and examples over vague statements.
+- Never invent quotes. Every quote and source_quote must be copied exactly from the page text, character for character.
+- Do not use Markdown formatting inside the JSON strings.`;
+
+function pageBlock(page: PageInput): string {
+  const truncated =
+    page.coveragePct < 100
+      ? `\nNOTE: The page was too long and was cut. The text below is the first ${page.coveragePct}% of it.`
+      : '';
+  return `PAGE TITLE: ${page.title || '(none)'}
+SITE: ${page.siteName || '(unknown)'}
+URL: ${page.url}
+LENGTH: about ${page.wordCount} words${truncated}
+
+<page>
+${page.text}
+</page>`;
+}
+
+export function digestPrompt(page: PageInput): { system: string; user: string } {
+  const { min, max } = pointRange(page.wordCount);
+  const coverage =
+    page.coveragePct < 100
+      ? `Set coverage_note to: "Covers the first ${page.coveragePct}% of the page."`
+      : 'Set coverage_note to an empty string.';
+  return {
+    system: RULES,
+    user: `${pageBlock(page)}
+
+Create a layered digest of this page that a reader can zoom in and out of:
+- takeaway (level -3): the one idea to remember.
+- three_bullets (level -2): the three most important points.
+- overview_short + each point's gist (level -1): an outline.
+- overview + each point's summary + conclusion (level 0, the default view): 1–3 sentence overview, then numbered "Heading: 1–2 lines" points, then a 1–2 sentence conclusion.
+- each point's detail (level +1): a short paragraph explaining the point.
+
+Choose ${min} to ${max} points that cover the whole page in reading order, with no overlap. Keep each point's heading identical across levels; the levels only change how much is said.
+${coverage}`,
+  };
+}
+
+const DEPTH: Record<DeepLevel, string> = {
+  2: `Level +2 (Detailed): for each point give 2 to 4 blocks. Each block has a short sub-heading and 1 to 3 sentences with the specifics: how, why, examples, numbers. Add up to 4 figures (concrete numbers, examples or facts stated on the page) and up to 2 exact quotes. Use empty arrays when the page has none.`,
+  3: `Level +3 (Walkthrough): for each point walk through the part of the page it covers, in the page's order, in 3 to 6 blocks. Each block has a short sub-heading and 2 to 4 sentences, close to the original but in plain English. Add up to 6 figures and up to 3 exact quotes. Use empty arrays when the page has none.`,
+};
+
+export function deepenPrompt(
+  page: PageInput,
+  digest: Digest,
+  level: DeepLevel,
+  ids: string[],
+): { system: string; user: string } {
+  const outline = digest.points
+    .map((p) => `${p.id}. ${p.heading}: ${p.summary}${ids.includes(p.id) ? '   <-- EXPAND' : ''}`)
+    .join('\n');
+  return {
+    system: RULES,
+    user: `${pageBlock(page)}
+
+A digest of this page already exists. Its points are:
+${outline}
+
+Expand ONLY the points marked EXPAND (${ids.join(', ')}), going deeper into the page than the summary does. Stay within what each point covers; do not repeat other points.
+${DEPTH[level]}
+Return one entry per expanded point, using the same id.`,
+  };
+}
