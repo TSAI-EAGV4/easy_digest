@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'preact/hooks';
+import { send } from '../shared/messages';
+import { DEFAULT_SETTINGS, type Effort, type Settings as SettingsT } from '../shared/types';
+
+const CUSTOM = '__custom__';
+const EFFORTS: Effort[] = ['low', 'medium', 'high'];
+
+export function Settings(props: { onDone?: () => void }) {
+  const [settings, setSettings] = useState<SettingsT | null>(null);
+  const [hasEnvKey, setHasEnvKey] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [modelsNote, setModelsNote] = useState('Loading models…');
+  const [custom, setCustom] = useState(false);
+  const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    send({ type: 'getSettings' }).then((v) => {
+      setSettings(v.settings);
+      setHasEnvKey(v.hasEnvKey);
+      loadModels(v.settings.model);
+    });
+  }, []);
+
+  function loadModels(current: string) {
+    setModelsNote('Loading models…');
+    send({ type: 'listModels' }).then((r) => {
+      if (r.ok) {
+        const list = r.data.includes(current) ? r.data : [current, ...r.data];
+        setModels(list);
+        setModelsNote(`${r.data.length} models available for your key.`);
+      } else {
+        setModels([current]);
+        setModelsNote(`Couldn't load the model list: ${r.error.message}`);
+      }
+    });
+  }
+
+  if (!settings) return <div class="ed-settings">Loading…</div>;
+
+  const update = (patch: Partial<SettingsT>) => {
+    setSettings({ ...settings, ...patch });
+    setStatus('');
+  };
+
+  const save = async () => {
+    const next = { ...settings, model: settings.model.trim() || DEFAULT_SETTINGS.model };
+    await send({ type: 'saveSettings', settings: next });
+    setSettings(next);
+    setStatus('Saved');
+    if (!models.includes(next.model)) setModels([next.model, ...models]);
+    setCustom(false);
+  };
+
+  const clear = async () => {
+    const r = await send({ type: 'clearCache' });
+    setStatus(`Cleared ${r.removed} cached digest${r.removed === 1 ? '' : 's'}`);
+  };
+
+  return (
+    <div class="ed-settings ed-anim" data-testid="settings">
+      <h2>Settings</h2>
+      <p class="ed-settings-sub">Choose the model that writes your digests. Changes apply to the next digest.</p>
+
+      <div class="ed-field">
+        <label for="ed-model">Model</label>
+        {custom ? (
+          <input
+            id="ed-model"
+            class="ed-input"
+            data-testid="model-input"
+            value={settings.model}
+            placeholder="e.g. gpt-6-luna"
+            onInput={(e) => update({ model: (e.target as HTMLInputElement).value })}
+          />
+        ) : (
+          <select
+            id="ed-model"
+            class="ed-select"
+            data-testid="model-select"
+            value={settings.model}
+            onChange={(e) => {
+              const v = (e.target as HTMLSelectElement).value;
+              if (v === CUSTOM) setCustom(true);
+              else update({ model: v });
+            }}
+          >
+            {models.map((m) => (
+              <option key={m} value={m}>
+                {m}
+                {m === DEFAULT_SETTINGS.model ? '  (default)' : ''}
+              </option>
+            ))}
+            <option value={CUSTOM}>Custom…</option>
+          </select>
+        )}
+        <p class="ed-field-help">{modelsNote}</p>
+      </div>
+
+      <div class="ed-field">
+        <label>Reasoning effort</label>
+        <div class="ed-segment" role="group" aria-label="Reasoning effort">
+          {EFFORTS.map((e) => (
+            <button key={e} aria-pressed={settings.effort === e} data-testid={`effort-${e}`} onClick={() => update({ effort: e })}>
+              {e[0].toUpperCase() + e.slice(1)}
+            </button>
+          ))}
+        </div>
+        <p class="ed-field-help">Higher effort thinks longer: better digests, slower replies. Medium is the default.</p>
+      </div>
+
+      <div class="ed-field">
+        <label for="ed-key">OpenAI API key (optional)</label>
+        <input
+          id="ed-key"
+          class="ed-input"
+          type="password"
+          autocomplete="off"
+          data-testid="key-input"
+          placeholder={hasEnvKey ? 'Using the key from .env' : 'sk-…'}
+          value={settings.apiKeyOverride}
+          onInput={(e) => update({ apiKeyOverride: (e.target as HTMLInputElement).value.trim() })}
+        />
+        <p class="ed-field-help">
+          {hasEnvKey
+            ? 'A key from .env is built in. Fill this only to use a different key.'
+            : 'No key was built in from .env. Paste your key here.'}{' '}
+          Stored only in this browser.
+        </p>
+      </div>
+
+      <div class="ed-settings-actions">
+        <button class="ed-btn is-primary" data-testid="save-settings" onClick={save}>
+          Save
+        </button>
+        {props.onDone && (
+          <button class="ed-btn" onClick={props.onDone}>
+            Back to digest
+          </button>
+        )}
+        <button class="ed-btn" style={{ marginLeft: 'auto' }} onClick={clear}>
+          Clear cached digests
+        </button>
+      </div>
+      {status && (
+        <p class="ed-saved" role="status" style={{ marginTop: '12px' }}>
+          {status}
+        </p>
+      )}
+    </div>
+  );
+}

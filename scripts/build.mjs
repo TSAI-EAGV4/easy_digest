@@ -1,0 +1,100 @@
+// Builds the extension into dist/ (or dist-test/ with --test).
+//
+//   node scripts/build.mjs           production build
+//   node scripts/build.mjs --watch   rebuild on change
+//   node scripts/build.mjs --test    test build: adds <all_urls> host access so
+//                                    Playwright can open the overlay without a
+//                                    real toolbar click (activeTab needs a user gesture)
+//
+// The OpenAI key is read from .env and injected into background.js only.
+// dist/ and dist-test/ are git-ignored for that reason.
+
+import { build, context } from 'esbuild';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = new Set(process.argv.slice(2));
+const isTest = args.has('--test');
+const isWatch = args.has('--watch');
+const outdir = path.join(root, isTest ? 'dist-test' : 'dist');
+
+function readEnv() {
+  const file = path.join(root, '.env');
+  const env = {};
+  if (!existsSync(file)) return env;
+  return readFile(file, 'utf8').then((text) => {
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (!m) continue;
+      env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+    return env;
+  });
+}
+
+const env = await readEnv();
+const apiKey = env.OPENAI_API_KEY ?? '';
+if (!apiKey) {
+  console.warn('⚠  OPENAI_API_KEY is empty in .env — add a key in the extension settings instead.');
+}
+
+await rm(outdir, { recursive: true, force: true });
+await mkdir(outdir, { recursive: true });
+
+const common = {
+  bundle: true,
+  format: 'iife',
+  target: 'chrome120',
+  jsx: 'automatic',
+  jsxImportSource: 'preact',
+  loader: { '.css': 'text' },
+  legalComments: 'none',
+  minify: !isWatch,
+  sourcemap: isWatch ? 'inline' : false,
+  logLevel: 'info',
+  define: { __TEST_BUILD__: JSON.stringify(isTest) },
+};
+
+const entries = [
+  {
+    entryPoints: [path.join(root, 'src/background/index.ts')],
+    outfile: path.join(outdir, 'background.js'),
+    define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(apiKey) },
+  },
+  {
+    entryPoints: [path.join(root, 'src/content/index.tsx')],
+    outfile: path.join(outdir, 'content.js'),
+    define: { ...common.define, __OPENAI_API_KEY__: '""' },
+  },
+  {
+    entryPoints: [path.join(root, 'src/options/index.tsx')],
+    outfile: path.join(outdir, 'options.js'),
+    define: { ...common.define, __OPENAI_API_KEY__: '""' },
+  },
+];
+
+async function copyStatic() {
+  await cp(path.join(root, 'public'), outdir, { recursive: true });
+  const manifest = JSON.parse(await readFile(path.join(root, 'public/manifest.json'), 'utf8'));
+  if (isTest) {
+    manifest.name = 'EasyDigest (test build)';
+    manifest.host_permissions = [...manifest.host_permissions, '<all_urls>'];
+  }
+  await writeFile(path.join(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+}
+
+if (isWatch) {
+  for (const e of entries) {
+    const ctx = await context({ ...common, ...e });
+    await ctx.watch();
+  }
+  await copyStatic();
+  console.log(`Watching… output in ${path.relative(root, outdir)}/`);
+} else {
+  await Promise.all(entries.map((e) => build({ ...common, ...e })));
+  await copyStatic();
+  console.log(`Built ${path.relative(root, outdir)}/`);
+}

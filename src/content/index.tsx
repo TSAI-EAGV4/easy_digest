@@ -1,0 +1,110 @@
+// Content script: injected on demand by the background worker when the user
+// clicks the toolbar icon. Mounts the overlay in a Shadow DOM and toggles it.
+
+import { render } from 'preact';
+import css from '../ui/styles.css';
+import { App, type PageHost } from '../ui/App';
+import { backgroundApi } from '../ui/api';
+import type { ContentMessage } from '../shared/messages';
+import { extractPage } from './extract';
+import { canLocate, clearHighlight, jumpTo } from './locate';
+
+declare global {
+  interface Window {
+    __easyDigestLoaded?: boolean;
+  }
+}
+
+const TAG = 'easydigest-root';
+
+let hostEl: HTMLElement | null = null;
+let requestClose: (() => void) | null = null;
+
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Clipboard API needs focus + a secure context; fall back to execCommand.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
+}
+
+const host: PageHost = {
+  extract: () => extractPage(document),
+  canLocate,
+  jump: jumpTo,
+  clearHighlight,
+  copy,
+  isMac: /Mac|iPhone|iPad/.test(navigator.platform),
+};
+
+function unmount() {
+  if (!hostEl) return;
+  const container = hostEl.shadowRoot!.lastElementChild;
+  if (container) render(null, container);
+  hostEl.remove();
+  hostEl = null;
+  requestClose = null;
+  clearHighlight();
+}
+
+function mount() {
+  hostEl = document.createElement(TAG);
+  hostEl.setAttribute('style', 'all: initial; position: fixed; inset: 0; z-index: 2147483647;');
+  hostEl.tabIndex = -1;
+  const shadow = hostEl.attachShadow({ mode: 'open' });
+
+  // Keep the page's own keyboard shortcuts from reacting to typing in the overlay.
+  for (const type of ['keydown', 'keyup', 'keypress']) {
+    hostEl.addEventListener(type, (e) => e.stopPropagation());
+  }
+
+  const style = document.createElement('style');
+  style.textContent = css;
+  shadow.appendChild(style);
+  const container = document.createElement('div');
+  shadow.appendChild(container);
+  document.documentElement.appendChild(hostEl);
+
+  const el = hostEl;
+  render(
+    <App
+      api={backgroundApi}
+      host={host}
+      hostEl={el}
+      onClose={unmount}
+      registerClose={(fn) => (requestClose = fn)}
+    />,
+    container,
+  );
+}
+
+function toggle() {
+  if (hostEl) {
+    if (requestClose) requestClose();
+    else unmount();
+  } else {
+    mount();
+  }
+}
+
+if (!window.__easyDigestLoaded) {
+  window.__easyDigestLoaded = true;
+  chrome.runtime.onMessage.addListener((msg: ContentMessage, _sender, sendResponse) => {
+    if (msg.type === 'toggle') {
+      toggle();
+      sendResponse({ ok: true, open: !!hostEl });
+    } else if (msg.type === 'ping') {
+      sendResponse({ ok: true });
+    }
+  });
+}
