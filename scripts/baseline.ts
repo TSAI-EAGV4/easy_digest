@@ -1,7 +1,7 @@
 // Baseline task set: runs EasyDigest's real model calls on a fixed set of pages with
 // two models and records success, valid-JSON rate, latency and cost.
 //
-//   npm run baseline                     # gpt-6-luna, gpt-5.4-mini, gemini-3.5-flash-lite → RESULTS.md
+//   npm run baseline                     # gpt-6-luna, gpt-5.4-mini, claude-haiku-5-5 → RESULTS.md
 //   npm run baseline -- --models a,b     # any two (or more) models
 //
 // Uses the same prompts, schemas, validation and one-retry repair as the extension
@@ -16,17 +16,17 @@ import path from 'node:path';
 import { runCore, runDeepen, runOverviewLevels, runPointDetails } from '../src/background/digest';
 import { newReport, type CallReport } from '../src/background/openai';
 import { pointRange } from '../src/background/schema';
-import { DEFAULT_SETTINGS, isGemini, type Digest, type PageInput, type Settings } from '../src/shared/types';
+import { DEFAULT_SETTINGS, isClaude, type Digest, type PageInput, type Settings } from '../src/shared/types';
 import { normalizeForMatch } from '../src/shared/util';
 
 /**
  * Standard-tier prices in USD per 1M tokens (Dec 2026):
- * OpenAI https://developers.openai.com/api/docs/pricing, Gemini https://ai.google.dev/gemini-api/docs/pricing
+ * OpenAI https://developers.openai.com/api/docs/pricing, Anthropic https://platform.claude.com/docs/en/about-claude/pricing
  */
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
   'gpt-6-luna': { input: 0.1, cached: 0.01, output: 0.5 },
   'gpt-5.4-mini': { input: 0.75, cached: 0.075, output: 4.5 },
-  'gemini-3.5-flash-lite': { input: 0.3, cached: 0.03, output: 2.5 },
+  'claude-haiku-5-5': { input: 0.1, cached: 0.01, output: 0.5 },
 };
 
 const PAGES = [
@@ -63,12 +63,12 @@ const arg = (name: string) => {
   const i = process.argv.indexOf(name);
   return i > 0 ? process.argv[i + 1] : undefined;
 };
-const MODELS = (arg('--models') ?? 'gpt-6-luna,gpt-5.4-mini,gemini-3.5-flash-lite').split(',');
+const MODELS = (arg('--models') ?? 'gpt-6-luna,gpt-5.4-mini,claude-haiku-5-5').split(',');
 const OUT = arg('--out') ?? 'RESULTS.md';
 
-/** OPENAI_API_KEY or GEMINI_API_KEY, from the environment or .env, for this model. */
+/** OPENAI_API_KEY or ANTHROPIC_API_KEY, from the environment or .env, for this model. */
 function apiKey(model: string): string {
-  const name = isGemini(model) ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+  const name = isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY';
   if (process.env[name]) return process.env[name]!;
   const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
   return env.match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1].trim() ?? '';
@@ -222,13 +222,13 @@ function report(rows: Row[], pages: PageInput[], startedAt: Date): string {
   L('task check passed: the default view has the expected number of points for the page length and at least 80% of');
   L('its source quotes are found verbatim on the page; deepen returns every requested point with at least 2 blocks.');
   L('**Valid JSON** means the reply parsed and matched the JSON schema (types, required fields, no extra fields,');
-  L('array sizes, enums, no empty strings, every point id exactly once). **Cost** uses OpenAI standard-tier prices per');
+  L('array sizes, enums, no empty strings, every point id exactly once). **Cost** uses standard-tier prices per');
   L('1M tokens (input / cached input / output; reasoning tokens count as output):');
   for (const m of MODELS) {
     const p = PRICES[m];
     L(`- \`${m}\`: ${p ? `$${p.input} / $${p.cached} / $${p.output}` : 'not in the price table'}`);
   }
-  L('- Sources: https://developers.openai.com/api/docs/pricing, https://ai.google.dev/gemini-api/docs/pricing');
+  L('- Sources: https://developers.openai.com/api/docs/pricing, https://platform.claude.com/docs/en/about-claude/pricing');
   L();
   L('## By task');
   L();
@@ -262,7 +262,7 @@ async function main() {
   const rows: Row[] = [];
   for (const model of MODELS) {
     const key = apiKey(model);
-    if (!key) throw new Error(`No API key for ${model}: set ${isGemini(model) ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY'} in .env.`);
+    if (!key) throw new Error(`No API key for ${model}: set ${isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY'} in .env.`);
     const settings: Settings = { ...DEFAULT_SETTINGS, model, apiKeyOverride: key };
     console.log(`Running ${model} on ${pages.length} pages…`);
     // Three pages at a time keeps it quick without hammering the API.

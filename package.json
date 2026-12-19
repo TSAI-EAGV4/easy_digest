@@ -2,7 +2,7 @@
   "name": "easydigest",
   "version": "1.0.0",
   "private": true,
-  "description": "EasyDigest \u2014 a Chrome extension that turns any web page into a calm, zoomable digest.",
+  "description": "EasyDigest — a Chrome extension that turns any web page into a calm, zoomable digest.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -15,6 +15,7 @@
     "baseline": "node scripts/baseline.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@mozilla/readability": "^0.6.0",
     "preact": "^11.3.0"
   },

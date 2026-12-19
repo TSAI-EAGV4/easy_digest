@@ -8,7 +8,7 @@ import {
   type Request,
   type ResponseMap,
 } from '../shared/messages';
-import type { AppError, Digest, PageInput, Settings } from '../shared/types';
+import { isClaude, type AppError, type Digest, type PageInput, type Settings } from '../shared/types';
 import { clearCache, getCached, putDeep, putDigest, putLevels } from './cache';
 import {
   mergeOverviewLevels,
@@ -141,8 +141,13 @@ async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
     case 'saveSettings':
       await saveSettings(msg.settings);
       return { ok: true };
-    case 'listModels':
-      return listModels(__OPENAI_API_KEY__, __GEMINI_API_KEY__, (await getSettings()).apiKeyOverride.trim());
+    case 'listModels': {
+      // A key pasted in settings belongs to the selected model's provider.
+      const s = await getSettings();
+      const override = s.apiKeyOverride.trim();
+      const claude = isClaude(s.model);
+      return listModels((!claude && override) || __OPENAI_API_KEY__, (claude && override) || __ANTHROPIC_API_KEY__);
+    }
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
     case 'openOptions':

@@ -53,7 +53,7 @@ function sse(text: string) {
 
 describe('callStructured: validate every reply, retry once with the errors', () => {
   afterEach(() => vi.unstubAllGlobals());
-  const base = { apiKey: 'k', model: 'm', effort: 'low' as const, system: 's', user: 'u', schemaName: 'n', schema: coreSchema(500) };
+  const base = { apiKey: 'k', model: 'gpt-test', effort: 'low' as const, system: 's', user: 'u', schemaName: 'n', schema: coreSchema(500) };
 
   it('retries once with the validation errors, then succeeds', async () => {
     const bodies: any[] = [];

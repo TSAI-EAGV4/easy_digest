@@ -6,8 +6,8 @@
 //                                    Playwright can open the overlay without a
 //                                    real toolbar click (activeTab needs a user gesture)
 //
-// The API keys (OPENAI_API_KEY, GEMINI_API_KEY) are read from .env and injected into
-// background.js only. EASYDIGEST_MODEL in .env picks the default model.
+// OPENAI_API_KEY and ANTHROPIC_API_KEY are read from .env and injected into background.js
+// only. EASYDIGEST_MODEL picks the default model (an OpenAI or a Claude model).
 // dist/ and dist-test/ are git-ignored for that reason.
 
 import { build, context } from 'esbuild';
@@ -38,13 +38,14 @@ function readEnv() {
 
 const env = await readEnv();
 const openaiKey = env.OPENAI_API_KEY ?? '';
-const geminiKey = env.GEMINI_API_KEY ?? '';
-const model = env.EASYDIGEST_MODEL || 'gpt-6-luna';
-const neededKey = model.startsWith('gemini') ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+// The e2e tests use OpenAI unless EASYDIGEST_MODEL is set in the shell.
+const model = process.env.EASYDIGEST_MODEL || (isTest ? 'gpt-6-luna' : env.EASYDIGEST_MODEL) || 'gpt-6-luna';
+const anthropicKey = env.ANTHROPIC_API_KEY ?? '';
+const neededKey = model.startsWith('claude') ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY';
 if (!env[neededKey]) {
   console.warn(`⚠  ${neededKey} is empty in .env (model ${model}) — add a key in the extension settings instead.`);
 }
-const noKeys = { __OPENAI_API_KEY__: '""', __GEMINI_API_KEY__: '""' };
+const noKeys = { __OPENAI_API_KEY__: '""', __ANTHROPIC_API_KEY__: '""' };
 
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -60,14 +61,17 @@ const common = {
   minify: !isWatch,
   sourcemap: isWatch ? 'inline' : false,
   logLevel: 'info',
-  define: { __TEST_BUILD__: JSON.stringify(isTest), __DEFAULT_MODEL__: JSON.stringify(model) },
+  define: {
+    __TEST_BUILD__: JSON.stringify(isTest),
+    __DEFAULT_MODEL__: JSON.stringify(model),
+  },
 };
 
 const entries = [
   {
     entryPoints: [path.join(root, 'src/background/index.ts')],
     outfile: path.join(outdir, 'background.js'),
-    define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(openaiKey), __GEMINI_API_KEY__: JSON.stringify(geminiKey) },
+    define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(openaiKey), __ANTHROPIC_API_KEY__: JSON.stringify(anthropicKey) },
   },
   {
     entryPoints: [path.join(root, 'src/content/index.tsx')],

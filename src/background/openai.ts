@@ -1,5 +1,5 @@
 // Model client with structured outputs, validation and friendly errors (SPEC §10, §12).
-// OpenAI models use the Responses API here; Gemini models go through gemini.ts.
+// OpenAI models use the Responses API here; Claude models go through anthropic.ts.
 //
 // Requests are streamed. An MV3 service worker is shut down if a fetch() response
 // takes more than 30 s to arrive, and a reasoning model can think for longer than
@@ -7,9 +7,9 @@
 // events keep flowing, so the worker stays alive until the digest is complete.
 
 import type { AppError, Effort, Result } from '../shared/types';
-import { isGemini } from '../shared/types';
+import { isClaude } from '../shared/types';
 import { parseAndValidate, repairText, type Schema } from '../shared/validate';
-import { GEMINI_API, geminiAttempt, listGeminiModels } from './gemini';
+import { ANTHROPIC_API, anthropicAttempt, listClaudeModels } from './anthropic';
 
 const API = 'https://api.openai.com/v1';
 export const TIMEOUT_MS = 150_000;
@@ -69,18 +69,15 @@ type Fail = { ok: false; error: AppError };
 const fail = (code: AppError['code'], message: string): Fail => ({ ok: false, error: { code, message } });
 
 function classify(status: number, code: string, message: string, model: string): Fail {
-  const where = isGemini(model) ? 'aistudio.google.com' : 'platform.openai.com';
-  if (status === 401 || code === 'invalid_api_key' || /api key not valid|API_KEY_INVALID/i.test(message)) {
+  const billing = isClaude(model) ? 'platform.claude.com' : 'platform.openai.com';
+  if (status === 401 || code === 'invalid_api_key' || code === 'authentication_error') {
     return fail('bad_key', 'It may be mistyped, revoked or from another project. Check it in settings.');
-  }
-  if (status === 402 || /credits are depleted|prepayment/i.test(message)) {
-    return fail('quota', `Add credit at ${where}, or use a different key in settings.`);
   }
   if (status === 404 || code === 'model_not_found' || /model.*(does not exist|not found|do not have access)/i.test(message)) {
     return fail('bad_model', `Model "${model}" isn't available for this key. Pick another one in settings.`);
   }
-  if (code === 'insufficient_quota' || (status === 429 && /quota|billing/i.test(message))) {
-    return fail('quota', `Add credit at ${where}, or use a different key in settings.`);
+  if (code === 'insufficient_quota' || /credit balance is too low/i.test(message) || (status === 429 && /quota|billing/i.test(message))) {
+    return fail('quota', `Add credit at ${billing}, or use a different key in settings.`);
   }
   if (status === 429 || code === 'rate_limit_exceeded') {
     return fail('rate_limit', 'Too many requests in a short time. Wait a moment and try again.');
@@ -117,7 +114,7 @@ export interface Options {
 
 /** Warm up DNS + TLS to the model APIs while the page is being read, so the real request starts sooner. */
 export function preconnect() {
-  for (const url of [`${API}/models`, `${GEMINI_API}/models`]) {
+  for (const url of [`${API}/models`, `${ANTHROPIC_API}/v1/models`]) {
     fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
   }
 }
@@ -144,7 +141,7 @@ async function attempt(call: StructuredCall, opt: Options, repair: Repair | null
   stats.calls++;
   if (call.report) call.report.requests++;
   try {
-    if (isGemini(call.model)) return await geminiAttempt(call, opt, repair, controller.signal);
+    if (isClaude(call.model)) return await anthropicAttempt(call, opt, repair, controller.signal);
     const res = await fetch(`${API}/responses`, {
       method: 'POST',
       signal: controller.signal,
@@ -235,7 +232,7 @@ async function attempt(call: StructuredCall, opt: Options, repair: Repair | null
 
 export async function callStructured<T>(call: StructuredCall): Promise<Result<T>> {
   if (!call.apiKey) {
-    const name = isGemini(call.model) ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+    const name = isClaude(call.model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY';
     return fail('no_key', `Paste a key in settings, or set ${name} in .env and rebuild the extension.`);
   }
   const opt: Options = { effort: call.effort, verbosity: call.verbosity ?? null, priority: !!call.priority };
@@ -316,15 +313,15 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
 const EXCLUDE =
   /(audio|realtime|tts|transcribe|image|embedding|search|moderation|instruct|dall-e|whisper|davinci|babbage|healthcare|computer-use|deep-research)/i;
 
-/** Models for the settings dropdown: OpenAI models first, then Gemini models, for whichever keys exist. */
-export async function listModels(openaiKey: string, geminiKey: string, override = ''): Promise<Result<string[]>> {
-  const [openai, gemini] = await Promise.all([
-    openaiKey || override ? listOpenAIModels(openaiKey || override) : Promise.resolve<Result<string[]>>({ ok: true, data: [] }),
-    geminiKey ? listGeminiModels(geminiKey).catch(() => []) : Promise.resolve([] as string[]),
+/** Models for the settings dropdown: OpenAI models, then Claude models, for whichever keys exist. */
+export async function listModels(openaiKey: string, anthropicKey: string): Promise<Result<string[]>> {
+  const [openai, claude] = await Promise.all([
+    openaiKey ? listOpenAIModels(openaiKey) : Promise.resolve<Result<string[]>>({ ok: true, data: [] }),
+    anthropicKey ? listClaudeModels(anthropicKey).catch(() => [] as string[]) : Promise.resolve([] as string[]),
   ]);
-  if (!openai.ok && !gemini.length) return openai;
-  const ids = [...(openai.ok ? openai.data : []), ...gemini];
-  return ids.length ? { ok: true, data: ids } : fail('no_key', 'Add an OpenAI or Gemini key first.');
+  if (!openai.ok && !claude.length) return openai;
+  const ids = [...(openai.ok ? openai.data : []), ...claude];
+  return ids.length ? { ok: true, data: ids } : fail('no_key', 'Add an OpenAI or Anthropic key first.');
 }
 
 /** OpenAI text models available to this key, newest families first. */

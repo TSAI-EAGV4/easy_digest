@@ -163,7 +163,7 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 The settings override, if set, takes precedence. `.env` and `dist/` are git-ignored. The key never reaches
 the content script or the page.
 
-**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*` and `https://generativelanguage.googleapis.com/*` only.
+**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*` and `https://api.anthropic.com/*` only.
 No "read and change all your data on all websites" warning.
 
 ## 10. Model calls
@@ -341,14 +341,13 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 **Validation and baseline (assignment 2)**
 - Every reply is validated against the request's JSON schema (`src/shared/validate.ts`) plus an id check for
   point lists. A failing reply is retried once with the validation errors sent back to the model.
-- `npm run baseline` (`scripts/baseline.ts`) runs the real calls on 7 pages × 4 tasks for `gpt-6-luna` and
-  `gpt-5.4-mini` and writes `RESULTS.md`: both 28/28 successful with 100% valid JSON on the first reply;
-  `gpt-6-luna` $0.0044 per page vs $0.0369.
+- `npm run baseline` (`scripts/baseline.ts`) runs the real calls on 7 pages × 4 tasks for `gpt-6-luna`,
+  `gpt-5.4-mini` and `claude-haiku-5-5` and writes `RESULTS.md`: all three 28/28 successful with 100% valid
+  JSON on the first reply; cost per page $0.0046 / $0.0233 / $0.0083.
 
-**Gemini support**
-- `.env` holds `EASYDIGEST_MODEL`, `OPENAI_API_KEY` and `GEMINI_API_KEY`. A model whose name starts with
-  `gemini` goes to the Gemini API (`src/background/gemini.ts`: `streamGenerateContent` over SSE with
-  `responseJsonSchema`, thinking level `minimal` for the fast first view); every other model goes to OpenAI.
+**Claude models**
+- `.env` holds `EASYDIGEST_MODEL` (default `claude-haiku-5-5`), `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
+  A model whose name starts with `claude` goes to the Anthropic Messages API (`src/background/anthropic.ts`,
+  official `@anthropic-ai/sdk`: streamed, JSON schema as `output_config.format`, thinking off for the fast
+  first view, `output_config.effort` otherwise); every other model goes to OpenAI.
 - Both providers share one call path: the same schemas, validation, one-retry repair and error messages.
-- `gemini-3.5-flash-lite` is in the baseline; it has not been measured yet because the key's prepaid
-  credits are depleted (HTTP 402).

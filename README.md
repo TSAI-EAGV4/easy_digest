@@ -50,20 +50,20 @@ Requires Node 20+ and Chrome 120+.
 npm install
 ```
 
-Put your keys and the model in `.env` (git-ignored):
+Pick the model and put your keys in `.env` (git-ignored):
 
 ```bash
 cp .env.example .env
 ```
 
 ```bash
-EASYDIGEST_MODEL=gpt-6-luna      # or gemini-3.5-flash-lite, or any OpenAI / Gemini model
-OPENAI_API_KEY=sk-...
-GEMINI_API_KEY=...
+EASYDIGEST_MODEL=claude-haiku-5-5   # or an OpenAI model such as gpt-6-luna
+OPENAI_API_KEY=sk-...               # for OpenAI models
+ANTHROPIC_API_KEY=sk-ant-...        # for Claude models
 ```
 
-Models whose name starts with `gemini` use the Gemini API with `GEMINI_API_KEY`; all others use OpenAI
-with `OPENAI_API_KEY`. Rebuild after editing `.env`. A model picked in Settings wins until
+Models whose name starts with `claude` use the Anthropic API with `ANTHROPIC_API_KEY`; all others use
+OpenAI with `OPENAI_API_KEY`. Rebuild after editing `.env`. A model picked in Settings wins until
 `EASYDIGEST_MODEL` changes.
 
 Build:
@@ -89,7 +89,7 @@ After changing code, run `npm run build` again and click the reload icon on the 
 
 Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
-- **Model** — dropdown of the OpenAI and Gemini models your keys can use (default: `EASYDIGEST_MODEL`), or a custom id
+- **Model** — dropdown of the OpenAI and Claude models your keys can use (default: `EASYDIGEST_MODEL`), or a custom id
 - **Reasoning effort** — low / **medium** (default) / high
 - **Fast first view** — on by default: writes the default view without reasoning so it starts in about a
   second; the other levels and +2/+3 still use the effort above
@@ -102,7 +102,7 @@ Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
 ### Architecture
 
-The page never sees the OpenAI key: the content script only reads the page and draws the overlay,
+The page never sees the API key: the content script only reads the page and draws the overlay,
 and every model call goes through the background service worker.
 
 ```mermaid
@@ -127,7 +127,7 @@ flowchart LR
     toggle["Toggle + inject"]
     router["Digest port + message router"]
     calls["Model calls<br/>core · overview levels · point details · deepen"]
-    client["OpenAI client<br/>streaming SSE, strict JSON schema"]
+    client["Model client<br/>streaming, JSON schema, validate + retry once"]
     cache[("Cache<br/>chrome.storage.local<br/>URL + text hash + model")]
     settings[("Settings + panel width<br/>chrome.storage.local")]
     router --> calls --> client
@@ -136,11 +136,13 @@ flowchart LR
   end
 
   openai["OpenAI Responses API<br/>gpt-6-luna"]
+  claude["Anthropic Messages API<br/>claude-haiku-5-5"]
 
   user --> toggle
   toggle -->|"executeScript + toggle"| cs
   ui <-->|"port: page text in,<br/>partial / core / levels out"| router
   client <-->|"HTTPS stream"| openai
+  client <-->|"HTTPS stream"| claude
 ```
 
 ### Workflow: opening a digest
@@ -156,7 +158,7 @@ sequenceDiagram
   participant BG as Background worker
   participant CS as Content script + overlay
   participant C as Cache
-  participant AI as OpenAI
+  participant AI as Model (Claude or OpenAI)
 
   U->>BG: Click toolbar icon
   BG->>AI: Pre-open connection (HEAD)
@@ -212,14 +214,14 @@ flowchart LR
 
 | Folder | Contents |
 |---|---|
-| `src/background/` | toggle, OpenAI client, prompts, JSON schemas, cache, settings |
+| `src/background/` | toggle, model clients (OpenAI, Claude), prompts, JSON schemas, cache, settings |
 | `src/content/` | content script entry, text extraction, quote location / highlight |
 | `src/ui/` | overlay app, point, zoom control, settings, styles |
 | `src/shared/` | types, messages, pure helpers and level views (unit-tested) |
 | `scripts/` | build, icon generator, real-site check, visual QA screenshots |
 | `tests/` | unit tests (Vitest) and end-to-end tests (Playwright) |
 
-Permissions: `activeTab`, `scripting`, `storage`, and the two model APIs (`https://api.openai.com/*`, `https://generativelanguage.googleapis.com/*`) only.
+Permissions: `activeTab`, `scripting`, `storage`, and the two model APIs only (`https://api.openai.com/*`, `https://api.anthropic.com/*`).
 
 ## Structured output, validation and retry
 
@@ -232,16 +234,19 @@ back to the model ("points[2].heading: missing" …); if the retry also fails, t
 ## Results: models on the baseline task set
 
 `npm run baseline` runs the extension's real calls on 7 pages × 4 tasks (default view, zoom-out levels,
-point details, deepen +2) for `gpt-6-luna`, `gpt-5.4-mini` and `gemini-3.5-flash-lite`, and writes
+point details, deepen +2) for `gpt-6-luna`, `gpt-5.4-mini` and `claude-haiku-5-5`, and writes
 [RESULTS.md](RESULTS.md). Pick models with `npm run baseline -- --models a,b`.
 
 | Model | Success | Valid JSON (first reply) | Median latency | Default view: first text / done | Cost per page |
 |---|---|---|---|---|---|
-| `gpt-6-luna` | 28/28 (100%) | 100% | 4.1 s | 0.5 s / 4.4 s | $0.0044 |
-| `gpt-5.4-mini` | 28/28 (100%) | 100% | 3.6 s | 0.7 s / 3.3 s | $0.0369 |
-| `gemini-3.5-flash-lite` | not run yet: the Gemini key's prepaid credits are depleted (HTTP 402) | | | | |
+| `gpt-6-luna` | 28/28 (100%) | 100% | 4.2 s | 0.6 s / 4.5 s | $0.0046 |
+| `gpt-5.4-mini` | 28/28 (100%) | 100% | 3.3 s | 0.7 s / 2.9 s | $0.0233 |
+| `claude-haiku-5-5` | 28/28 (100%) | 100% | 6.1 s | 1.1 s / 5.7 s | $0.0083 |
 
-`gpt-6-luna` stays the default: same success rate at about 8× lower cost.
+All three models pass every task with valid JSON on the first reply. `gpt-6-luna` is the cheapest (about 5× less
+than `gpt-5.4-mini`, half of `claude-haiku-5-5`); `gpt-5.4-mini` is the fastest; `claude-haiku-5-5` costs
+the same per token as `gpt-6-luna`, but counts about 1.5× more input tokens for the same page and writes
+longer point details (≈3.6k vs 0.9k output tokens), so it is slower on those calls and dearer per page.
 
 **Demo video:** _YouTube link to be added_
 
@@ -250,10 +255,10 @@ point details, deepen +2) for `gpt-6-luna`, `gpt-5.4-mini` and `gemini-3.5-flash
 ```bash
 npm test            # unit tests
 npm run test:e2e    # builds a test build and drives the real extension in Chromium
-npm run baseline    # two-model benchmark → RESULTS.md (a few cents)
+npm run baseline    # benchmark: gpt-6-luna, gpt-5.4-mini, claude-haiku-5-5 → RESULTS.md (a few cents)
 ```
 
-The end-to-end tests call the real OpenAI API with your key (a few cents per run). First run:
+The end-to-end tests call the real OpenAI API with your key (a few cents per run), whatever `.env` picks. First run:
 `npx playwright install chromium`.
 
 Other checks:

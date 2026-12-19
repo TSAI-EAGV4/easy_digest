@@ -1,6 +1,6 @@
 // Settings stored in chrome.storage.local (SPEC §7).
 
-import { DEFAULT_SETTINGS, isGemini, type Settings } from '../shared/types';
+import { DEFAULT_SETTINGS, isClaude, type Settings } from '../shared/types';
 
 const KEY = 'settings';
 
@@ -20,7 +20,7 @@ export async function saveSettings(s: Settings): Promise<void> {
 
 /** The key built in from .env for this model's provider. */
 export function envKeyFor(model: string): string {
-  return isGemini(model) ? __GEMINI_API_KEY__ : __OPENAI_API_KEY__;
+  return isClaude(model) ? __ANTHROPIC_API_KEY__ : __OPENAI_API_KEY__;
 }
 
 /** The key to use: the settings override wins over the one built in from .env. */
