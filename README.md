@@ -90,19 +90,114 @@ Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
 ## How it works
 
+### Architecture
+
+The page never sees the OpenAI key: the content script only reads the page and draws the overlay,
+and every model call goes through the background service worker.
+
+```mermaid
+flowchart LR
+  user(["You: toolbar icon or Alt+Shift+D"])
+
+  subgraph tab["Web page tab"]
+    direction TB
+    cs["Content script<br/>injected on demand (activeTab)"]
+    extract["Text extraction<br/>Readability + visible-text fallback"]
+    theme["Page theme detection<br/>samples background colour"]
+    ui["Overlay UI<br/>Preact in a Shadow DOM"]
+    locate["Jump to source<br/>CSS Custom Highlight API"]
+    cs --> extract
+    cs --> theme
+    cs --> ui
+    ui --> locate
+  end
+
+  subgraph ext["Extension background (MV3 service worker)"]
+    direction TB
+    toggle["Toggle + inject"]
+    router["Digest port + message router"]
+    calls["Model calls<br/>core · overview levels · point details · deepen"]
+    client["OpenAI client<br/>streaming SSE, strict JSON schema"]
+    cache[("Cache<br/>chrome.storage.local<br/>URL + text hash + model")]
+    settings[("Settings + panel width<br/>chrome.storage.local")]
+    router --> calls --> client
+    router <--> cache
+    calls --> settings
+  end
+
+  openai["OpenAI Responses API<br/>gpt-6-luna"]
+
+  user --> toggle
+  toggle -->|"executeScript + toggle"| cs
+  ui <-->|"port: page text in,<br/>partial / core / levels out"| router
+  client <-->|"HTTPS stream"| openai
 ```
-toolbar click ─▶ background worker ─▶ injects content script (activeTab)
-                       │                    │
-                       │                    ├─ extracts text (Readability, visible-text fallback)
-                       │                    ├─ overlay UI (Preact in Shadow DOM)
-                       │                    └─ jump-to-source (CSS Custom Highlight API)
-                       │
-                       ├─ OpenAI Responses API, streamed, strict JSON schema
-                       │    core    → default view, streamed over a port and drawn as it arrives
-                       │    overview levels → −3, −2, −1 overview, in parallel with core
-                       │    point details   → each point's −1 gist and +1 detail, right after core
-                       │    deepen  → +2 / +3 only for the points you zoom into
-                       └─ cache in chrome.storage.local (URL + text hash + model, 50 pages)
+
+### Workflow: opening a digest
+
+The default view streams in while the model writes it. The zoomed-out levels are written at the same
+time, and each point's +1 detail as soon as the points exist. Levels +2 and +3 are only fetched for
+what you zoom into.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as You
+  participant BG as Background worker
+  participant CS as Content script + overlay
+  participant C as Cache
+  participant AI as OpenAI
+
+  U->>BG: Click toolbar icon
+  BG->>AI: Pre-open connection (HEAD)
+  BG->>CS: Inject script, toggle
+  CS->>CS: Detect page theme, extract text
+  CS->>BG: start (page text) over port
+  BG->>C: Look up URL + text hash + model
+  alt Cached
+    C-->>BG: Digest (+ any deepened levels)
+    BG-->>CS: core (from cache), shown at once
+  else Not cached
+    par Default view
+      BG->>AI: core (no reasoning, streamed)
+      loop about every 120 ms
+        AI-->>BG: JSON so far
+        BG-->>CS: partial digest, drawn as it arrives
+      end
+      AI-->>BG: core complete
+      BG->>C: Save level 0
+      BG-->>CS: core: level 0 ready, zoom enabled
+    and Zoomed-out levels
+      BG->>AI: overview levels (-3, -2, -1 overview)
+    end
+    BG->>AI: point details (-1 gist, +1 detail)
+    AI-->>BG: overview levels
+    AI-->>BG: point details
+    BG->>C: Save all levels
+    BG-->>CS: levels done
+  end
+
+  U->>CS: Pinch or Ctrl/⌘ + scroll, or − / +
+  alt Level −3 … +1
+    CS->>CS: Switch view, no request
+  else Level +2 / +3, not cached
+    CS->>BG: deepen (only those points)
+    BG->>AI: deepen
+    AI-->>BG: blocks, figures, quotes
+    BG->>C: Save
+    BG-->>CS: Deeper view
+  end
+```
+
+### Zoom levels and what produces them
+
+```mermaid
+flowchart LR
+  m3["−3 Takeaway"] --- m2["−2 Three bullets"] --- m1["−1 Outline"] --- z0["0 Default"] --- p1["+1 Expanded"] --- p2["+2 Detailed"] --- p3["+3 Walkthrough"]
+  ov[["overview levels<br/>parallel with core"]] -.-> m3 & m2 & m1
+  core[["core<br/>streamed first"]] -.-> z0
+  pd[["point details<br/>right after core"]] -.-> m1 & p1
+  dp[["deepen<br/>on demand"]] -.-> p2 & p3
 ```
 
 | Folder | Contents |
