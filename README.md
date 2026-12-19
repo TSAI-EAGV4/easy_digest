@@ -5,6 +5,8 @@ Zoom out for the gist, zoom in to go deeper — on the whole digest or on a sing
 
 TSAI EAG V4 · Session 1 assignment. Full design: [SPEC.md](SPEC.md).
 
+![EasyDigest thumbnail](assets/easydigest-thumbnail.png)
+
 ## What it does
 
 Click the toolbar icon (or press **Alt+Shift+D**) on any page with text. An overlay slides in with:
@@ -248,8 +250,6 @@ than `gpt-5.4-mini`, half of `claude-haiku-5-5`); `gpt-5.4-mini` is the fastest;
 the same per token as `gpt-6-luna`, but counts about 1.5× more input tokens for the same page and writes
 longer point details (≈3.6k vs 0.9k output tokens), so it is slower on those calls and dearer per page.
 
-**Demo video:** _YouTube link to be added_
-
 ## Tests
 
 ```bash
@@ -267,3 +267,7 @@ Other checks:
 npm run build:test && node scripts/sites-check.mjs site-check     # digest 6 real websites
 npm run build:test && node scripts/qa-screens.mjs qa-screens      # screenshot every UI state
 ```
+
+## Demo
+
+[Watch the EasyDigest extension demo on YouTube](https://youtu.be/HkybRokvkZo)
