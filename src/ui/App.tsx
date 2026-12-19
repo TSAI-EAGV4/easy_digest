@@ -935,14 +935,14 @@ function Notice(props: {
 }
 
 const ERROR_TITLES: Record<AppError['code'], string> = {
-  no_key: 'Add your OpenAI key',
-  bad_key: 'Your OpenAI key was rejected',
+  no_key: 'Add your API key',
+  bad_key: 'Your API key was rejected',
   bad_model: "That model isn't available",
-  rate_limit: 'OpenAI is busy right now',
-  quota: 'Your OpenAI account is out of credit',
-  timeout: 'OpenAI took too long to reply',
-  network: "Couldn't reach OpenAI",
-  server: 'OpenAI had a problem',
+  rate_limit: 'The model is busy right now',
+  quota: 'Your API account is out of credit',
+  timeout: 'The model took too long to reply',
+  network: "Couldn't reach the model API",
+  server: 'The model API had a problem',
   bad_json: 'Something went wrong generating the digest',
   unknown: 'Something went wrong',
 };

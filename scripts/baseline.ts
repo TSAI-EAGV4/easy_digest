@@ -1,7 +1,7 @@
 // Baseline task set: runs EasyDigest's real model calls on a fixed set of pages with
 // two models and records success, valid-JSON rate, latency and cost.
 //
-//   npm run baseline                     # gpt-6-luna vs gpt-5.4-mini, writes RESULTS.md
+//   npm run baseline                     # gpt-6-luna, gpt-5.4-mini, gemini-3.5-flash-lite → RESULTS.md
 //   npm run baseline -- --models a,b     # any two (or more) models
 //
 // Uses the same prompts, schemas, validation and one-retry repair as the extension
@@ -16,13 +16,17 @@ import path from 'node:path';
 import { runCore, runDeepen, runOverviewLevels, runPointDetails } from '../src/background/digest';
 import { newReport, type CallReport } from '../src/background/openai';
 import { pointRange } from '../src/background/schema';
-import { DEFAULT_SETTINGS, type Digest, type PageInput, type Settings } from '../src/shared/types';
+import { DEFAULT_SETTINGS, isGemini, type Digest, type PageInput, type Settings } from '../src/shared/types';
 import { normalizeForMatch } from '../src/shared/util';
 
-/** Standard-tier prices in USD per 1M tokens, from https://developers.openai.com/api/docs/pricing (Dec 2026). */
+/**
+ * Standard-tier prices in USD per 1M tokens (Dec 2026):
+ * OpenAI https://developers.openai.com/api/docs/pricing, Gemini https://ai.google.dev/gemini-api/docs/pricing
+ */
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
   'gpt-6-luna': { input: 0.1, cached: 0.01, output: 0.5 },
   'gpt-5.4-mini': { input: 0.75, cached: 0.075, output: 4.5 },
+  'gemini-3.5-flash-lite': { input: 0.3, cached: 0.03, output: 2.5 },
 };
 
 const PAGES = [
@@ -59,13 +63,15 @@ const arg = (name: string) => {
   const i = process.argv.indexOf(name);
   return i > 0 ? process.argv[i + 1] : undefined;
 };
-const MODELS = (arg('--models') ?? 'gpt-6-luna,gpt-5.4-mini').split(',');
+const MODELS = (arg('--models') ?? 'gpt-6-luna,gpt-5.4-mini,gemini-3.5-flash-lite').split(',');
 const OUT = arg('--out') ?? 'RESULTS.md';
 
-function apiKey(): string {
-  if (process.env.OPENAI_API_KEY) return process.env.OPENAI_API_KEY;
+/** OPENAI_API_KEY or GEMINI_API_KEY, from the environment or .env, for this model. */
+function apiKey(model: string): string {
+  const name = isGemini(model) ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+  if (process.env[name]) return process.env[name]!;
   const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
-  return env.match(/^OPENAI_API_KEY=(.*)$/m)?.[1].trim() ?? '';
+  return env.match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1].trim() ?? '';
 }
 
 function cost(model: string, r: CallReport): number {
@@ -195,7 +201,7 @@ function report(rows: Row[], pages: PageInput[], startedAt: Date): string {
   L('# EasyDigest baseline results');
   L();
   L(`Run on ${startedAt.toISOString().slice(0, 10)} with \`npm run baseline\` (scripts/baseline.ts).`);
-  L(`${pages.length} pages × 4 tasks per model, using the extension's own prompts, schemas, validation and`);
+  L(`${pages.length} pages × 4 tasks per model (models: ${MODELS.join(', ')}), using the extension's own prompts, schemas, validation and`);
   L('one-retry repair, with its default settings (default view: no reasoning, low verbosity; other calls: medium effort).');
   L();
   L('## Summary');
@@ -222,7 +228,7 @@ function report(rows: Row[], pages: PageInput[], startedAt: Date): string {
     const p = PRICES[m];
     L(`- \`${m}\`: ${p ? `$${p.input} / $${p.cached} / $${p.output}` : 'not in the price table'}`);
   }
-  L('- Source: https://developers.openai.com/api/docs/pricing');
+  L('- Sources: https://developers.openai.com/api/docs/pricing, https://ai.google.dev/gemini-api/docs/pricing');
   L();
   L('## By task');
   L();
@@ -250,13 +256,13 @@ function report(rows: Row[], pages: PageInput[], startedAt: Date): string {
 }
 
 async function main() {
-  const key = apiKey();
-  if (!key) throw new Error('Set OPENAI_API_KEY in .env or the environment.');
   const startedAt = new Date();
   console.log('Extracting pages…');
   const pages = await extractAll();
   const rows: Row[] = [];
   for (const model of MODELS) {
+    const key = apiKey(model);
+    if (!key) throw new Error(`No API key for ${model}: set ${isGemini(model) ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY'} in .env.`);
     const settings: Settings = { ...DEFAULT_SETTINGS, model, apiKeyOverride: key };
     console.log(`Running ${model} on ${pages.length} pages…`);
     // Three pages at a time keeps it quick without hammering the API.

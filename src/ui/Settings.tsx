@@ -137,7 +137,7 @@ export function Settings(props: {
             onChange={(e) => update({ priority: (e.target as HTMLInputElement).checked })}
           />
           <span>
-            <b>Priority processing</b> — OpenAI replies about 40% faster, but these requests are billed at a higher
+            <b>Priority processing</b> — OpenAI models only: replies about 40% faster, but these requests are billed at a higher
             rate. Off by default.
           </span>
         </label>
@@ -164,14 +164,14 @@ export function Settings(props: {
       </div>
 
       <div class="ed-field">
-        <label for="ed-key">OpenAI API key (optional)</label>
+        <label for="ed-key">API key (optional, for the selected model's provider)</label>
         <input
           id="ed-key"
           class="ed-input"
           type="password"
           autocomplete="off"
           data-testid="key-input"
-          placeholder={hasEnvKey ? 'Using the key from .env' : 'sk-…'}
+          placeholder={hasEnvKey ? 'Using the key from .env' : 'Paste a key'}
           value={settings.apiKeyOverride}
           onInput={(e) => update({ apiKeyOverride: (e.target as HTMLInputElement).value.trim() })}
         />

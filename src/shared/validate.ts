@@ -105,6 +105,11 @@ export function validate(value: unknown, schema: Schema, opt: ValidateOptions = 
   return errors;
 }
 
+/** The message sent back to the model, once, when its reply fails validation. */
+export function repairText(errors: string[]): string {
+  return `Your reply did not pass validation:\n- ${errors.join('\n- ')}\nReply again with JSON that follows the schema exactly and fixes these problems.`;
+}
+
 /** Parse a reply and validate it. `errors` is empty when the reply is usable. */
 export function parseAndValidate<T>(
   text: string,

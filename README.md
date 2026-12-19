@@ -50,11 +50,21 @@ Requires Node 20+ and Chrome 120+.
 npm install
 ```
 
-Put your OpenAI key in `.env` (git-ignored):
+Put your keys and the model in `.env` (git-ignored):
 
 ```bash
-cp .env.example .env   # then set OPENAI_API_KEY=sk-...
+cp .env.example .env
 ```
+
+```bash
+EASYDIGEST_MODEL=gpt-6-luna      # or gemini-3.5-flash-lite, or any OpenAI / Gemini model
+OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=...
+```
+
+Models whose name starts with `gemini` use the Gemini API with `GEMINI_API_KEY`; all others use OpenAI
+with `OPENAI_API_KEY`. Rebuild after editing `.env`. A model picked in Settings wins until
+`EASYDIGEST_MODEL` changes.
 
 Build:
 
@@ -79,13 +89,13 @@ After changing code, run `npm run build` again and click the reload icon on the 
 
 Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
-- **Model** — dropdown filled from the models your key can use (default `gpt-6-luna`), or a custom id
+- **Model** — dropdown of the OpenAI and Gemini models your keys can use (default: `EASYDIGEST_MODEL`), or a custom id
 - **Reasoning effort** — low / **medium** (default) / high
 - **Fast first view** — on by default: writes the default view without reasoning so it starts in about a
   second; the other levels and +2/+3 still use the effort above
 - **Priority processing** — off by default: OpenAI priority tier, about 40% faster, billed at a higher rate
 - **Theme** — **Match page** (default) / Light / Dark
-- **API key** — optional; overrides the key built in from `.env`
+- **API key** — optional; overrides the `.env` key for the selected model's provider
 - **Clear cached digests**
 
 ## How it works
@@ -209,7 +219,7 @@ flowchart LR
 | `scripts/` | build, icon generator, real-site check, visual QA screenshots |
 | `tests/` | unit tests (Vitest) and end-to-end tests (Playwright) |
 
-Permissions: `activeTab`, `scripting`, `storage`, and `https://api.openai.com/*` only.
+Permissions: `activeTab`, `scripting`, `storage`, and the two model APIs (`https://api.openai.com/*`, `https://generativelanguage.googleapis.com/*`) only.
 
 ## Structured output, validation and retry
 
@@ -219,15 +229,17 @@ the reply appears while it arrives. Every reply is then **validated** against th
 each point id exactly once). If validation fails, the call is **retried once** with the error messages sent
 back to the model ("points[2].heading: missing" …); if the retry also fails, the overlay shows a clear error.
 
-## Results: two models on the baseline task set
+## Results: models on the baseline task set
 
 `npm run baseline` runs the extension's real calls on 7 pages × 4 tasks (default view, zoom-out levels,
-point details, deepen +2) for two models and writes [RESULTS.md](RESULTS.md).
+point details, deepen +2) for `gpt-6-luna`, `gpt-5.4-mini` and `gemini-3.5-flash-lite`, and writes
+[RESULTS.md](RESULTS.md). Pick models with `npm run baseline -- --models a,b`.
 
 | Model | Success | Valid JSON (first reply) | Median latency | Default view: first text / done | Cost per page |
 |---|---|---|---|---|---|
 | `gpt-6-luna` | 28/28 (100%) | 100% | 4.1 s | 0.5 s / 4.4 s | $0.0044 |
 | `gpt-5.4-mini` | 28/28 (100%) | 100% | 3.6 s | 0.7 s / 3.3 s | $0.0369 |
+| `gemini-3.5-flash-lite` | not run yet: the Gemini key's prepaid credits are depleted (HTTP 402) | | | | |
 
 `gpt-6-luna` stays the default: same success rate at about 8× lower cost.
 

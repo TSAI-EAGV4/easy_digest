@@ -12,7 +12,7 @@ await build({
   packages: 'external',
   outfile,
   // The key is read from .env at run time, never bundled.
-  define: { __OPENAI_API_KEY__: '""', __TEST_BUILD__: 'false' },
+  define: { __OPENAI_API_KEY__: '""', __GEMINI_API_KEY__: '""', __DEFAULT_MODEL__: '"gpt-6-luna"', __TEST_BUILD__: 'false' },
   logLevel: 'warning',
 });
 await import(pathToFileURL(outfile).href);

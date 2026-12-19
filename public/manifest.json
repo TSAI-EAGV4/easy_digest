@@ -20,7 +20,7 @@
     "service_worker": "background.js"
   },
   "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["https://api.openai.com/*"],
+  "host_permissions": ["https://api.openai.com/*", "https://generativelanguage.googleapis.com/*"],
   "options_page": "options.html",
   "commands": {
     "_execute_action": {

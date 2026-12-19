@@ -6,7 +6,8 @@
 //                                    Playwright can open the overlay without a
 //                                    real toolbar click (activeTab needs a user gesture)
 //
-// The OpenAI key is read from .env and injected into background.js only.
+// The API keys (OPENAI_API_KEY, GEMINI_API_KEY) are read from .env and injected into
+// background.js only. EASYDIGEST_MODEL in .env picks the default model.
 // dist/ and dist-test/ are git-ignored for that reason.
 
 import { build, context } from 'esbuild';
@@ -36,10 +37,14 @@ function readEnv() {
 }
 
 const env = await readEnv();
-const apiKey = env.OPENAI_API_KEY ?? '';
-if (!apiKey) {
-  console.warn('⚠  OPENAI_API_KEY is empty in .env — add a key in the extension settings instead.');
+const openaiKey = env.OPENAI_API_KEY ?? '';
+const geminiKey = env.GEMINI_API_KEY ?? '';
+const model = env.EASYDIGEST_MODEL || 'gpt-6-luna';
+const neededKey = model.startsWith('gemini') ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+if (!env[neededKey]) {
+  console.warn(`⚠  ${neededKey} is empty in .env (model ${model}) — add a key in the extension settings instead.`);
 }
+const noKeys = { __OPENAI_API_KEY__: '""', __GEMINI_API_KEY__: '""' };
 
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -55,24 +60,24 @@ const common = {
   minify: !isWatch,
   sourcemap: isWatch ? 'inline' : false,
   logLevel: 'info',
-  define: { __TEST_BUILD__: JSON.stringify(isTest) },
+  define: { __TEST_BUILD__: JSON.stringify(isTest), __DEFAULT_MODEL__: JSON.stringify(model) },
 };
 
 const entries = [
   {
     entryPoints: [path.join(root, 'src/background/index.ts')],
     outfile: path.join(outdir, 'background.js'),
-    define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(apiKey) },
+    define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(openaiKey), __GEMINI_API_KEY__: JSON.stringify(geminiKey) },
   },
   {
     entryPoints: [path.join(root, 'src/content/index.tsx')],
     outfile: path.join(outdir, 'content.js'),
-    define: { ...common.define, __OPENAI_API_KEY__: '""' },
+    define: { ...common.define, ...noKeys },
   },
   {
     entryPoints: [path.join(root, 'src/options/index.tsx')],
     outfile: path.join(outdir, 'options.js'),
-    define: { ...common.define, __OPENAI_API_KEY__: '""' },
+    define: { ...common.define, ...noKeys },
   },
 ];
 

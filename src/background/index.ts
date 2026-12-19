@@ -20,7 +20,7 @@ import {
   runPointDetails,
 } from './digest';
 import { listModels, stats } from './openai';
-import { apiKeyFor, getSettings, saveSettings } from './settings';
+import { envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 
 chrome.action.onClicked.addListener((tab) => {
@@ -134,13 +134,15 @@ async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
       if (r.ok) await putDeep(msg.page, settings.model, r.data);
       return r;
     }
-    case 'getSettings':
-      return { settings: await getSettings(), hasEnvKey: !!__OPENAI_API_KEY__ };
+    case 'getSettings': {
+      const settings = await getSettings();
+      return { settings, hasEnvKey: !!envKeyFor(settings.model) };
+    }
     case 'saveSettings':
       await saveSettings(msg.settings);
       return { ok: true };
     case 'listModels':
-      return listModels(apiKeyFor(await getSettings()));
+      return listModels(__OPENAI_API_KEY__, __GEMINI_API_KEY__, (await getSettings()).apiKeyOverride.trim());
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
     case 'openOptions':
@@ -160,4 +162,7 @@ if (__TEST_BUILD__) {
   // Test hooks: open the overlay without a real toolbar click, and count API calls.
   (globalThis as any).easyDigestToggle = toggleOverlay;
   (globalThis as any).easyDigestStats = stats;
+  // Change settings the way the settings page does.
+  (globalThis as any).easyDigestSaveSettings = async (patch: Partial<Settings>) =>
+    saveSettings({ ...(await getSettings()), ...patch });
 }

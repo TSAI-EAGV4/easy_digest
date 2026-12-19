@@ -1,4 +1,5 @@
-// OpenAI Responses API client with structured outputs and friendly errors (SPEC §10, §12).
+// Model client with structured outputs, validation and friendly errors (SPEC §10, §12).
+// OpenAI models use the Responses API here; Gemini models go through gemini.ts.
 //
 // Requests are streamed. An MV3 service worker is shut down if a fetch() response
 // takes more than 30 s to arrive, and a reasoning model can think for longer than
@@ -6,7 +7,9 @@
 // events keep flowing, so the worker stays alive until the digest is complete.
 
 import type { AppError, Effort, Result } from '../shared/types';
-import { parseAndValidate, type Schema } from '../shared/validate';
+import { isGemini } from '../shared/types';
+import { parseAndValidate, repairText, type Schema } from '../shared/validate';
+import { GEMINI_API, geminiAttempt, listGeminiModels } from './gemini';
 
 const API = 'https://api.openai.com/v1';
 export const TIMEOUT_MS = 150_000;
@@ -66,20 +69,24 @@ type Fail = { ok: false; error: AppError };
 const fail = (code: AppError['code'], message: string): Fail => ({ ok: false, error: { code, message } });
 
 function classify(status: number, code: string, message: string, model: string): Fail {
-  if (status === 401 || code === 'invalid_api_key') {
+  const where = isGemini(model) ? 'aistudio.google.com' : 'platform.openai.com';
+  if (status === 401 || code === 'invalid_api_key' || /api key not valid|API_KEY_INVALID/i.test(message)) {
     return fail('bad_key', 'It may be mistyped, revoked or from another project. Check it in settings.');
+  }
+  if (status === 402 || /credits are depleted|prepayment/i.test(message)) {
+    return fail('quota', `Add credit at ${where}, or use a different key in settings.`);
   }
   if (status === 404 || code === 'model_not_found' || /model.*(does not exist|not found|do not have access)/i.test(message)) {
     return fail('bad_model', `Model "${model}" isn't available for this key. Pick another one in settings.`);
   }
   if (code === 'insufficient_quota' || (status === 429 && /quota|billing/i.test(message))) {
-    return fail('quota', 'Add credit at platform.openai.com, or use a different key in settings.');
+    return fail('quota', `Add credit at ${where}, or use a different key in settings.`);
   }
   if (status === 429 || code === 'rate_limit_exceeded') {
     return fail('rate_limit', 'Too many requests in a short time. Wait a moment and try again.');
   }
-  if (status >= 500) return fail('server', `OpenAI returned an error (${status}). Try again in a moment.`);
-  return fail('unknown', message || `OpenAI returned an error (${status}).`);
+  if (status >= 500) return fail('server', `The model API returned an error (${status}). Try again in a moment.`);
+  return fail('unknown', message || `The model API returned an error (${status}).`);
 }
 
 /** Pull the JSON text out of a completed Responses API object. */
@@ -93,7 +100,7 @@ function outputText(response: any): string | null {
   return null;
 }
 
-type Attempt =
+export type Attempt =
   | { kind: 'done'; text: string; usage?: any }
   | { kind: 'incomplete'; reason: string }
   | { kind: 'refused' }
@@ -102,19 +109,21 @@ type Attempt =
   | { kind: 'network' };
 
 /** What a request may include; options the model rejects are switched off and the request is retried. */
-interface Options {
+export interface Options {
   effort: CallEffort | null;
   verbosity: StructuredCall['verbosity'] | null;
   priority: boolean;
 }
 
-/** Warm up DNS + TLS to OpenAI while the page is being read, so the real request starts sooner. */
+/** Warm up DNS + TLS to the model APIs while the page is being read, so the real request starts sooner. */
 export function preconnect() {
-  fetch(`${API}/models`, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  for (const url of [`${API}/models`, `${GEMINI_API}/models`]) {
+    fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  }
 }
 
 /** A failed reply and what was wrong with it, sent back once so the model can fix it. */
-interface Repair {
+export interface Repair {
   previous: string;
   errors: string[];
 }
@@ -123,10 +132,7 @@ function repairMessages(r: Repair | null) {
   if (!r) return [];
   return [
     { role: 'assistant', content: r.previous.slice(0, 6000) },
-    {
-      role: 'user',
-      content: `Your reply did not pass validation:\n- ${r.errors.join('\n- ')}\nReply again with JSON that follows the schema exactly and fixes these problems.`,
-    },
+    { role: 'user', content: repairText(r.errors) },
   ];
 }
 
@@ -138,6 +144,7 @@ async function attempt(call: StructuredCall, opt: Options, repair: Repair | null
   stats.calls++;
   if (call.report) call.report.requests++;
   try {
+    if (isGemini(call.model)) return await geminiAttempt(call, opt, repair, controller.signal);
     const res = await fetch(`${API}/responses`, {
       method: 'POST',
       signal: controller.signal,
@@ -228,7 +235,8 @@ async function attempt(call: StructuredCall, opt: Options, repair: Repair | null
 
 export async function callStructured<T>(call: StructuredCall): Promise<Result<T>> {
   if (!call.apiKey) {
-    return fail('no_key', 'Paste a key in settings, or add it to .env and rebuild the extension.');
+    const name = isGemini(call.model) ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+    return fail('no_key', `Paste a key in settings, or set ${name} in .env and rebuild the extension.`);
   }
   const opt: Options = { effort: call.effort, verbosity: call.verbosity ?? null, priority: !!call.priority };
   let last: Fail = fail('unknown', 'Something went wrong.');
@@ -294,7 +302,7 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
             opt.effort = 'low';
             continue;
           }
-          if (opt.effort && /reasoning/i.test(m)) {
+          if (opt.effort && /reasoning|thinking/i.test(m)) {
             opt.effort = null;
             continue;
           }
@@ -308,8 +316,19 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
 const EXCLUDE =
   /(audio|realtime|tts|transcribe|image|embedding|search|moderation|instruct|dall-e|whisper|davinci|babbage|healthcare|computer-use|deep-research)/i;
 
-/** Text models available to this key, newest families first. */
-export async function listModels(apiKey: string): Promise<Result<string[]>> {
+/** Models for the settings dropdown: OpenAI models first, then Gemini models, for whichever keys exist. */
+export async function listModels(openaiKey: string, geminiKey: string, override = ''): Promise<Result<string[]>> {
+  const [openai, gemini] = await Promise.all([
+    openaiKey || override ? listOpenAIModels(openaiKey || override) : Promise.resolve<Result<string[]>>({ ok: true, data: [] }),
+    geminiKey ? listGeminiModels(geminiKey).catch(() => []) : Promise.resolve([] as string[]),
+  ]);
+  if (!openai.ok && !gemini.length) return openai;
+  const ids = [...(openai.ok ? openai.data : []), ...gemini];
+  return ids.length ? { ok: true, data: ids } : fail('no_key', 'Add an OpenAI or Gemini key first.');
+}
+
+/** OpenAI text models available to this key, newest families first. */
+async function listOpenAIModels(apiKey: string): Promise<Result<string[]>> {
   if (!apiKey) return fail('no_key', 'Add an OpenAI key first.');
   let res: Response;
   try {

@@ -45,8 +45,5 @@ export async function apiCalls(sw: Worker): Promise<number> {
 }
 
 export async function setSettings(sw: Worker, patch: Record<string, unknown>) {
-  await sw.evaluate(async (p) => {
-    const cur = (await chrome.storage.local.get('settings')).settings ?? {};
-    await chrome.storage.local.set({ settings: { ...cur, ...p } });
-  }, patch);
+  await sw.evaluate((p) => (globalThis as any).easyDigestSaveSettings(p), patch);
 }

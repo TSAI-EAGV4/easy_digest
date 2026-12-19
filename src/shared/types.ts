@@ -117,8 +117,11 @@ export interface Settings {
   priority: boolean;
 }
 
+/** Gemini models go to Google's API; everything else to OpenAI. */
+export const isGemini = (model: string) => model.startsWith('gemini');
+
 export const DEFAULT_SETTINGS: Settings = {
-  model: 'gpt-6-luna',
+  model: typeof __DEFAULT_MODEL__ === 'string' && __DEFAULT_MODEL__ ? __DEFAULT_MODEL__ : 'gpt-6-luna',
   effort: 'medium',
   apiKeyOverride: '',
   theme: 'auto',

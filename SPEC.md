@@ -163,7 +163,7 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 The settings override, if set, takes precedence. `.env` and `dist/` are git-ignored. The key never reaches
 the content script or the page.
 
-**Permissions:** `activeTab`, `scripting`, `storage`; host permission `https://api.openai.com/*` only.
+**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*` and `https://generativelanguage.googleapis.com/*` only.
 No "read and change all your data on all websites" warning.
 
 ## 10. Model calls
@@ -344,3 +344,11 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 - `npm run baseline` (`scripts/baseline.ts`) runs the real calls on 7 pages × 4 tasks for `gpt-6-luna` and
   `gpt-5.4-mini` and writes `RESULTS.md`: both 28/28 successful with 100% valid JSON on the first reply;
   `gpt-6-luna` $0.0044 per page vs $0.0369.
+
+**Gemini support**
+- `.env` holds `EASYDIGEST_MODEL`, `OPENAI_API_KEY` and `GEMINI_API_KEY`. A model whose name starts with
+  `gemini` goes to the Gemini API (`src/background/gemini.ts`: `streamGenerateContent` over SSE with
+  `responseJsonSchema`, thinking level `minimal` for the fast first view); every other model goes to OpenAI.
+- Both providers share one call path: the same schemas, validation, one-retry repair and error messages.
+- `gemini-3.5-flash-lite` is in the baseline; it has not been measured yet because the key's prepaid
+  credits are depleted (HTTP 402).
