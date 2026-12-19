@@ -211,11 +211,34 @@ flowchart LR
 
 Permissions: `activeTab`, `scripting`, `storage`, and `https://api.openai.com/*` only.
 
+## Structured output, validation and retry
+
+Every model call asks for **strict JSON** that follows a schema (`src/background/schema.ts`), streamed so
+the reply appears while it arrives. Every reply is then **validated** against that same schema
+(`src/shared/validate.ts`: types, required fields, no extra fields, array sizes, enums, no empty strings,
+each point id exactly once). If validation fails, the call is **retried once** with the error messages sent
+back to the model ("points[2].heading: missing" …); if the retry also fails, the overlay shows a clear error.
+
+## Results: two models on the baseline task set
+
+`npm run baseline` runs the extension's real calls on 7 pages × 4 tasks (default view, zoom-out levels,
+point details, deepen +2) for two models and writes [RESULTS.md](RESULTS.md).
+
+| Model | Success | Valid JSON (first reply) | Median latency | Default view: first text / done | Cost per page |
+|---|---|---|---|---|---|
+| `gpt-6-luna` | 28/28 (100%) | 100% | 4.1 s | 0.5 s / 4.4 s | $0.0044 |
+| `gpt-5.4-mini` | 28/28 (100%) | 100% | 3.6 s | 0.7 s / 3.3 s | $0.0369 |
+
+`gpt-6-luna` stays the default: same success rate at about 8× lower cost.
+
+**Demo video:** _YouTube link to be added_
+
 ## Tests
 
 ```bash
 npm test            # unit tests
 npm run test:e2e    # builds a test build and drives the real extension in Chromium
+npm run baseline    # two-model benchmark → RESULTS.md (a few cents)
 ```
 
 The end-to-end tests call the real OpenAI API with your key (a few cents per run). First run:

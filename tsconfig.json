@@ -15,5 +15,5 @@
     "noEmit": true,
     "isolatedModules": true
   },
-  "include": ["src", "tests", "scripts/*.d.ts"]
+  "include": ["src", "tests", "scripts/*.d.ts", "scripts/baseline.ts"]
 }

@@ -337,3 +337,10 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 - Real sites (`scripts/sites-check.mjs`): Wikipedia, Paul Graham, Martin Fowler, MDN, Anthropic engineering blog,
   Lilian Weng, GitHub blog (dark) — 7/7 ready, default format held on all, source located for 57/57 points,
   dark theme chosen for the dark page only.
+
+**Validation and baseline (assignment 2)**
+- Every reply is validated against the request's JSON schema (`src/shared/validate.ts`) plus an id check for
+  point lists. A failing reply is retried once with the validation errors sent back to the model.
+- `npm run baseline` (`scripts/baseline.ts`) runs the real calls on 7 pages × 4 tasks for `gpt-6-luna` and
+  `gpt-5.4-mini` and writes `RESULTS.md`: both 28/28 successful with 100% valid JSON on the first reply;
+  `gpt-6-luna` $0.0044 per page vs $0.0369.

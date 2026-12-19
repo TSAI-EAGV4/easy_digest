@@ -2,7 +2,7 @@
   "name": "easydigest",
   "version": "1.0.0",
   "private": true,
-  "description": "EasyDigest — a Chrome extension that turns any web page into a calm, zoomable digest.",
+  "description": "EasyDigest \u2014 a Chrome extension that turns any web page into a calm, zoomable digest.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -11,7 +11,8 @@
     "icons": "node scripts/make-icons.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "npm run build:test && playwright test"
+    "test:e2e": "npm run build:test && playwright test",
+    "baseline": "node scripts/baseline.mjs"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

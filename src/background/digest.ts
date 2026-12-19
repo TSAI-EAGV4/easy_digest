@@ -21,12 +21,26 @@ import type {
   Settings,
 } from '../shared/types';
 import { parsePartialJson } from '../shared/partialJson';
-import { callStructured } from './openai';
+import { callStructured, type CallReport } from './openai';
 import { corePrompt, deepenPrompt, overviewLevelsPrompt, pointDetailsPrompt } from './prompts';
 import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema } from './schema';
 import { apiKeyFor } from './settings';
 
 const t = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
+
+/** Every requested id exactly once: the schema allows the right ids and count, but not duplicates. */
+export function checkIds(ids: string[]) {
+  return (data: { points: Array<{ id: string }> }): string[] => {
+    const seen = data.points.map((p) => p.id);
+    const errors: string[] = [];
+    for (const id of ids) {
+      const n = seen.filter((x) => x === id).length;
+      if (n === 0) errors.push(`points: missing an entry for id "${id}"`);
+      if (n > 1) errors.push(`points: id "${id}" appears ${n} times`);
+    }
+    return errors;
+  };
+}
 const unquote = (s: string) => s.replace(/^["“]|["”]$/g, '');
 
 /** Turn a (possibly partial) core result into a Digest with empty level fields. */
@@ -79,6 +93,7 @@ export async function runCore(
   page: PageInput,
   settings: Settings,
   onPartial?: (d: Digest) => void,
+  report?: CallReport,
 ): Promise<Result<Digest>> {
   const { system, user } = corePrompt(page);
   let last = 0;
@@ -91,6 +106,7 @@ export async function runCore(
     system,
     user,
     schemaName: 'easydigest_core',
+    report,
     schema: coreSchema(page.wordCount),
     onText: onPartial
       ? (soFar) => {
@@ -109,7 +125,11 @@ export function mergeLevels(digest: Digest, levels: LevelsResult): Digest {
   return mergePointDetails(mergeOverviewLevels(digest, levels), levels);
 }
 
-export function runOverviewLevels(page: PageInput, settings: Settings): Promise<Result<OverviewLevels>> {
+export function runOverviewLevels(
+  page: PageInput,
+  settings: Settings,
+  report?: CallReport,
+): Promise<Result<OverviewLevels>> {
   const { system, user } = overviewLevelsPrompt(page);
   return callStructured<OverviewLevels>({
     apiKey: apiKeyFor(settings),
@@ -119,11 +139,17 @@ export function runOverviewLevels(page: PageInput, settings: Settings): Promise<
     system,
     user,
     schemaName: 'easydigest_overview_levels',
+    report,
     schema: overviewLevelsSchema(),
   });
 }
 
-export function runPointDetails(page: PageInput, digest: Digest, settings: Settings): Promise<Result<PointDetails>> {
+export function runPointDetails(
+  page: PageInput,
+  digest: Digest,
+  settings: Settings,
+  report?: CallReport,
+): Promise<Result<PointDetails>> {
   const { system, user } = pointDetailsPrompt(page, digest);
   return callStructured<PointDetails>({
     apiKey: apiKeyFor(settings),
@@ -133,7 +159,9 @@ export function runPointDetails(page: PageInput, digest: Digest, settings: Setti
     system,
     user,
     schemaName: 'easydigest_point_details',
+    report,
     schema: pointDetailsSchema(digest.points.map((p) => p.id)),
+    check: checkIds(digest.points.map((p) => p.id)),
   });
 }
 
@@ -151,6 +179,7 @@ export async function runDeepen(
   level: DeepLevel,
   ids: string[],
   settings: Settings,
+  report?: CallReport,
 ): Promise<Result<DeepResult>> {
   const valid = ids.filter((id) => digest.points.some((p) => p.id === id));
   if (!valid.length) return { ok: false, error: { code: 'unknown', message: 'Nothing to expand.' } };
@@ -163,7 +192,9 @@ export async function runDeepen(
     system,
     user,
     schemaName: `easydigest_level_${level}`,
+    report,
     schema: deepenSchema(valid),
+    check: checkIds(valid),
   });
   if (!r.ok) return r;
   return {

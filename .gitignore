@@ -6,6 +6,7 @@
 # Build output (contains the API key injected at build time)
 dist/
 dist-test/
+dist-bench/
 test-results/
 playwright-report/
 *.zip

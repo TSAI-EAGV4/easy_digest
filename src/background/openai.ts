@@ -6,12 +6,38 @@
 // events keep flowing, so the worker stays alive until the digest is complete.
 
 import type { AppError, Effort, Result } from '../shared/types';
+import { parseAndValidate, type Schema } from '../shared/validate';
 
 const API = 'https://api.openai.com/v1';
 export const TIMEOUT_MS = 150_000;
 
-/** Counter read by the e2e tests to check that cached views make no requests. */
-export const stats = { calls: 0 };
+/** Counters read by the e2e tests: requests made, and replies that failed validation. */
+export const stats = { calls: 0, invalid: 0, repaired: 0 };
+
+/** Token usage of one or more requests. */
+export interface Usage {
+  input: number;
+  cached: number;
+  output: number;
+}
+
+/** Filled in by callStructured when passed: what happened, for the baseline benchmark. */
+export interface CallReport {
+  requests: number;
+  /** The first reply parsed and fitted the schema. */
+  firstValid: boolean;
+  /** A reply passed validation (on the first try or after the repair). */
+  valid: boolean;
+  /** A repair request (with the validation errors) was sent. */
+  repaired: boolean;
+  /** Validation errors of each rejected reply. */
+  errors: string[][];
+  usage: Usage;
+}
+
+export function newReport(): CallReport {
+  return { requests: 0, firstValid: false, valid: false, repaired: false, errors: [], usage: { input: 0, cached: 0, output: 0 } };
+}
 
 /** 'none' = no reasoning at all; used for the fast first view. */
 export type CallEffort = Effort | 'none';
@@ -31,6 +57,9 @@ export interface StructuredCall {
   timeoutMs?: number;
   /** Called with all text received so far, as the model writes it. */
   onText?: (soFar: string) => void;
+  /** Extra checks beyond the schema (e.g. ids that must match); return problems found. */
+  check?: (data: any) => string[];
+  report?: CallReport;
 }
 
 type Fail = { ok: false; error: AppError };
@@ -65,7 +94,7 @@ function outputText(response: any): string | null {
 }
 
 type Attempt =
-  | { kind: 'done'; text: string }
+  | { kind: 'done'; text: string; usage?: any }
   | { kind: 'incomplete'; reason: string }
   | { kind: 'refused' }
   | { kind: 'http'; status: number; code: string; message: string }
@@ -84,12 +113,30 @@ export function preconnect() {
   fetch(`${API}/models`, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
 }
 
-async function attempt(call: StructuredCall, opt: Options): Promise<Attempt> {
+/** A failed reply and what was wrong with it, sent back once so the model can fix it. */
+interface Repair {
+  previous: string;
+  errors: string[];
+}
+
+function repairMessages(r: Repair | null) {
+  if (!r) return [];
+  return [
+    { role: 'assistant', content: r.previous.slice(0, 6000) },
+    {
+      role: 'user',
+      content: `Your reply did not pass validation:\n- ${r.errors.join('\n- ')}\nReply again with JSON that follows the schema exactly and fixes these problems.`,
+    },
+  ];
+}
+
+async function attempt(call: StructuredCall, opt: Options, repair: Repair | null = null): Promise<Attempt> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), call.timeoutMs ?? TIMEOUT_MS);
   // Belt and braces: touching an extension API resets the worker's idle timer.
-  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), 20_000);
+  const keepAlive = setInterval(() => globalThis.chrome?.runtime?.getPlatformInfo?.().catch(() => {}), 20_000);
   stats.calls++;
+  if (call.report) call.report.requests++;
   try {
     const res = await fetch(`${API}/responses`, {
       method: 'POST',
@@ -102,6 +149,7 @@ async function attempt(call: StructuredCall, opt: Options): Promise<Attempt> {
         input: [
           { role: 'developer', content: call.system },
           { role: 'user', content: call.user },
+          ...repairMessages(repair),
         ],
         text: {
           format: { type: 'json_schema', name: call.schemaName, strict: true, schema: call.schema },
@@ -157,7 +205,7 @@ async function attempt(call: StructuredCall, opt: Options): Promise<Attempt> {
             return { kind: 'refused' };
           case 'response.completed': {
             const text = outputText(ev.response) ?? deltas;
-            return text ? { kind: 'done', text } : { kind: 'refused' };
+            return text ? { kind: 'done', text, usage: ev.response?.usage } : { kind: 'refused' };
           }
           case 'response.incomplete':
             return { kind: 'incomplete', reason: ev.response?.incomplete_details?.reason ?? '' };
@@ -184,19 +232,44 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
   }
   const opt: Options = { effort: call.effort, verbosity: call.verbosity ?? null, priority: !!call.priority };
   let last: Fail = fail('unknown', 'Something went wrong.');
+  let repair: Repair | null = null;
+  let validated = 0;
 
-  // Up to 5 attempts: a retry for unreadable/cut-off replies, and fallbacks for
-  // models that reject an option (effort "none", verbosity, priority, or reasoning at all).
+  // Up to 5 attempts: one repair for a reply that fails validation, a retry for a
+  // cut-off reply, and fallbacks for models that reject an option (effort "none",
+  // verbosity, priority, or reasoning at all).
   for (let i = 0; i < 5; i++) {
-    const r = await attempt(call, opt);
+    const r = await attempt(call, opt, repair);
     switch (r.kind) {
-      case 'done':
-        try {
-          return { ok: true, data: JSON.parse(r.text) as T };
-        } catch {
-          last = fail('bad_json', 'The model returned an unreadable reply. Try again.');
-          continue;
+      case 'done': {
+        if (call.report && r.usage) {
+          const u = call.report.usage;
+          u.input += r.usage.input_tokens ?? 0;
+          u.cached += r.usage.input_tokens_details?.cached_tokens ?? 0;
+          u.output += r.usage.output_tokens ?? 0;
         }
+        // Validate every reply against the schema we asked for (plus any extra checks).
+        const { data, errors } = parseAndValidate<T>(r.text, call.schema as Schema);
+        const all = data !== undefined && call.check ? call.check(data) : errors;
+        validated++;
+        if (!all.length) {
+          if (call.report) {
+            call.report.valid = true;
+            if (validated === 1) call.report.firstValid = true;
+          }
+          if (repair) stats.repaired++;
+          return { ok: true, data: data as T };
+        }
+        stats.invalid++;
+        call.report?.errors.push(all);
+        if (repair) {
+          return fail('bad_json', `The model's reply didn't match the expected format, even after a retry (${all[0]}).`);
+        }
+        // Retry once, telling the model exactly what was wrong.
+        repair = { previous: r.text, errors: all };
+        if (call.report) call.report.repaired = true;
+        continue;
+      }
       case 'incomplete':
         last = fail('bad_json', 'The reply was cut short. Try again, or pick a lower reasoning effort in settings.');
         continue;
