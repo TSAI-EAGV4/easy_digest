@@ -63,23 +63,23 @@ test('settings: model list from the API, effort and save', async () => {
   const options = await select.locator('option').allInnerTexts();
   expect(options.length).toBeGreaterThan(3);
   expect(options.some((o) => o.includes('gpt-6-luna'))).toBe(true);
-  await expect(page.getByTestId('effort-medium')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('effort-low')).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByTestId('effort-low').click();
+  await page.getByTestId('effort-medium').click();
   await select.selectOption({ index: 1 });
   const chosen = await select.inputValue();
   await page.getByTestId('save-settings').click();
   await expect(page.getByText('Saved')).toBeVisible();
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  expect(saved).toMatchObject({ effort: 'low', model: chosen });
+  expect(saved).toMatchObject({ effort: 'medium', model: chosen });
 
   // Custom model id.
   await select.selectOption('__custom__');
   await page.getByTestId('model-input').fill('gpt-6-luna');
-  await page.getByTestId('effort-medium').click();
+  await page.getByTestId('effort-low').click();
   await page.getByTestId('save-settings').click();
   await expect(page.getByText('Saved')).toBeVisible();
   const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  expect(saved2).toMatchObject({ effort: 'medium', model: 'gpt-6-luna' });
+  expect(saved2).toMatchObject({ effort: 'low', model: 'gpt-6-luna' });
   await context.close();
 });

@@ -128,8 +128,8 @@ Opened from the ⚙ icon (inside the overlay) and also available as the extensio
 
 | Setting | Control | Default |
 |---|---|---|
-| Model | Dropdown, filled from the OpenAI models list for this key, plus "Custom…" text entry | `GPT-6 Luna` (exact API id verified at build time) |
-| Reasoning effort | Dropdown: low · medium · high | **medium** |
+| Model | Dropdown of available OpenAI and Claude models, plus a "Custom…" text entry | GPT-6 Luna (`gpt-6-luna`, configurable through `EASYDIGEST_MODEL`) |
+| Reasoning effort | Low · medium · high | **low** |
 | Fast first view | Checkbox: write the default view with no reasoning and low verbosity; other levels and +2/+3 keep the effort above | on |
 | Priority processing | Checkbox: OpenAI `service_tier: "priority"` for every call, ~40% faster, billed at a higher rate | off |
 | Theme | Match page · Light · Dark | Match page |
@@ -346,7 +346,7 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
   JSON on the first reply; cost per page $0.0046 / $0.0233 / $0.0083.
 
 **Claude models**
-- `.env` holds `EASYDIGEST_MODEL` (default `claude-haiku-5-5`), `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
+- `.env` holds `EASYDIGEST_MODEL` (default `gpt-6-luna`), `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
   A model whose name starts with `claude` goes to the Anthropic Messages API (`src/background/anthropic.ts`,
   official `@anthropic-ai/sdk`: streamed, JSON schema as `output_config.format`, thinking off for the fast
   first view, `output_config.effort` otherwise); every other model goes to OpenAI.

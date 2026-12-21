@@ -122,7 +122,7 @@ export const isClaude = (model: string) => model.startsWith('claude');
 
 export const DEFAULT_SETTINGS: Settings = {
   model: typeof __DEFAULT_MODEL__ === 'string' && __DEFAULT_MODEL__ ? __DEFAULT_MODEL__ : 'gpt-6-luna',
-  effort: 'medium',
+  effort: 'low',
   apiKeyOverride: '',
   theme: 'auto',
   fastFirstView: true,

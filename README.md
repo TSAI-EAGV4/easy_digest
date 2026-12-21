@@ -52,16 +52,16 @@ Requires Node 20+ and Chrome 120+.
 npm install
 ```
 
-Pick the model and put your keys in `.env` (git-ignored):
+GPT-6 Luna is the default model. Put your provider keys in `.env` (git-ignored):
 
 ```bash
 cp .env.example .env
 ```
 
 ```bash
-EASYDIGEST_MODEL=claude-haiku-5-5   # or an OpenAI model such as gpt-6-luna
-OPENAI_API_KEY=sk-...               # for OpenAI models
-ANTHROPIC_API_KEY=sk-ant-...        # for Claude models
+EASYDIGEST_MODEL=gpt-6-luna
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 Models whose name starts with `claude` use the Anthropic API with `ANTHROPIC_API_KEY`; all others use
@@ -91,8 +91,8 @@ After changing code, run `npm run build` again and click the reload icon on the 
 
 Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
 
-- **Model** — dropdown of the OpenAI and Claude models your keys can use (default: `EASYDIGEST_MODEL`), or a custom id
-- **Reasoning effort** — low / **medium** (default) / high
+- **Model** — GPT-6 Luna by default. Choose another model from the dropdown, enter a custom ID, or change `EASYDIGEST_MODEL`.
+- **Reasoning effort** — **low** (default) / medium / high
 - **Fast first view** — on by default: writes the default view without reasoning so it starts in about a
   second; the other levels and +2/+3 still use the effort above
 - **Priority processing** — off by default: OpenAI priority tier, about 40% faster, billed at a higher rate

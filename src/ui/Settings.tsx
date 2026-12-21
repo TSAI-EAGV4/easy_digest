@@ -116,7 +116,7 @@ export function Settings(props: {
             </button>
           ))}
         </div>
-        <p class="ed-field-help">Higher effort thinks longer: better digests, slower replies. Medium is the default.</p>
+        <p class="ed-field-help">Higher effort can improve detail and takes longer. The default is {DEFAULT_SETTINGS.effort}.</p>
         <label class="ed-check">
           <input
             type="checkbox"

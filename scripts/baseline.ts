@@ -6,7 +6,7 @@
 //
 // Uses the same prompts, schemas, validation and one-retry repair as the extension
 // (src/background/digest.ts), with the extension's default settings: the default view
-// with no reasoning and low verbosity, everything else at medium effort.
+// with no reasoning and low verbosity, everything else at the default reasoning effort.
 // Page text is extracted in Chromium with the extension's own extractor.
 
 import { build } from 'esbuild';
@@ -202,7 +202,7 @@ function report(rows: Row[], pages: PageInput[], startedAt: Date): string {
   L();
   L(`Run on ${startedAt.toISOString().slice(0, 10)} with \`npm run baseline\` (scripts/baseline.ts).`);
   L(`${pages.length} pages × 4 tasks per model (models: ${MODELS.join(', ')}), using the extension's own prompts, schemas, validation and`);
-  L('one-retry repair, with its default settings (default view: no reasoning, low verbosity; other calls: medium effort).');
+  L(`one-retry repair, with its default settings (default view: no reasoning, low verbosity; other calls: ${DEFAULT_SETTINGS.effort} effort).`);
   L();
   L('## Summary');
   L();
