@@ -15,8 +15,6 @@ export interface ToolContext {
   page: PageInput;
   links: PageLink[];
   exaKey: string;
-  /** Scroll the live page to a passage and highlight it; false if it isn't found. */
-  highlight(quote: string): Promise<boolean>;
 }
 
 export interface Tool extends ToolSpec {
@@ -127,33 +125,6 @@ const list_page_links: Tool = {
   },
 };
 
-// ---------- highlight_on_page ----------
-
-const highlight_on_page: Tool = {
-  name: 'highlight_on_page',
-  description:
-    'Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).',
-  schema: {
-    type: 'object',
-    properties: {
-      quote: { type: 'string', description: 'Text copied exactly from the page, at least 5 words.' },
-    },
-    required: ['quote'],
-    additionalProperties: false,
-  },
-  async run(args, ctx) {
-    if (ctx.page.source) {
-      return bad(`Text in a ${ctx.page.source.kind} can't be highlighted.`, 'Give the page number or time from search_page ("where") in your answer instead.');
-    }
-    const quote = String(args?.quote ?? '').trim();
-    if (quote.split(/\s+/).length < 5) return bad('The quote is too short to find reliably.', 'Pass at least 5 words copied exactly from a search_page result.');
-    if (!(await ctx.highlight(quote))) {
-      return bad('That quote was not found on the page.', 'Copy the passage exactly from a search_page result; do not paraphrase.');
-    }
-    return { ok: true, data: { highlighted: true } };
-  },
-};
-
 // ---------- web tools (Exa) ----------
 
 async function exa(path: string, body: object, key: string): Promise<{ ok: true; json: any } | { ok: false; out: ToolOutput }> {
@@ -239,7 +210,7 @@ const read_url: Tool = {
 };
 
 /** The agent's own tools (give_answer, which ends the loop, is added by the agent). */
-export const TOOLS: Tool[] = [search_page, list_page_links, highlight_on_page, web_search, read_url];
+export const TOOLS: Tool[] = [search_page, list_page_links, web_search, read_url];
 
 /** Run one tool call; unknown tools and crashes become helpful errors too. */
 export async function runTool(name: string, args: unknown, ctx: ToolContext): Promise<ToolOutput> {

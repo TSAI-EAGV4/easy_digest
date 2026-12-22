@@ -11,13 +11,13 @@
     "words": 4546,
     "links": 300
   },
-  "ms": 10741,
+  "ms": 9011,
   "usage": {
-    "input": 14530,
+    "input": 12129,
     "cached": 0,
-    "output": 1991
+    "output": 1523
   },
-  "cost_usd": 0.0024485,
+  "cost_usd": 0.0019744000000000003,
   "steps": [
     {
       "type": "model",
@@ -25,7 +25,7 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+          "id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
           "name": "search_page",
           "args": {
             "query": "stale-while-revalidate",
@@ -33,26 +33,26 @@
           }
         },
         {
-          "id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+          "id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
           "name": "web_search",
           "args": {
-            "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
-            "num_results": 5
+            "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
+            "num_results": 3
           }
         }
       ],
-      "ms": 1578,
+      "ms": 1172,
       "usage": {
-        "input": 2252,
+        "input": 2089,
         "cached": 0,
-        "output": 233
+        "output": 198
       },
       "exchange": {
         "endpoint": "POST https://api.anthropic.com/v1/messages",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
-          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
+          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
           "messages": [
             {
               "role": "user",
@@ -100,23 +100,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               }
@@ -245,18 +228,18 @@
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGdsv6XTyPw5ciFK7Dwe",
+          "id": "msg_011CiGgZWzZmuTNXg1AshmT6",
           "type": "message",
           "role": "assistant",
           "content": [
             {
               "type": "thinking",
               "thinking": "",
-              "signature": "CAQStAYKEAgkGAI4… [1104 encrypted characters]"
+              "signature": "CAQS0AUKEAgkGAI4… [972 encrypted characters]"
             },
             {
               "type": "tool_use",
-              "id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+              "id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
               "name": "search_page",
               "caller": {
                 "type": "direct"
@@ -268,14 +251,14 @@
             },
             {
               "type": "tool_use",
-              "id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+              "id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
               "name": "web_search",
               "caller": {
                 "type": "direct"
               },
               "input": {
-                "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
-                "num_results": 5
+                "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
+                "num_results": 3
               }
             }
           ],
@@ -284,19 +267,19 @@
           "stop_sequence": null,
           "stop_details": null,
           "usage": {
-            "input_tokens": 2252,
+            "input_tokens": 2089,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
             "cache_creation": {
               "ephemeral_5m_input_tokens": 0,
               "ephemeral_1h_input_tokens": 0
             },
-            "output_tokens": 233,
+            "output_tokens": 198,
             "service_tier": "standard",
             "inference_geo": "global",
             "speed": "standard",
             "output_tokens_details": {
-              "thinking_tokens": 62
+              "thinking_tokens": 29
             }
           },
           "diagnostics": null,
@@ -307,7 +290,7 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+      "id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
       "name": "search_page",
       "args": {
         "query": "stale-while-revalidate",
@@ -341,21 +324,21 @@
           ]
         }
       },
-      "ms": 2
+      "ms": 1
     },
     {
       "type": "tool",
       "step": 1,
-      "id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+      "id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
       "name": "web_search",
       "args": {
-        "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
-        "num_results": 5
+        "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
+        "num_results": 3
       },
       "result": {
         "ok": true,
         "data": {
-          "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
+          "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
           "results": [
             {
               "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
@@ -370,27 +353,15 @@
               "extract": "Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e"
             },
             {
-              "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
-              "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate",
-              "published": null,
-              "extract": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2"
-            },
-            {
-              "title": "HTTP Cache-Control stale-while-revalidate is standard",
-              "url": "https://github.com/mdn/browser-compat-data/pull/26895",
-              "published": null,
-              "extract": "# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \"data:http\" - github-actions[bot] added label \"size:xs\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review"
-            },
-            {
-              "title": "11f1441 [Chrome] Add stale-while-revalidate. (#4491)",
-              "url": "https://github.com/mdn/browser-compat-data/commit/11f1441e490a97ca6528876a10ffd3e5a8db3d15",
-              "published": null,
-              "extract": "# 11f1441 [Chrome] Add stale-while-revalidate. (#4491) - SHA: 11f1441e490a97ca6528876a10ffd3e5a8db3d15 - Repository: mdn/browser-compat-data - Date: 2019-07-15T14:54:43Z - +3 -4 in 1 files ## Changed Files | File | Status | + | - | | --- | --- | --- | --- | | http/headers/cache-control.json | modified | 3 | 4 |"
+              "title": "Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev",
+              "url": "https://web.dev/articles/stale-while-revalidate",
+              "published": "2019-07-18",
+              "extract": "Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B"
             }
           ]
         }
       },
-      "ms": 529
+      "ms": 512
     },
     {
       "type": "model",
@@ -398,25 +369,25 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+          "id": "toolu_01G7DXFXXrhb14pMxx97yqG5",
           "name": "read_url",
           "args": {
             "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
           }
         }
       ],
-      "ms": 3299,
+      "ms": 2461,
       "usage": {
-        "input": 5240,
+        "input": 4269,
         "cached": 0,
-        "output": 628
+        "output": 332
       },
       "exchange": {
         "endpoint": "POST https://api.anthropic.com/v1/messages",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
-          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
+          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
           "messages": [
             {
               "role": "user",
@@ -428,11 +399,11 @@
                 {
                   "type": "thinking",
                   "thinking": "",
-                  "signature": "CAQStAYKEAgkGAI4… [1104 encrypted characters]"
+                  "signature": "CAQS0AUKEAgkGAI4… [972 encrypted characters]"
                 },
                 {
                   "type": "tool_use",
-                  "id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+                  "id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
                   "name": "search_page",
                   "caller": {
                     "type": "direct"
@@ -444,14 +415,14 @@
                 },
                 {
                   "type": "tool_use",
-                  "id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+                  "id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
                   "name": "web_search",
                   "caller": {
                     "type": "direct"
                   },
                   "input": {
-                    "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
-                    "num_results": 5
+                    "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
+                    "num_results": 3
                   }
                 }
               ]
@@ -461,14 +432,14 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+                  "tool_use_id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
                   "content": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"},{\"passage\":\"It is heuristically known that content which has not been updated for a full year will not be updated for some time after that. Therefore, the client stores this response (despite the lack of max-age) and reuses it for a while. How long to reuse is up to the implementation, but the specification recommends about 10% (in this case 0.1 year) of the time after storing.\",\"where\":\"about 12% into the page\"}]}}",
                   "is_error": false
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
-                  "content": "{\"ok\":true,\"data\":{\"query\":\"Cache-Control stale-while-revalidate browser support MDN compatibility table\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"},{\"title\":\"11f1441 [Chrome] Add stale-while-revalidate. (#4491)\",\"url\":\"https://github.com/mdn/browser-compat-data/commit/11f1441e490a97ca6528876a10ffd3e5a8db3d15\",\"published\":null,\"extract\":\"# 11f1441 [Chrome] Add stale-while-revalidate. (#4491) - SHA: 11f1441e490a97ca6528876a10ffd3e5a8db3d15 - Repository: mdn/browser-compat-data - Date: 2019-07-15T14:54:43Z - +3 -4 in 1 files ## Changed Files | File | Status | + | - | | --- | --- | --- | --- | | http/headers/cache-control.json | modified | 3 | 4 |\"}]}}",
+                  "tool_use_id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
+                  "content": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser compatibility MDN\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"}]}}",
                   "is_error": false
                 }
               ]
@@ -515,23 +486,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               }
@@ -660,18 +614,18 @@
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGdt53XuYvxsWgcQivWc",
+          "id": "msg_011CiGgZfvaxexcyaJsnVqQP",
           "type": "message",
           "role": "assistant",
           "content": [
             {
               "type": "thinking",
               "thinking": "",
-              "signature": "CAQS5hAKEAgkGAI4… [2876 encrypted characters]"
+              "signature": "CAQS/goKEAgkGAI4… [1884 encrypted characters]"
             },
             {
               "type": "tool_use",
-              "id": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+              "id": "toolu_01G7DXFXXrhb14pMxx97yqG5",
               "name": "read_url",
               "caller": {
                 "type": "direct"
@@ -686,19 +640,19 @@
           "stop_sequence": null,
           "stop_details": null,
           "usage": {
-            "input_tokens": 5240,
+            "input_tokens": 4269,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
             "cache_creation": {
               "ephemeral_5m_input_tokens": 0,
               "ephemeral_1h_input_tokens": 0
             },
-            "output_tokens": 628,
+            "output_tokens": 332,
             "service_tier": "standard",
             "inference_geo": "global",
             "speed": "standard",
             "output_tokens_details": {
-              "thinking_tokens": 549
+              "thinking_tokens": 253
             }
           },
           "diagnostics": null,
@@ -709,7 +663,7 @@
     {
       "type": "tool",
       "step": 2,
-      "id": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+      "id": "toolu_01G7DXFXXrhb14pMxx97yqG5",
       "name": "read_url",
       "args": {
         "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
@@ -723,7 +677,7 @@
           "truncated": false
         }
       },
-      "ms": 276
+      "ms": 270
     },
     {
       "type": "model",
@@ -731,22 +685,26 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01F8XxiPJu4yhZFxgrsKChpG",
+          "id": "toolu_01JfzSgZ8VJtDAEhdYBFPXFu",
           "name": "give_answer",
           "args": {
-            "title": "stale-while-revalidate browser support",
+            "title": "stale-while-revalidate: browser support today",
             "sections": [
               {
                 "heading": "Short answer",
-                "body": "Mostly yes, but not literally all. Chrome, Edge, Firefox, and Safari (including iOS Safari) support it in current versions. Opera is the notable exception in the Can I use data I checked, which conflicts with Opera being Chromium-based, so treat that part as unverified."
+                "body": "Yes for the main browsers. Per Can I use, Chrome (75+), Edge (79+, Chromium-based), Firefox (68+) and Safari (14+, including iOS Safari) all support `Cache-Control: stale-while-revalidate`. The page you're reading doesn't cover browser support, so this comes from the outside source below."
               },
               {
-                "heading": "What the data shows",
-                "body": "- **Chrome / Chrome for Android:** supported from 75 (and on current versions).\n- **Firefox / Firefox for Android:** supported from 68.\n- **Safari / iOS Safari:** supported from 14.\n- **Edge:** supported from 79 (the old EdgeHTML versions 12–18 did not).\n- **Samsung Internet, Android Browser, UC, QQ, KaiOS 3+:** supported in recent versions.\n- **Opera / Opera Mobile:** Can I use lists it as not supported through version 142. That looks suspicious for a Chromium-based browser, so check it yourself before relying on it.\n- **Internet Explorer:** not supported.\n\nCan I use reports about 95% global usage coverage for the header."
+                "heading": "Caveat on Opera",
+                "body": "Can I use lists Opera (desktop) and Opera Mobile as not supported. That conflicts with Opera being Chromium-based, since Chrome has supported the directive since 75. I think this is likely a data error, but I couldn't confirm it, so check Opera directly before relying on it."
               },
               {
-                "heading": "Important nuance",
-                "body": "This is a Cache-Control directive. Browsers mostly use it through the HTTP cache and CDNs, so 'support' here means the browser honours the directive in its HTTP cache. Support depends on the directive being handled by the browser rather than on the header being parsed. MDN's browser-compat data notes that the directive is defined in RFC 5861, not in the main HTTP caching spec, and that CDNs support it more widely than browsers do. The MDN page you're reading doesn't include a support table for this directive, so the answer above comes from external sources."
+                "heading": "What the page says",
+                "body": "The MDN caching guide explains the fresh and stale states but doesn't document this directive's browser support. MDN's Cache-Control header page is marked Baseline, but that covers the header in general, not this specific directive."
+              },
+              {
+                "heading": "Practical note",
+                "body": "Support here means the browser's HTTP cache honors the directive. Shared caches and CDNs may still handle it differently, so test your actual setup."
               }
             ],
             "sources": [
@@ -755,35 +713,31 @@
                 "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
               },
               {
-                "title": "Cache Control Stale While Revalidate browser support | BaseWatch",
-                "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
-              },
-              {
-                "title": "HTTP Cache-Control stale-while-revalidate is standard · mdn/browser-compat-data #26895",
-                "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+                "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+                "url": "https://web.dev/articles/stale-while-revalidate"
               }
             ],
             "from_page": false,
             "follow_ups": [
-              "How do I set stale-while-revalidate in a Cache-Control header?",
-              "What is the difference between stale-while-revalidate and stale-if-error?",
-              "Does a service worker with the Cache API handle this instead?"
+              "How do I set stale-while-revalidate alongside max-age?",
+              "Does stale-while-revalidate work with CDNs like Cloudflare or Fastly?",
+              "What is the difference between stale-while-revalidate and stale-if-error?"
             ]
           }
         }
       ],
-      "ms": 5056,
+      "ms": 4594,
       "usage": {
-        "input": 7038,
+        "input": 5771,
         "cached": 0,
-        "output": 1130
+        "output": 993
       },
       "exchange": {
         "endpoint": "POST https://api.anthropic.com/v1/messages",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
-          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
+          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
           "messages": [
             {
               "role": "user",
@@ -795,11 +749,11 @@
                 {
                   "type": "thinking",
                   "thinking": "",
-                  "signature": "CAQStAYKEAgkGAI4… [1104 encrypted characters]"
+                  "signature": "CAQS0AUKEAgkGAI4… [972 encrypted characters]"
                 },
                 {
                   "type": "tool_use",
-                  "id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+                  "id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
                   "name": "search_page",
                   "caller": {
                     "type": "direct"
@@ -811,14 +765,14 @@
                 },
                 {
                   "type": "tool_use",
-                  "id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+                  "id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
                   "name": "web_search",
                   "caller": {
                     "type": "direct"
                   },
                   "input": {
-                    "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
-                    "num_results": 5
+                    "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
+                    "num_results": 3
                   }
                 }
               ]
@@ -828,14 +782,14 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+                  "tool_use_id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
                   "content": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"},{\"passage\":\"It is heuristically known that content which has not been updated for a full year will not be updated for some time after that. Therefore, the client stores this response (despite the lack of max-age) and reuses it for a while. How long to reuse is up to the implementation, but the specification recommends about 10% (in this case 0.1 year) of the time after storing.\",\"where\":\"about 12% into the page\"}]}}",
                   "is_error": false
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
-                  "content": "{\"ok\":true,\"data\":{\"query\":\"Cache-Control stale-while-revalidate browser support MDN compatibility table\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"},{\"title\":\"11f1441 [Chrome] Add stale-while-revalidate. (#4491)\",\"url\":\"https://github.com/mdn/browser-compat-data/commit/11f1441e490a97ca6528876a10ffd3e5a8db3d15\",\"published\":null,\"extract\":\"# 11f1441 [Chrome] Add stale-while-revalidate. (#4491) - SHA: 11f1441e490a97ca6528876a10ffd3e5a8db3d15 - Repository: mdn/browser-compat-data - Date: 2019-07-15T14:54:43Z - +3 -4 in 1 files ## Changed Files | File | Status | + | - | | --- | --- | --- | --- | | http/headers/cache-control.json | modified | 3 | 4 |\"}]}}",
+                  "tool_use_id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
+                  "content": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser compatibility MDN\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"}]}}",
                   "is_error": false
                 }
               ]
@@ -846,11 +800,11 @@
                 {
                   "type": "thinking",
                   "thinking": "",
-                  "signature": "CAQS5hAKEAgkGAI4… [2876 encrypted characters]"
+                  "signature": "CAQS/goKEAgkGAI4… [1884 encrypted characters]"
                 },
                 {
                   "type": "tool_use",
-                  "id": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+                  "id": "toolu_01G7DXFXXrhb14pMxx97yqG5",
                   "name": "read_url",
                   "caller": {
                     "type": "direct"
@@ -866,7 +820,7 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+                  "tool_use_id": "toolu_01G7DXFXXrhb14pMxx97yqG5",
                   "content": "{\"ok\":true,\"data\":{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"text\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\\n\\n### headers HTTP header: Cache-Control: stale-while-revalidate \\n\\n- #### Global usage\\n\\n95.48% + 0% = 95.48%\\n\\n#### IE\\n\\n1. ❌ 6 - 10: Not supported\\n2. ❌ 11: Not supported\\n\\n#### Edge\\n\\n1. ❌ 12 - 18: Not supported\\n2. ✅ 79 - 158: Supported\\n3. ✅ 159: Supported\\n\\n#### Firefox\\n\\n1. ❌ 2 - 67: Not supported\\n2. ✅ 68 - 161: Supported\\n3. ✅ 162: Supported\\n4. ✅ 163 - 165: Supported\\n\\n#### Chrome\\n\\n1. ❌ 4 - 74: Not supported\\n2. ✅ 75 - 158: Supported\\n3. ✅ 159: Supported\\n4. ✅ 160 - 162: Supported\\n\\n#### Safari\\n\\n1. ❌ 3.1 - 13.1: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n4. ✅ 27.4 - TP: Supported\\n\\n#### Opera\\n\\n1. ❌ 10 - 141: Not supported\\n2. ❌ 142: Not supported\\n\\n#### Safari on iOS\\n\\n1. ❌ 3.2 - 13.7: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n\\n#### Opera Mini\\n\\n1. ﹖ all: Support unknown\\n\\n#### Android Browser\\n\\n1. ❌ 2.1 - 4.4.4: Not supported\\n2. ✅ 159: Supported\\n\\n#### Opera Mobile\\n\\n1. ❌ 12 - 12.1: Not supported\\n2. ❌ 80: Not supported\\n\\n#### Chrome for Android\\n\\n1. ✅ 159: Supported\\n\\n#### Firefox for Android\\n\\n1. ✅ 162: Supported\\n\\n#### UC Browser for Android\\n\\n1. ✅ 15.5: Supported\\n\\n#### Samsung Internet\\n\\n1. ❌ 4 - 10.1: Not supported\\n2. ✅ 11.1 - 30: Supported\\n3. ✅ 31: Supported\\n\\n#### QQ Browser\\n\\n1. ✅ 14.9: Supported\\n\\n#### Baidu Browser\\n\\n1. ﹖ 13.52: Support unknown\\n\\n#### KaiOS Browser\\n\\n1. ❌ 2.5: Not supported\\n2. ✅ 3: Supported\\n\\n## Legend\\n\\n- Green✅ = Supported \\n- Red❌ = Not supported \\n- Greenish yellow◐ = Partial support \\n- Gray﹖ = Support unknown\",\"truncated\":false}}",
                   "is_error": false
                 }
@@ -919,23 +873,6 @@
               }
             },
             {
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
               "name": "web_search",
               "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
               "input_schema": {
@@ -1059,36 +996,40 @@
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGdtLRVt4RGYf3PZsejy",
+          "id": "msg_011CiGgZqzZnyr858SCFpRUU",
           "type": "message",
           "role": "assistant",
           "content": [
             {
               "type": "thinking",
               "thinking": "",
-              "signature": "CAQSnAgKEAgkGAI4… [1412 encrypted characters]"
+              "signature": "CAQSkwsKEAgkGAI4… [1912 encrypted characters]"
             },
             {
               "type": "tool_use",
-              "id": "toolu_01F8XxiPJu4yhZFxgrsKChpG",
+              "id": "toolu_01JfzSgZ8VJtDAEhdYBFPXFu",
               "name": "give_answer",
               "caller": {
                 "type": "direct"
               },
               "input": {
-                "title": "stale-while-revalidate browser support",
+                "title": "stale-while-revalidate: browser support today",
                 "sections": [
                   {
                     "heading": "Short answer",
-                    "body": "Mostly yes, but not literally all. Chrome, Edge, Firefox, and Safari (including iOS Safari) support it in current versions. Opera is the notable exception in the Can I use data I checked, which conflicts with Opera being Chromium-based, so treat that part as unverified."
+                    "body": "Yes for the main browsers. Per Can I use, Chrome (75+), Edge (79+, Chromium-based), Firefox (68+) and Safari (14+, including iOS Safari) all support `Cache-Control: stale-while-revalidate`. The page you're reading doesn't cover browser support, so this comes from the outside source below."
                   },
                   {
-                    "heading": "What the data shows",
-                    "body": "- **Chrome / Chrome for Android:** supported from 75 (and on current versions).\n- **Firefox / Firefox for Android:** supported from 68.\n- **Safari / iOS Safari:** supported from 14.\n- **Edge:** supported from 79 (the old EdgeHTML versions 12–18 did not).\n- **Samsung Internet, Android Browser, UC, QQ, KaiOS 3+:** supported in recent versions.\n- **Opera / Opera Mobile:** Can I use lists it as not supported through version 142. That looks suspicious for a Chromium-based browser, so check it yourself before relying on it.\n- **Internet Explorer:** not supported.\n\nCan I use reports about 95% global usage coverage for the header."
+                    "heading": "Caveat on Opera",
+                    "body": "Can I use lists Opera (desktop) and Opera Mobile as not supported. That conflicts with Opera being Chromium-based, since Chrome has supported the directive since 75. I think this is likely a data error, but I couldn't confirm it, so check Opera directly before relying on it."
                   },
                   {
-                    "heading": "Important nuance",
-                    "body": "This is a Cache-Control directive. Browsers mostly use it through the HTTP cache and CDNs, so 'support' here means the browser honours the directive in its HTTP cache. Support depends on the directive being handled by the browser rather than on the header being parsed. MDN's browser-compat data notes that the directive is defined in RFC 5861, not in the main HTTP caching spec, and that CDNs support it more widely than browsers do. The MDN page you're reading doesn't include a support table for this directive, so the answer above comes from external sources."
+                    "heading": "What the page says",
+                    "body": "The MDN caching guide explains the fresh and stale states but doesn't document this directive's browser support. MDN's Cache-Control header page is marked Baseline, but that covers the header in general, not this specific directive."
+                  },
+                  {
+                    "heading": "Practical note",
+                    "body": "Support here means the browser's HTTP cache honors the directive. Shared caches and CDNs may still handle it differently, so test your actual setup."
                   }
                 ],
                 "sources": [
@@ -1097,19 +1038,15 @@
                     "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
                   },
                   {
-                    "title": "Cache Control Stale While Revalidate browser support | BaseWatch",
-                    "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
-                  },
-                  {
-                    "title": "HTTP Cache-Control stale-while-revalidate is standard · mdn/browser-compat-data #26895",
-                    "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+                    "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+                    "url": "https://web.dev/articles/stale-while-revalidate"
                   }
                 ],
                 "from_page": false,
                 "follow_ups": [
-                  "How do I set stale-while-revalidate in a Cache-Control header?",
-                  "What is the difference between stale-while-revalidate and stale-if-error?",
-                  "Does a service worker with the Cache API handle this instead?"
+                  "How do I set stale-while-revalidate alongside max-age?",
+                  "Does stale-while-revalidate work with CDNs like Cloudflare or Fastly?",
+                  "What is the difference between stale-while-revalidate and stale-if-error?"
                 ]
               }
             }
@@ -1119,19 +1056,19 @@
           "stop_sequence": null,
           "stop_details": null,
           "usage": {
-            "input_tokens": 7038,
+            "input_tokens": 5771,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
             "cache_creation": {
               "ephemeral_5m_input_tokens": 0,
               "ephemeral_1h_input_tokens": 0
             },
-            "output_tokens": 1130,
+            "output_tokens": 993,
             "service_tier": "standard",
             "inference_geo": "global",
             "speed": "standard",
             "output_tokens_details": {
-              "thinking_tokens": 118
+              "thinking_tokens": 253
             }
           },
           "diagnostics": null,
@@ -1142,22 +1079,26 @@
     {
       "type": "tool",
       "step": 3,
-      "id": "toolu_01F8XxiPJu4yhZFxgrsKChpG",
+      "id": "toolu_01JfzSgZ8VJtDAEhdYBFPXFu",
       "name": "give_answer",
       "args": {
-        "title": "stale-while-revalidate browser support",
+        "title": "stale-while-revalidate: browser support today",
         "sections": [
           {
             "heading": "Short answer",
-            "body": "Mostly yes, but not literally all. Chrome, Edge, Firefox, and Safari (including iOS Safari) support it in current versions. Opera is the notable exception in the Can I use data I checked, which conflicts with Opera being Chromium-based, so treat that part as unverified."
+            "body": "Yes for the main browsers. Per Can I use, Chrome (75+), Edge (79+, Chromium-based), Firefox (68+) and Safari (14+, including iOS Safari) all support `Cache-Control: stale-while-revalidate`. The page you're reading doesn't cover browser support, so this comes from the outside source below."
           },
           {
-            "heading": "What the data shows",
-            "body": "- **Chrome / Chrome for Android:** supported from 75 (and on current versions).\n- **Firefox / Firefox for Android:** supported from 68.\n- **Safari / iOS Safari:** supported from 14.\n- **Edge:** supported from 79 (the old EdgeHTML versions 12–18 did not).\n- **Samsung Internet, Android Browser, UC, QQ, KaiOS 3+:** supported in recent versions.\n- **Opera / Opera Mobile:** Can I use lists it as not supported through version 142. That looks suspicious for a Chromium-based browser, so check it yourself before relying on it.\n- **Internet Explorer:** not supported.\n\nCan I use reports about 95% global usage coverage for the header."
+            "heading": "Caveat on Opera",
+            "body": "Can I use lists Opera (desktop) and Opera Mobile as not supported. That conflicts with Opera being Chromium-based, since Chrome has supported the directive since 75. I think this is likely a data error, but I couldn't confirm it, so check Opera directly before relying on it."
           },
           {
-            "heading": "Important nuance",
-            "body": "This is a Cache-Control directive. Browsers mostly use it through the HTTP cache and CDNs, so 'support' here means the browser honours the directive in its HTTP cache. Support depends on the directive being handled by the browser rather than on the header being parsed. MDN's browser-compat data notes that the directive is defined in RFC 5861, not in the main HTTP caching spec, and that CDNs support it more widely than browsers do. The MDN page you're reading doesn't include a support table for this directive, so the answer above comes from external sources."
+            "heading": "What the page says",
+            "body": "The MDN caching guide explains the fresh and stale states but doesn't document this directive's browser support. MDN's Cache-Control header page is marked Baseline, but that covers the header in general, not this specific directive."
+          },
+          {
+            "heading": "Practical note",
+            "body": "Support here means the browser's HTTP cache honors the directive. Shared caches and CDNs may still handle it differently, so test your actual setup."
           }
         ],
         "sources": [
@@ -1166,19 +1107,15 @@
             "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
           },
           {
-            "title": "Cache Control Stale While Revalidate browser support | BaseWatch",
-            "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
-          },
-          {
-            "title": "HTTP Cache-Control stale-while-revalidate is standard · mdn/browser-compat-data #26895",
-            "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+            "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+            "url": "https://web.dev/articles/stale-while-revalidate"
           }
         ],
         "from_page": false,
         "follow_ups": [
-          "How do I set stale-while-revalidate in a Cache-Control header?",
-          "What is the difference between stale-while-revalidate and stale-if-error?",
-          "Does a service worker with the Cache API handle this instead?"
+          "How do I set stale-while-revalidate alongside max-age?",
+          "Does stale-while-revalidate work with CDNs like Cloudflare or Fastly?",
+          "What is the difference between stale-while-revalidate and stale-if-error?"
         ]
       },
       "result": {
@@ -1191,19 +1128,23 @@
     }
   ],
   "answer": {
-    "title": "stale-while-revalidate browser support",
+    "title": "stale-while-revalidate: browser support today",
     "sections": [
       {
         "heading": "Short answer",
-        "body": "Mostly yes, but not literally all. Chrome, Edge, Firefox, and Safari (including iOS Safari) support it in current versions. Opera is the notable exception in the Can I use data I checked, which conflicts with Opera being Chromium-based, so treat that part as unverified."
+        "body": "Yes for the main browsers. Per Can I use, Chrome (75+), Edge (79+, Chromium-based), Firefox (68+) and Safari (14+, including iOS Safari) all support `Cache-Control: stale-while-revalidate`. The page you're reading doesn't cover browser support, so this comes from the outside source below."
       },
       {
-        "heading": "What the data shows",
-        "body": "- **Chrome / Chrome for Android:** supported from 75 (and on current versions).\n- **Firefox / Firefox for Android:** supported from 68.\n- **Safari / iOS Safari:** supported from 14.\n- **Edge:** supported from 79 (the old EdgeHTML versions 12–18 did not).\n- **Samsung Internet, Android Browser, UC, QQ, KaiOS 3+:** supported in recent versions.\n- **Opera / Opera Mobile:** Can I use lists it as not supported through version 142. That looks suspicious for a Chromium-based browser, so check it yourself before relying on it.\n- **Internet Explorer:** not supported.\n\nCan I use reports about 95% global usage coverage for the header."
+        "heading": "Caveat on Opera",
+        "body": "Can I use lists Opera (desktop) and Opera Mobile as not supported. That conflicts with Opera being Chromium-based, since Chrome has supported the directive since 75. I think this is likely a data error, but I couldn't confirm it, so check Opera directly before relying on it."
       },
       {
-        "heading": "Important nuance",
-        "body": "This is a Cache-Control directive. Browsers mostly use it through the HTTP cache and CDNs, so 'support' here means the browser honours the directive in its HTTP cache. Support depends on the directive being handled by the browser rather than on the header being parsed. MDN's browser-compat data notes that the directive is defined in RFC 5861, not in the main HTTP caching spec, and that CDNs support it more widely than browsers do. The MDN page you're reading doesn't include a support table for this directive, so the answer above comes from external sources."
+        "heading": "What the page says",
+        "body": "The MDN caching guide explains the fresh and stale states but doesn't document this directive's browser support. MDN's Cache-Control header page is marked Baseline, but that covers the header in general, not this specific directive."
+      },
+      {
+        "heading": "Practical note",
+        "body": "Support here means the browser's HTTP cache honors the directive. Shared caches and CDNs may still handle it differently, so test your actual setup."
       }
     ],
     "sources": [
@@ -1212,19 +1153,15 @@
         "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
       },
       {
-        "title": "Cache Control Stale While Revalidate browser support | BaseWatch",
-        "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
-      },
-      {
-        "title": "HTTP Cache-Control stale-while-revalidate is standard · mdn/browser-compat-data #26895",
-        "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+        "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+        "url": "https://web.dev/articles/stale-while-revalidate"
       }
     ],
     "from_page": false,
     "follow_ups": [
-      "How do I set stale-while-revalidate in a Cache-Control header?",
-      "What is the difference between stale-while-revalidate and stale-if-error?",
-      "Does a service worker with the Cache API handle this instead?"
+      "How do I set stale-while-revalidate alongside max-age?",
+      "Does stale-while-revalidate work with CDNs like Cloudflare or Fastly?",
+      "What is the difference between stale-while-revalidate and stale-if-error?"
     ]
   },
   "error": null,
@@ -1238,7 +1175,7 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+          "id": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
           "name": "search_page",
           "args": {
             "query": "stale-while-revalidate",
@@ -1246,11 +1183,11 @@
           }
         },
         {
-          "id": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+          "id": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
           "name": "web_search",
           "args": {
-            "query": "Cache-Control stale-while-revalidate browser support MDN compatibility table",
-            "num_results": 5
+            "query": "stale-while-revalidate Cache-Control browser compatibility MDN",
+            "num_results": 3
           }
         }
       ]
@@ -1259,15 +1196,15 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_01QdYMG5MZcA9rWne4wZWBgQ",
+          "callId": "toolu_01E6DCqYUzRwVFC2hVSUauHd",
           "name": "search_page",
           "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"},{\"passage\":\"It is heuristically known that content which has not been updated for a full year will not be updated for some time after that. Therefore, the client stores this response (despite the lack of max-age) and reuses it for a while. How long to reuse is up to the implementation, but the specification recommends about 10% (in this case 0.1 year) of the time after storing.\",\"where\":\"about 12% into the page\"}]}}",
           "isError": false
         },
         {
-          "callId": "toolu_01AE4vLJXn5MA44BBD2p3bwu",
+          "callId": "toolu_01Ay2yuZ82UksvXR1ZwZu9Hx",
           "name": "web_search",
-          "output": "{\"ok\":true,\"data\":{\"query\":\"Cache-Control stale-while-revalidate browser support MDN compatibility table\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"},{\"title\":\"11f1441 [Chrome] Add stale-while-revalidate. (#4491)\",\"url\":\"https://github.com/mdn/browser-compat-data/commit/11f1441e490a97ca6528876a10ffd3e5a8db3d15\",\"published\":null,\"extract\":\"# 11f1441 [Chrome] Add stale-while-revalidate. (#4491) - SHA: 11f1441e490a97ca6528876a10ffd3e5a8db3d15 - Repository: mdn/browser-compat-data - Date: 2019-07-15T14:54:43Z - +3 -4 in 1 files ## Changed Files | File | Status | + | - | | --- | --- | --- | --- | | http/headers/cache-control.json | modified | 3 | 4 |\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser compatibility MDN\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"}]}}",
           "isError": false
         }
       ]
@@ -1277,7 +1214,7 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+          "id": "toolu_01G7DXFXXrhb14pMxx97yqG5",
           "name": "read_url",
           "args": {
             "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
@@ -1289,7 +1226,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_01Ew3bNZ1uvYivMzfbibKNwH",
+          "callId": "toolu_01G7DXFXXrhb14pMxx97yqG5",
           "name": "read_url",
           "output": "{\"ok\":true,\"data\":{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"text\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\\n\\n### headers HTTP header: Cache-Control: stale-while-revalidate \\n\\n- #### Global usage\\n\\n95.48% + 0% = 95.48%\\n\\n#### IE\\n\\n1. ❌ 6 - 10: Not supported\\n2. ❌ 11: Not supported\\n\\n#### Edge\\n\\n1. ❌ 12 - 18: Not supported\\n2. ✅ 79 - 158: Supported\\n3. ✅ 159: Supported\\n\\n#### Firefox\\n\\n1. ❌ 2 - 67: Not supported\\n2. ✅ 68 - 161: Supported\\n3. ✅ 162: Supported\\n4. ✅ 163 - 165: Supported\\n\\n#### Chrome\\n\\n1. ❌ 4 - 74: Not supported\\n2. ✅ 75 - 158: Supported\\n3. ✅ 159: Supported\\n4. ✅ 160 - 162: Supported\\n\\n#### Safari\\n\\n1. ❌ 3.1 - 13.1: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n4. ✅ 27.4 - TP: Supported\\n\\n#### Opera\\n\\n1. ❌ 10 - 141: Not supported\\n2. ❌ 142: Not supported\\n\\n#### Safari on iOS\\n\\n1. ❌ 3.2 - 13.7: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n\\n#### Opera Mini\\n\\n1. ﹖ all: Support unknown\\n\\n#### Android Browser\\n\\n1. ❌ 2.1 - 4.4.4: Not supported\\n2. ✅ 159: Supported\\n\\n#### Opera Mobile\\n\\n1. ❌ 12 - 12.1: Not supported\\n2. ❌ 80: Not supported\\n\\n#### Chrome for Android\\n\\n1. ✅ 159: Supported\\n\\n#### Firefox for Android\\n\\n1. ✅ 162: Supported\\n\\n#### UC Browser for Android\\n\\n1. ✅ 15.5: Supported\\n\\n#### Samsung Internet\\n\\n1. ❌ 4 - 10.1: Not supported\\n2. ✅ 11.1 - 30: Supported\\n3. ✅ 31: Supported\\n\\n#### QQ Browser\\n\\n1. ✅ 14.9: Supported\\n\\n#### Baidu Browser\\n\\n1. ﹖ 13.52: Support unknown\\n\\n#### KaiOS Browser\\n\\n1. ❌ 2.5: Not supported\\n2. ✅ 3: Supported\\n\\n## Legend\\n\\n- Green✅ = Supported \\n- Red❌ = Not supported \\n- Greenish yellow◐ = Partial support \\n- Gray﹖ = Support unknown\",\"truncated\":false}}",
           "isError": false
@@ -1301,22 +1238,26 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01F8XxiPJu4yhZFxgrsKChpG",
+          "id": "toolu_01JfzSgZ8VJtDAEhdYBFPXFu",
           "name": "give_answer",
           "args": {
-            "title": "stale-while-revalidate browser support",
+            "title": "stale-while-revalidate: browser support today",
             "sections": [
               {
                 "heading": "Short answer",
-                "body": "Mostly yes, but not literally all. Chrome, Edge, Firefox, and Safari (including iOS Safari) support it in current versions. Opera is the notable exception in the Can I use data I checked, which conflicts with Opera being Chromium-based, so treat that part as unverified."
+                "body": "Yes for the main browsers. Per Can I use, Chrome (75+), Edge (79+, Chromium-based), Firefox (68+) and Safari (14+, including iOS Safari) all support `Cache-Control: stale-while-revalidate`. The page you're reading doesn't cover browser support, so this comes from the outside source below."
               },
               {
-                "heading": "What the data shows",
-                "body": "- **Chrome / Chrome for Android:** supported from 75 (and on current versions).\n- **Firefox / Firefox for Android:** supported from 68.\n- **Safari / iOS Safari:** supported from 14.\n- **Edge:** supported from 79 (the old EdgeHTML versions 12–18 did not).\n- **Samsung Internet, Android Browser, UC, QQ, KaiOS 3+:** supported in recent versions.\n- **Opera / Opera Mobile:** Can I use lists it as not supported through version 142. That looks suspicious for a Chromium-based browser, so check it yourself before relying on it.\n- **Internet Explorer:** not supported.\n\nCan I use reports about 95% global usage coverage for the header."
+                "heading": "Caveat on Opera",
+                "body": "Can I use lists Opera (desktop) and Opera Mobile as not supported. That conflicts with Opera being Chromium-based, since Chrome has supported the directive since 75. I think this is likely a data error, but I couldn't confirm it, so check Opera directly before relying on it."
               },
               {
-                "heading": "Important nuance",
-                "body": "This is a Cache-Control directive. Browsers mostly use it through the HTTP cache and CDNs, so 'support' here means the browser honours the directive in its HTTP cache. Support depends on the directive being handled by the browser rather than on the header being parsed. MDN's browser-compat data notes that the directive is defined in RFC 5861, not in the main HTTP caching spec, and that CDNs support it more widely than browsers do. The MDN page you're reading doesn't include a support table for this directive, so the answer above comes from external sources."
+                "heading": "What the page says",
+                "body": "The MDN caching guide explains the fresh and stale states but doesn't document this directive's browser support. MDN's Cache-Control header page is marked Baseline, but that covers the header in general, not this specific directive."
+              },
+              {
+                "heading": "Practical note",
+                "body": "Support here means the browser's HTTP cache honors the directive. Shared caches and CDNs may still handle it differently, so test your actual setup."
               }
             ],
             "sources": [
@@ -1325,19 +1266,15 @@
                 "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
               },
               {
-                "title": "Cache Control Stale While Revalidate browser support | BaseWatch",
-                "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
-              },
-              {
-                "title": "HTTP Cache-Control stale-while-revalidate is standard · mdn/browser-compat-data #26895",
-                "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+                "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+                "url": "https://web.dev/articles/stale-while-revalidate"
               }
             ],
             "from_page": false,
             "follow_ups": [
-              "How do I set stale-while-revalidate in a Cache-Control header?",
-              "What is the difference between stale-while-revalidate and stale-if-error?",
-              "Does a service worker with the Cache API handle this instead?"
+              "How do I set stale-while-revalidate alongside max-age?",
+              "Does stale-while-revalidate work with CDNs like Cloudflare or Fastly?",
+              "What is the difference between stale-while-revalidate and stale-if-error?"
             ]
           }
         }
@@ -1347,7 +1284,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_01F8XxiPJu4yhZFxgrsKChpG",
+          "callId": "toolu_01JfzSgZ8VJtDAEhdYBFPXFu",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false

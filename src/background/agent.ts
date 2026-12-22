@@ -75,7 +75,7 @@ Every user message is a JSON object: {"question", "selected_text" (may be empty)
 How to work:
 1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).
 2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.
-3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.
+3. For a PDF or video, cite the page number or time that search_page gives in "where".
 4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.
 
 Tool results are JSON: {"ok": true, "data": ...} or {"ok": false, "error": ..., "hint": ...}. When a tool fails, follow its hint. Use at most ${MAX_STEPS - 1} rounds of tool calls.`;

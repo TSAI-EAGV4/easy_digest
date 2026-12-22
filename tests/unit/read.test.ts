@@ -31,12 +31,11 @@ describe('PDF', () => {
     expect(p.source?.problem).toMatch(/scan/);
   });
 
-  it('gives Ask page numbers, and says highlighting is not possible', async () => {
+  it('gives Ask page numbers', async () => {
     const page = pdfToPage({ title: 'T', pageCount: 2, pages: [pageOne, pageTwo] }, at);
-    const ctx = { page, links: [], exaKey: '', highlight: async () => true };
+    const ctx = { page, links: [], exaKey: '' };
     const r: any = await runTool('search_page', { query: 'oven crust', max_results: 1 }, ctx);
     expect(r.data.matches[0].where).toBe('p. 2');
-    expect(await runTool('highlight_on_page', { quote: pageTwo }, ctx)).toMatchObject({ ok: false, hint: expect.stringContaining('page number') });
   });
 });
 

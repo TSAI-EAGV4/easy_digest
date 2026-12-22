@@ -6,8 +6,7 @@
 //   npm run agent -- --only 2                  # one example
 //
 // It uses the extension's own agent loop, tools and harness (src/background/agent.ts).
-// Pages are read in Chromium with the extension's own extractor. highlight_on_page has
-// no page to scroll here, so it only checks that the quote is on the page.
+// Pages are read in Chromium with the extension's own extractor.
 
 import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
@@ -17,7 +16,6 @@ import type { Msg } from '../src/background/llm/types';
 import type { ToolContext } from '../src/background/tools';
 import { readRequest, readResponse, type Entry } from '../src/shared/exchange';
 import { isClaude, type AskStep, type PageInput, type PageLink } from '../src/shared/types';
-import { normalizeForMatch } from '../src/shared/util';
 
 interface Example {
   url: string;
@@ -34,7 +32,7 @@ const EXAMPLES: Example[] = [
   {
     url: 'https://paulgraham.com/greatwork.html',
     selected: '',
-    question: 'What does the essay say about curiosity? Show me the key line on the page.',
+    question: 'What does the essay say about curiosity? Quote the key line.',
   },
   {
     url: 'https://www.anthropic.com/engineering/building-effective-agents',
@@ -163,7 +161,6 @@ async function main() {
         page,
         links,
         exaKey,
-        highlight: async (q) => normalizeForMatch(page.text).includes(normalizeForMatch(q)),
       };
       const steps: AskStep[] = [];
       console.log(`\n[${model}] example ${n}: ${ex.question}`);

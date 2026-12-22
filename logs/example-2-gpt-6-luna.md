@@ -2,24 +2,24 @@
 
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
-- Question: What does the essay say about curiosity? Show me the key line on the page.
-- Time: 1.9 s · model cost: $0.0004
-- Tools used: search_page, highlight_on_page, give_answer
+- Question: What does the essay say about curiosity? Quote the key line.
+- Time: 1.6 s · model cost: $0.0003
+- Tools used: search_page, give_answer
 
 ## Reasoning chain
 
 Every request carries the system prompt, the tools and the whole conversation so far. Only what is new in each
 request is listed here; the `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (0.4 s)
+**Step 1 · model** (0.6 s)
 
-<details><summary>Request: system prompt + 6 tools + 1 message(s), 1 new · 1012 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 1 message(s), 1 new · 937 tokens in</summary>
 
 ```json
 {
   "type": "user",
   "content": {
-    "question": "What does the essay say about curiosity? Show me the key line on the page.",
+    "question": "What does the essay say about curiosity? Quote the key line.",
     "selected_text": "",
     "page": {
       "title": "How to Do Great Work",
@@ -52,9 +52,9 @@ request is listed here; the `.json` file next to this one has every request and 
 - `search_page` {"query":"curiosity","max_results":5}
   → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
 
-**Step 2 · model** (0.5 s)
+**Step 2 · model** (1.0 s)
 
-<details><summary>Request: system prompt + 6 tools + 3 message(s), 2 new · 1458 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 3 message(s), 2 new · 1383 tokens in</summary>
 
 ```json
 {
@@ -91,50 +91,7 @@ request is listed here; the `.json` file next to this one has every request and 
 </details>
 
 
-<details><summary>Response · 36 tokens out</summary>
-
-```json
-{
-  "type": "call",
-  "name": "highlight_on_page",
-  "content": {
-    "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
-  }
-}
-```
-
-</details>
-
-- `highlight_on_page` {"quote":"There's a kind of excited curiosity that's both the engine and the rudder of great work."}
-  → ok: {"highlighted":true}
-
-**Step 3 · model** (1.0 s)
-
-<details><summary>Request: system prompt + 6 tools + 5 message(s), 2 new · 1518 tokens in</summary>
-
-```json
-{
-  "type": "call",
-  "name": "highlight_on_page",
-  "content": {
-    "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
-  }
-}
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "highlighted": true
-    }
-  }
-}
-```
-
-</details>
-
-
-<details><summary>Response · 123 tokens out</summary>
+<details><summary>Response · 125 tokens out</summary>
 
 ```json
 {
@@ -144,8 +101,12 @@ request is listed here; the `.json` file next to this one has every request and 
     "title": "Curiosity in the essay",
     "sections": [
       {
-        "heading": "Key idea",
-        "body": "The essay presents curiosity as both the **motivation** for great work and a **guide** to what you should work on. Its key line is: “There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+        "heading": "Key line",
+        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+      },
+      {
+        "heading": "What it means",
+        "body": "The essay presents curiosity as both motivation and guidance: it energizes your work and can point you toward what to pursue."
       }
     ],
     "sources": [],
@@ -157,14 +118,18 @@ request is listed here; the `.json` file next to this one has every request and 
 
 </details>
 
-- `give_answer` {"title":"Curiosity in the essay","sections":[{"heading":"Key idea","body":"The essay presents curiosity as both the **motivation** for great work and a **guide** to what you should work on. Its key l…
+- `give_answer` {"title":"Curiosity in the essay","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
 ### Curiosity in the essay
 
-**Key idea**
+**Key line**
 
-The essay presents curiosity as both the **motivation** for great work and a **guide** to what you should work on. Its key line is: “There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”
+“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”
+
+**What it means**
+
+The essay presents curiosity as both motivation and guidance: it energizes your work and can point you toward what to pursue.
 

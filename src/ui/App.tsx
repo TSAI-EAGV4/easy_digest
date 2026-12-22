@@ -402,11 +402,6 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
     setView('ask');
   }
 
-  function showOnPage(quote: string) {
-    if (host.jump(quote)) setPeek(true);
-    else showToast("Couldn't locate that on the page");
-  }
-
   function jump(id: string, quote: string) {
     if (host.jump(quote)) {
       setPeek(true);
@@ -867,7 +862,6 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
             selection={selection}
             onSelectionDone={() => setSelection('')}
             visible={view === 'ask' && !peek}
-            showOnPage={showOnPage}
             onModelChange={changeAskModel}
             copy={async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard")}
           />
@@ -943,7 +937,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
       {peek && (
         <button class="ed-peek-pill" data-testid="back-to-digest" onClick={unpeek}>
-          <IconBack /> Back to {view === 'ask' ? 'Ask' : 'digest'}
+          <IconBack /> Back to digest
         </button>
       )}
     </div>

@@ -12,7 +12,7 @@ function setup(saved?: SavedChat) {
   const stop = vi.fn();
   const save = vi.fn();
   const api: any = { ask: vi.fn((_req, s) => ((stream = s), stop)) };
-  const chat = new Chat({ api, save, highlight: () => true }, saved);
+  const chat = new Chat({ api, save }, saved);
   return { chat, api, save, stop, stream: () => stream };
 }
 

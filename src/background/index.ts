@@ -107,15 +107,10 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void)
 
 // ---------- Ask agent (port) ----------
 
-/** One question: run the agent loop, streaming each step; highlights round-trip to the page. */
+/** One question: run the agent loop, streaming each step. */
 function answerOnPort(port: chrome.runtime.Port) {
   let open = true;
-  let nextId = 1;
-  const waiting = new Map<number, (ok: boolean) => void>();
-  port.onDisconnect.addListener(() => {
-    open = false;
-    waiting.forEach((done) => done(false));
-  });
+  port.onDisconnect.addListener(() => (open = false));
   const post = (m: AskPortOut) => {
     if (!open) return;
     try {
@@ -125,27 +120,11 @@ function answerOnPort(port: chrome.runtime.Port) {
     }
   };
   port.onMessage.addListener(async (msg: AskPortIn) => {
-    if (msg.type === 'highlighted') {
-      waiting.get(msg.id)?.(msg.ok);
-      waiting.delete(msg.id);
-      return;
-    }
     const settings = await getSettings();
     const ctx = {
       page: msg.page,
       links: msg.links,
       exaKey: __EXA_API_KEY__,
-      highlight: (quote: string) =>
-        new Promise<boolean>((resolve) => {
-          if (!open) return resolve(false);
-          const id = nextId++;
-          waiting.set(id, resolve);
-          post({ type: 'highlight', id, quote });
-          // No reply from the page (e.g. it navigated away): report "not found".
-          setTimeout(() => {
-            if (waiting.delete(id)) resolve(false);
-          }, 5000);
-        }),
     };
     try {
       const r = await runAgent(

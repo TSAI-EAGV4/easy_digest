@@ -3,8 +3,8 @@
 - Page: https://www.anthropic.com/engineering/building-effective-agents
 - Selected text: (none)
 - Question: Which links on this page are about tools or tool use? Read one and summarize what it adds.
-- Time: 5.9 s · model cost: $0.0008
-- Tools used: search_page, list_page_links, read_url, highlight_on_page, give_answer
+- Time: 7.2 s · model cost: $0.0007
+- Tools used: search_page, list_page_links, read_url, give_answer
 
 ## Reasoning chain
 
@@ -13,7 +13,7 @@ request is listed here; the `.json` file next to this one has every request and 
 
 **Step 1 · model** (0.5 s)
 
-<details><summary>Request: system prompt + 6 tools + 1 message(s), 1 new · 1014 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 1 message(s), 1 new · 943 tokens in</summary>
 
 ```json
 {
@@ -34,14 +34,14 @@ request is listed here; the `.json` file next to this one has every request and 
 </details>
 
 
-<details><summary>Response · 30 tokens out</summary>
+<details><summary>Response · 26 tokens out</summary>
 
 ```json
 {
   "type": "call",
   "name": "search_page",
   "content": {
-    "query": "tools tool use links tools agent tool calls",
+    "query": "tools tool use links",
     "max_results": 5
   }
 }
@@ -49,19 +49,19 @@ request is listed here; the `.json` file next to this one has every request and 
 
 </details>
 
-- `search_page` {"query":"tools tool use links tools agent tool calls","max_results":5}
+- `search_page` {"query":"tools tool use links","max_results":5}
   → ok: {"page_title":"Building effective agents","matches":[{"passage":"\"Agent\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more …
 
-**Step 2 · model** (0.5 s)
+**Step 2 · model** (2.1 s)
 
-<details><summary>Request: system prompt + 6 tools + 3 message(s), 2 new · 1512 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 3 message(s), 2 new · 1438 tokens in</summary>
 
 ```json
 {
   "type": "call",
   "name": "search_page",
   "content": {
-    "query": "tools tool use links tools agent tool calls",
+    "query": "tools tool use links",
     "max_results": 5
   }
 }
@@ -81,8 +81,7 @@ request is listed here; the `.json` file next to this one has every request and 
           "where": "about 21% into the page"
         },
         {
-          "passage": "Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.",
- …
+          "passage": "We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple cli…
 ```
 
 </details>
@@ -109,9 +108,9 @@ request is listed here; the `.json` file next to this one has every request and 
 - `list_page_links` {"filter":"tool"}
   → ok: {"total":3,"links":[{"text":"Tool use","url":"https://www.anthropic.com/search?topic=tool-use"},{"text":"Tools","url":"https://www.anthropic.com/news/tool-use-ga"},{"text":"tool use block","url":"https://docs.anthropic.com/en/docs/build-with-claude/tool-use"}]}
 
-**Step 3 · model** (0.6 s)
+**Step 3 · model** (0.9 s)
 
-<details><summary>Request: system prompt + 6 tools + 6 message(s), 3 new · 1642 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 6 message(s), 3 new · 1568 tokens in</summary>
 
 ```json
 {
@@ -153,7 +152,7 @@ request is listed here; the `.json` file next to this one has every request and 
 </details>
 
 
-<details><summary>Response · 51 tokens out</summary>
+<details><summary>Response · 78 tokens out</summary>
 
 ```json
 {
@@ -174,9 +173,9 @@ request is listed here; the `.json` file next to this one has every request and 
 - `read_url` {"url":"https://docs.anthropic.com/en/docs/build-with-claude/tool-use"}
   → ok: {"title":"Tool use with Claude - Claude Platform Docs","url":"https://docs.anthropic.com/en/docs/build-with-claude/tool-use","text":"Tool use with Claude - Claude Platform Docs\n\n# Tool use with Claude\n\nConnect Claude to external tools and APIs. See where tools run, when Claude calls them, and wh…
 
-**Step 4 · model** (1.2 s)
+**Step 4 · model** (1.9 s)
 
-<details><summary>Request: system prompt + 6 tools + 9 message(s), 3 new · 3505 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 9 message(s), 3 new · 3458 tokens in</summary>
 
 ```json
 {
@@ -203,60 +202,13 @@ request is listed here; the `.json` file next to this one has every request and 
 </details>
 
 
-<details><summary>Response · 155 tokens out</summary>
+<details><summary>Response · 259 tokens out</summary>
 
 ```json
 {
   "type": "thinking",
   "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
 }
-{
-  "type": "call",
-  "name": "highlight_on_page",
-  "content": {
-    "quote": "Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API."
-  }
-}
-```
-
-</details>
-
-- `highlight_on_page` {"quote":"Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API."}
-  → ok: {"highlighted":true}
-
-**Step 5 · model** (1.4 s)
-
-<details><summary>Request: system prompt + 6 tools + 12 message(s), 3 new · 3684 tokens in</summary>
-
-```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
-{
-  "type": "call",
-  "name": "highlight_on_page",
-  "content": {
-    "quote": "Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API."
-  }
-}
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "highlighted": true
-    }
-  }
-}
-```
-
-</details>
-
-
-<details><summary>Response · 225 tokens out</summary>
-
-```json
 {
   "type": "call",
   "name": "give_answer",
@@ -264,17 +216,17 @@ request is listed here; the `.json` file next to this one has every request and 
     "title": "Tool-related links",
     "sections": [
       {
-        "heading": "Links on this page",
-        "body": "- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\n- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga\n- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
+        "heading": "Links on the page",
+        "body": "I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use)."
       },
       {
-        "heading": "What the documentation adds",
-        "body": "The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema."
+        "heading": "What the docs add",
+        "body": "The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools."
       }
     ],
     "sources": [
       {
-        "title": "Tool use with Claude - Claude Platform Docs",
+        "title": "Tool use with Claude — Claude Platform Docs",
         "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
       }
     ],
@@ -286,23 +238,21 @@ request is listed here; the `.json` file next to this one has every request and 
 
 </details>
 
-- `give_answer` {"title":"Tool-related links","sections":[{"heading":"Links on this page","body":"- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\n- **Tools** — an an…
+- `give_answer` {"title":"Tool-related links","sections":[{"heading":"Links on the page","body":"I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general avail…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
 ### Tool-related links
 
-**Links on this page**
+**Links on the page**
 
-- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use
-- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga
-- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use
+I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use).
 
-**What the documentation adds**
+**What the docs add**
 
-The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema.
+The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools.
 
 Sources:
-- [Tool use with Claude - Claude Platform Docs](https://docs.anthropic.com/en/docs/build-with-claude/tool-use)
+- [Tool use with Claude — Claude Platform Docs](https://docs.anthropic.com/en/docs/build-with-claude/tool-use)
 

@@ -17,7 +17,6 @@ export interface Incoming {
 const TOOL_LABELS: Record<string, string> = {
   search_page: 'Searched the page',
   list_page_links: 'Listed page links',
-  highlight_on_page: 'Highlighted on the page',
   web_search: 'Searched the web',
   read_url: 'Read a web page',
   give_answer: 'Wrote the answer',
@@ -48,7 +47,6 @@ function resultSummary(step: Extract<AskStep, { type: 'tool' }>): string {
   if (step.name === 'list_page_links') return `${d.total} link(s)`;
   if (step.name === 'web_search') return `${d.results?.length ?? 0} result(s)`;
   if (step.name === 'read_url') return `${(d.text?.length ?? 0).toLocaleString()} characters from ${d.title || d.url}`;
-  if (step.name === 'highlight_on_page') return 'Found and highlighted';
   if (step.name === 'give_answer') return 'Answer accepted';
   return 'Done';
 }
@@ -84,7 +82,7 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-function Steps({ turn, onShow }: { turn: Turn; onShow: (quote: string) => void }) {
+function Steps({ turn }: { turn: Turn }) {
   const tools = turn.steps.filter((s) => s.type === 'tool') as Array<Extract<AskStep, { type: 'tool' }>>;
   const models = turn.steps.filter((s) => s.type === 'model') as Array<Extract<AskStep, { type: 'model' }>>;
   const thinking = turn.running && turn.steps[turn.steps.length - 1]?.type !== 'model';
@@ -124,11 +122,6 @@ function Steps({ turn, onShow }: { turn: Turn; onShow: (quote: string) => void }
                   <pre>{JSON.stringify(s.result, null, 2)}</pre>
                 </div>
               </details>
-              {s.name === 'highlight_on_page' && s.result.ok && (
-                <button class="ed-link-btn" onClick={() => onShow((s.args as any).quote)}>
-                  Show on page
-                </button>
-              )}
             </li>
           );
         })}
@@ -188,8 +181,6 @@ export function Ask(props: {
   /** The selection was asked about or removed. */
   onSelectionDone: () => void;
   visible: boolean;
-  /** Show a highlighted quote: hide the panel and jump to it. */
-  showOnPage: (quote: string) => void;
   onModelChange: (model: string) => void;
   copy: (text: string) => void;
 }) {
@@ -343,7 +334,7 @@ export function Ask(props: {
                 onShowAnswer={() => setBehind(false)}
               />
             ) : (
-              (t.steps.length > 0 || t.running) && <Steps turn={t} onShow={props.showOnPage} />
+              (t.steps.length > 0 || t.running) && <Steps turn={t} />
             )}
             {t.answer && !behind && <Answer answer={t.answer} onAsk={(q) => ask(q)} />}
             {t.error && (

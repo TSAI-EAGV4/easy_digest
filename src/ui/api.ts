@@ -40,8 +40,6 @@ export interface AskRequest {
 
 export interface AskStream {
   onStep(step: AskStep): void;
-  /** The agent wants this passage highlighted; return whether it was found. */
-  onHighlight(quote: string): boolean;
   onAnswer(answer: AskAnswer, history: Msg[], usage: { input: number; cached: number; output: number }): void;
   onError(error: AppError): void;
 }
@@ -135,9 +133,7 @@ export const backgroundApi: Api = {
     port.onMessage.addListener((m: AskPortOut) => {
       if (done) return;
       if (m.type === 'step') s.onStep(m.step);
-      else if (m.type === 'highlight') {
-        port.postMessage({ type: 'highlighted', id: m.id, ok: s.onHighlight(m.quote) } satisfies AskPortIn);
-      } else if (m.type === 'answer') {
+      else if (m.type === 'answer') {
         finish();
         s.onAnswer(m.answer, m.history, m.usage);
       } else {

@@ -377,7 +377,7 @@ provider) and is saved as `askModel`.
   go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 8 model calls;
   the last one is told to answer with what it has.
 - Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with
-  arguments, result and timing). `highlight_on_page` round-trips to the page through the same port.
+  arguments, result and timing).
 
 **Tools** (`src/background/tools.ts`). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
 
@@ -385,7 +385,6 @@ provider) and is saved as `askModel`.
 |---|---|---|
 | `search_page` | `query`, `max_results` 1–8 | Best-matching passages (paragraph-sized, as written) with their position in the page |
 | `list_page_links` | `filter` | Up to 25 links `{text, url}` whose text or URL contains the filter |
-| `highlight_on_page` | `quote` (≥ 5 words) | Highlights it on the page (CSS Custom Highlight API) or says it wasn't found |
 | `web_search` | `query`, `num_results` 1–8 | Exa search: title, URL, date, 900-character extract per result |
 | `read_url` | `url` | Exa contents: up to 6,000 characters of the page's main text |
 | `give_answer` | the answer | Ends the loop |
@@ -402,7 +401,7 @@ Shift+Enter new line). Each answer shows a collapsible reasoning list (one line 
 JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while the browser tab is open (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
-writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–11 s, model cost $0.0004–$0.0024 per
+writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–11 s, model cost $0.0003–$0.0020 per
 question, plus Exa ($0.007 per search, $0.001 per page read).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
@@ -450,7 +449,7 @@ where each PDF page or stretch of video starts in the text.
   so the transcript is read from YouTube's own panel, which is then closed again. Without a transcript, the
   description is used and the header says so.
 - **Locating a point:** `locatePart` finds the source quote and returns "p. 7" or "4:05", shown in place of the jump
-  button. `search_page` returns the same label, and `highlight_on_page` tells the model to cite it instead.
+  button. `search_page` returns the same label, and the system prompt asks the model to cite it.
 
 **Tests.** Unit: `tests/unit/read.test.ts`. End-to-end: `tests/e2e/pdf.spec.ts` (digest, page numbers, Ask, local,
 scanned and locked files). YouTube depends on the live site, so it is in `scripts/sites-check.mjs` instead.

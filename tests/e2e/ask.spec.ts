@@ -33,7 +33,7 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await page.mouse.down();
   await page.mouse.move(box.x + Math.min(260, box.width - 4), box.y + 8, { steps: 8 });
   await page.mouse.up();
-  await page.getByTestId('ask-popover-input').fill('What does the page say about this? Show me the key line.');
+  await page.getByTestId('ask-popover-input').fill('What does the page say about this? Quote the key line.');
   await page.keyboard.press('Enter');
 
   // The Ask tab opens with the question and the live reasoning chain.

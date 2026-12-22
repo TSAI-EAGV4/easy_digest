@@ -58,8 +58,6 @@ async function chatForPage(): Promise<Chat> {
       {
         api: backgroundApi,
         save: (c) => void send({ type: 'saveChat', url, chat: c }).catch(() => {}),
-        // While the panel is closed, only check the quote: don't mark up the page.
-        highlight: (quote) => (hostEl ? jumpTo(quote) : canLocate(quote)),
       },
       saved,
     );

@@ -68,15 +68,12 @@ export type DigestPortOut =
 
 export const ASK_PORT = 'ask';
 
-/** UI → worker: a question (with the chat so far), or the result of a highlight request. */
-export type AskPortIn =
-  | { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; history: Msg[] }
-  | { type: 'highlighted'; id: number; ok: boolean };
+/** UI → worker: a question, with the chat so far. */
+export type AskPortIn = { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; history: Msg[] };
 
-/** Worker → UI: reasoning steps as they happen, highlight requests, then the answer or an error. */
+/** Worker → UI: reasoning steps as they happen, then the answer or an error. */
 export type AskPortOut =
   | { type: 'step'; step: AskStep }
-  | { type: 'highlight'; id: number; quote: string }
   | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: { input: number; cached: number; output: number } }
   | { type: 'error'; error: AppError };
 

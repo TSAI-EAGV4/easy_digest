@@ -13,7 +13,7 @@ test('behind the scenes: Claude, dark theme, narrow window', async () => {
   await page.getByTestId('tab-ask').click();
   await page.getByTestId('ask-model').selectOption('claude-haiku-5-5');
   await page.getByTestId('view-behind').click();
-  await page.getByTestId('ask-input').fill('How hot should the oven be? Show me the key line.');
+  await page.getByTestId('ask-input').fill('How hot should the oven be? Quote the key line.');
   await page.getByTestId('ask-send').click();
 
   // Calls appear as they happen, without leaving this view.

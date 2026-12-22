@@ -81,7 +81,6 @@ An agent then researches the answer while you watch:
   exact JSON arguments and JSON result
 - the **answer** follows as short titled sections with bullets, the **sources** it used (this page and
   web pages) and up to three **follow-up questions** to click
-- the evidence on the page gets **highlighted** behind the panel; **Show on page** jumps to it
 - ask follow-ups in the same chat: the model gets the whole conversation again
 - switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5, both at medium reasoning);
   switching starts a new chat
@@ -147,14 +146,13 @@ Each model's own reply blocks (including its hidden reasoning) are sent back unc
 
 ### Tools
 
-Five custom tools plus `give_answer`. Each has a clear name, a described JSON schema, and returns
+Four custom tools plus `give_answer`. Each has a clear name, a described JSON schema, and returns
 `{"ok": false, "error", "hint"}` on failure so the model can correct its next call.
 
 | Tool | What it does | Arguments | Example error (with hint) |
 |---|---|---|---|
 | `search_page` | Finds the passages of the page that best match, exactly as written | `query`, `max_results` (1–8) | No passage matches "…" → *try fewer or different words, or use web_search* |
 | `list_page_links` | Lists the page's links (text + URL), optionally filtered | `filter` (`""` for all) | No link contains "…" → *try a shorter filter, or `""` for all links* |
-| `highlight_on_page` | Scrolls the page to a passage and highlights it | `quote` (≥ 5 words, exact) | Quote not found → *copy it exactly from a search_page result* |
 | `web_search` | Searches the web (Exa): title, URL, date and an extract per result | `query`, `num_results` (1–8) | Search service unreachable / key rejected → *answer from the page and say web search is off* |
 | `read_url` | Reads the main text of one web page (Exa) | `url` | Couldn't read that page (CRAWL_…) → *try another result* |
 | `give_answer` | Ends the loop with the final answer shown to the user | `title`, `sections[]`, `sources[]`, `from_page`, `follow_ups[]` | Doesn't match the schema: `sections[0].body: empty` → *fill in every field* |
@@ -170,17 +168,16 @@ tool call with its arguments and result, timing, tokens, cost) and a readable `.
 
 | # | Page · question | Model | Tools used, in order | Time | Model cost | Log |
 |---|---|---|---|---|---|---|
-| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url, give_answer | 8.1 s | $0.0012 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.0 s | $0.0024 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
-| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Show me the key line.* | GPT-6 Luna | search_page, highlight_on_page, give_answer | 1.9 s | $0.0004 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, highlight_on_page, give_answer | 3.5 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
-| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, highlight_on_page, give_answer | 5.9 s | $0.0008 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, highlight_on_page, give_answer | 7.6 s | $0.0016 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
-| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page ×2, web_search, give_answer | 6.6 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search, read_url, give_answer | 10.7 s | $0.0024 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
+| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url ×3, give_answer | 10.6 s | $0.0016 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.2 s | $0.0015 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
+| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 1.6 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, give_answer | 3.8 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
+| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, give_answer | 7.2 s | $0.0007 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 7.6 s | $0.0015 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
+| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search, read_url, give_answer | 6.6 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search, read_url, give_answer | 9.0 s | $0.0020 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
 
-Every run answered, and every tool was used. Web search and page reads add up to about $0.015 per question. `highlight_on_page` only checks the quote in these logs, as
-there is no page to scroll outside the browser.
+Every run answered, and every tool was used. Web search and page reads add up to about $0.015 per question.
 
 ## Setup
 
@@ -272,7 +269,7 @@ flowchart LR
     router["Digest port + message router"]
     calls["Model calls<br/>core · overview levels · point details · deepen"]
     agent["Ask agent loop<br/>full history each turn, ≤ 8 steps"]
-    tools["Tools<br/>search_page · list_page_links<br/>highlight_on_page · web_search · read_url"]
+    tools["Tools<br/>search_page · list_page_links<br/>web_search · read_url"]
     client["Model harness<br/>one loop for both providers<br/>streaming, JSON schema, validate + retry once"]
     cache[("Cache<br/>chrome.storage.local<br/>URL + text hash + model")]
     settings[("Settings + panel width<br/>chrome.storage.local")]
@@ -292,7 +289,7 @@ flowchart LR
   ui <-->|"port: page text in,<br/>partial / core / levels out"| router
   client <-->|"HTTPS stream"| openai
   client <-->|"HTTPS stream"| claude
-  askui <-->|"ask port: question + history in,<br/>steps / highlight / answer out"| router
+  askui <-->|"ask port: question + history in,<br/>steps / answer out"| router
   tools <-->|HTTPS| exa
 ```
 

@@ -11,13 +11,13 @@
     "words": 2698,
     "links": 25
   },
-  "ms": 5918,
+  "ms": 7155,
   "usage": {
-    "input": 11357,
-    "cached": 6650,
-    "output": 499
+    "input": 7407,
+    "cached": 3000,
+    "output": 401
   },
-  "cost_usd": 0.0007867000000000001,
+  "cost_usd": 0.0006712,
   "steps": [
     {
       "type": "model",
@@ -25,19 +25,19 @@
       "text": "",
       "calls": [
         {
-          "id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+          "id": "call_8bd148a8bc544d389f7c64a60867b75a",
           "name": "search_page",
           "args": {
-            "query": "tools tool use links tools agent tool calls",
+            "query": "tools tool use links",
             "max_results": 5
           }
         }
       ],
-      "ms": 493,
+      "ms": 544,
       "usage": {
-        "input": 1014,
+        "input": 943,
         "cached": 0,
-        "output": 30
+        "output": 26
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -49,7 +49,7 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
             },
             {
               "role": "user",
@@ -97,25 +97,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -257,10 +238,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_03d3bea344cc9c4c016b2a561c300487d0ab245079fda064c0",
+          "id": "resp_064b94c03a006bde016b2a5e5ea9a487d0b4e9e18a7528bd90",
           "object": "response",
-          "created_at": 1797936668,
-          "completed_at": 1797936668,
+          "created_at": 1797938782,
+          "completed_at": 1797938783,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -273,10 +254,10 @@
           "output": [
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561c686c87d0bd62d9f96f91a5af",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+              "id": "fc_064b94c03a006bde016b2a5e5ef95887d0beae9bb6c245728b",
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
               "name": "search_page",
-              "arguments": "{\"query\":\"tools tool use links tools agent tool calls\",\"max_results\":5}",
+              "arguments": "{\"query\":\"tools tool use links\",\"max_results\":5}",
               "status": "completed"
             }
           ],
@@ -324,26 +305,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -500,7 +461,7 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 1014,
+            "input_tokens": 943,
             "input_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0,
@@ -509,11 +470,11 @@
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 30,
+            "output_tokens": 26,
             "output_tokens_details": {
               "reasoning_tokens": 0
             },
-            "total_tokens": 1044
+            "total_tokens": 969
           },
           "tool_usage": {
             "image_gen": {
@@ -549,10 +510,10 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+      "id": "call_8bd148a8bc544d389f7c64a60867b75a",
       "name": "search_page",
       "args": {
-        "query": "tools tool use links tools agent tool calls",
+        "query": "tools tool use links",
         "max_results": 5
       },
       "result": {
@@ -569,21 +530,21 @@
               "where": "about 21% into the page"
             },
             {
+              "passage": "We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.",
+              "where": "about 22% into the page"
+            },
+            {
               "passage": "Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.",
               "where": "about 56% into the page"
             },
             {
               "passage": "No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.",
               "where": "about 88% into the page"
-            },
-            {
-              "passage": "While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.",
-              "where": "about 99% into the page"
             }
           ]
         }
       },
-      "ms": 0
+      "ms": 1
     },
     {
       "type": "model",
@@ -591,16 +552,16 @@
       "text": "",
       "calls": [
         {
-          "id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+          "id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
           "name": "list_page_links",
           "args": {
             "filter": "tool"
           }
         }
       ],
-      "ms": 534,
+      "ms": 2139,
       "usage": {
-        "input": 1512,
+        "input": 1438,
         "cached": 0,
         "output": 38
       },
@@ -614,7 +575,7 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
             },
             {
               "role": "user",
@@ -622,16 +583,16 @@
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561c686c87d0bd62d9f96f91a5af",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+              "id": "fc_064b94c03a006bde016b2a5e5ef95887d0beae9bb6c245728b",
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
               "name": "search_page",
-              "arguments": "{\"query\":\"tools tool use links tools agent tool calls\",\"max_results\":5}",
+              "arguments": "{\"query\":\"tools tool use links\",\"max_results\":5}",
               "status": "completed"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"}]}}"
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
+              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"}]}}"
             }
           ],
           "tools": [
@@ -675,25 +636,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -835,10 +777,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_03d3bea344cc9c4c016b2a561ca43087d0ab1219a0c3cf758a",
+          "id": "resp_064b94c03a006bde016b2a5e5f36d087d088b92fd5db038879",
           "object": "response",
-          "created_at": 1797936668,
-          "completed_at": 1797936669,
+          "created_at": 1797938783,
+          "completed_at": 1797938785,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -851,15 +793,15 @@
           "output": [
             {
               "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561ccf2087d093bcd54ba523d533",
+              "id": "rs_064b94c03a006bde016b2a5e610d6087d0adc06a8f487414d0",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKlYc1Gbx… [2852 encrypted characters]"
+              "encrypted_content": "gAAAAABrKl5hGo9q… [2872 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561cf76887d0a288e305e648e375",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+              "id": "fc_064b94c03a006bde016b2a5e612a1487d0b73b343b7cce4abe",
+              "call_id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
               "name": "list_page_links",
               "arguments": "{\"filter\":\"tool\"}",
               "status": "completed"
@@ -917,26 +859,6 @@
             },
             {
               "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
               "name": "web_search",
               "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
               "parameters": {
@@ -1085,12 +1007,12 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 1512,
+            "input_tokens": 1438,
             "input_tokens_details": {
               "cached_tokens": 0,
-              "cache_write_tokens": 1509,
+              "cache_write_tokens": 1435,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 1509,
+                "ttl_30m_tokens": 1435,
                 "ttl_12h_tokens": 0
               }
             },
@@ -1098,7 +1020,7 @@
             "output_tokens_details": {
               "reasoning_tokens": 17
             },
-            "total_tokens": 1550
+            "total_tokens": 1476
           },
           "tool_usage": {
             "image_gen": {
@@ -1134,7 +1056,7 @@
     {
       "type": "tool",
       "step": 2,
-      "id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+      "id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
       "name": "list_page_links",
       "args": {
         "filter": "tool"
@@ -1167,18 +1089,18 @@
       "text": "",
       "calls": [
         {
-          "id": "call_38f69c1ce75a40138687d2598ea98352",
+          "id": "call_b4d84de397d3423dad46a2e72a8812c0",
           "name": "read_url",
           "args": {
             "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
           }
         }
       ],
-      "ms": 595,
+      "ms": 935,
       "usage": {
-        "input": 1642,
-        "cached": 1509,
-        "output": 51
+        "input": 1568,
+        "cached": 1435,
+        "output": 78
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -1190,7 +1112,7 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
             },
             {
               "role": "user",
@@ -1198,35 +1120,35 @@
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561c686c87d0bd62d9f96f91a5af",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+              "id": "fc_064b94c03a006bde016b2a5e5ef95887d0beae9bb6c245728b",
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
               "name": "search_page",
-              "arguments": "{\"query\":\"tools tool use links tools agent tool calls\",\"max_results\":5}",
+              "arguments": "{\"query\":\"tools tool use links\",\"max_results\":5}",
               "status": "completed"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"}]}}"
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
+              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"}]}}"
             },
             {
               "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561ccf2087d093bcd54ba523d533",
+              "id": "rs_064b94c03a006bde016b2a5e610d6087d0adc06a8f487414d0",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKlYc1Gbx… [2852 encrypted characters]"
+              "encrypted_content": "gAAAAABrKl5hGo9q… [2872 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561cf76887d0a288e305e648e375",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+              "id": "fc_064b94c03a006bde016b2a5e612a1487d0b73b343b7cce4abe",
+              "call_id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
               "name": "list_page_links",
               "arguments": "{\"filter\":\"tool\"}",
               "status": "completed"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+              "call_id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
               "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}"
             }
           ],
@@ -1271,25 +1193,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -1431,10 +1334,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_03d3bea344cc9c4c016b2a561d349c87d09c54b8e171d0901f",
+          "id": "resp_064b94c03a006bde016b2a5e615da887d0ab802cc4eed1b64d",
           "object": "response",
-          "created_at": 1797936669,
-          "completed_at": 1797936669,
+          "created_at": 1797938785,
+          "completed_at": 1797938786,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -1447,15 +1350,15 @@
           "output": [
             {
               "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561d688c87d090450b776a357a7e",
+              "id": "rs_064b94c03a006bde016b2a5e61cd2087d09283d45176389658",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKlYdWT_-… [3064 encrypted characters]"
+              "encrypted_content": "gAAAAABrKl5i0wIV… [3404 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561d839087d08ba64c01d802d884",
-              "call_id": "call_38f69c1ce75a40138687d2598ea98352",
+              "id": "fc_064b94c03a006bde016b2a5e620c7c87d0b8b8ff2bceab0001",
+              "call_id": "call_b4d84de397d3423dad46a2e72a8812c0",
               "name": "read_url",
               "arguments": "{\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}",
               "status": "completed"
@@ -1505,26 +1408,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -1681,20 +1564,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 1642,
+            "input_tokens": 1568,
             "input_tokens_details": {
-              "cached_tokens": 1509,
+              "cached_tokens": 1435,
               "cache_write_tokens": 130,
               "cache_write_tokens_details": {
                 "ttl_30m_tokens": 130,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 51,
+            "output_tokens": 78,
             "output_tokens_details": {
-              "reasoning_tokens": 16
+              "reasoning_tokens": 43
             },
-            "total_tokens": 1693
+            "total_tokens": 1646
           },
           "tool_usage": {
             "image_gen": {
@@ -1730,7 +1613,7 @@
     {
       "type": "tool",
       "step": 3,
-      "id": "call_38f69c1ce75a40138687d2598ea98352",
+      "id": "call_b4d84de397d3423dad46a2e72a8812c0",
       "name": "read_url",
       "args": {
         "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
@@ -1744,7 +1627,7 @@
           "truncated": false
         }
       },
-      "ms": 1679
+      "ms": 1648
     },
     {
       "type": "model",
@@ -1752,625 +1635,23 @@
       "text": "",
       "calls": [
         {
-          "id": "call_880fac56c1904215b24ec97c6a94b7c6",
-          "name": "highlight_on_page",
-          "args": {
-            "quote": "Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API."
-          }
-        }
-      ],
-      "ms": 1208,
-      "usage": {
-        "input": 3505,
-        "cached": 1639,
-        "output": 155
-      },
-      "exchange": {
-        "endpoint": "POST https://api.openai.com/v1/responses",
-        "request": {
-          "model": "gpt-6-luna",
-          "reasoning": {
-            "effort": "medium"
-          },
-          "input": [
-            {
-              "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
-            },
-            {
-              "role": "user",
-              "content": "{\"question\":\"Which links on this page are about tools or tool use? Read one and summarize what it adds.\",\"selected_text\":\"\",\"page\":{\"title\":\"Building effective agents\",\"url\":\"https://www.anthropic.com/research/building-effective-agents\",\"site\":\"anthropic.com\",\"words\":2698}}"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561c686c87d0bd62d9f96f91a5af",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
-              "name": "search_page",
-              "arguments": "{\"query\":\"tools tool use links tools agent tool calls\",\"max_results\":5}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"}]}}"
-            },
-            {
-              "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561ccf2087d093bcd54ba523d533",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKlYc1Gbx… [2852 encrypted characters]"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561cf76887d0a288e305e648e375",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
-              "name": "list_page_links",
-              "arguments": "{\"filter\":\"tool\"}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
-              "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}"
-            },
-            {
-              "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561d688c87d090450b776a357a7e",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKlYdWT_-… [3064 encrypted characters]"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561d839087d08ba64c01d802d884",
-              "call_id": "call_38f69c1ce75a40138687d2598ea98352",
-              "name": "read_url",
-              "arguments": "{\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_38f69c1ce75a40138687d2598ea98352",
-              "output": "{\"ok\":true,\"data\":{\"title\":\"Tool use with Claude - Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\",\"text\":\"Tool use with Claude - Claude Platform Docs\\n\\n# Tool use with Claude\\n\\nConnect Claude to external tools and APIs. See where tools run, when Claude calls them, and which tool fits your task.\\n\\nTool use (also called function calling) lets Claude call functions that you define or that Anthropic provides. Claude determines when to call a tool based on the user’s request and the tool’s description. It then returns a structured call that your application runs (client tools) or that Anthropic runs (server tools).\\n\\nHere’s a minimal example using a server tool, the Web search tool, which Anthropic runs for you:\\n\\n```\\ncurl https://api.anthropic.com/v1/messages \\\\\\n  -H \\\"x-api-key: $ANTHROPIC_API_KEY\\\" \\\\\\n  -H \\\"anthropic-version: 2026-10-21\\\" \\\\\\n  -H \\\"content-type: application/json\\\" \\\\\\n  -d '{\\n    \\\"model\\\": \\\"claude-opus-5-6\\\",\\n    \\\"max_tokens\\\": 4096,\\n    \\\"tools\\\": [{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    \\\"messages\\\": [{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}]\\n  }'\\n```\\n\\n```\\nant messages create \\\\\\n  --model claude-opus-5-6 \\\\\\n  --max-tokens 4096 \\\\\\n  --tool '{type: web_search_20260209, name: web_search}' \\\\\\n  --message '{role: user, content: \\\"What is the latest on the Mars rover?\\\"}'\\n```\\n\\n```\\nclient = anthropic.Anthropic()\\nresponse = client.messages.create(\\n    model=\\\"claude-opus-5-6\\\",\\n    max_tokens=4096,\\n    tools=[{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}],\\n)\\nprint(response.content)\\n```\\n\\n```\\nconst client = new Anthropic();\\nconst response = await client.messages.create({\\n  model: \\\"claude-opus-5-6\\\",\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n});\\nconsole.log(response.content);\\n```\\n\\n```\\nAnthropicClient client = new();\\n\\nvar parameters = new MessageCreateParams\\n{\\n    Model = Model.ClaudeOpus5_6,\\n    MaxTokens = 4096,\\n    Tools = [new ToolUnion(new WebSearchTool20260209())],\\n    Messages = [new UserMessageParam { Content = \\\"What is the latest on the Mars rover?\\\" }]\\n};\\n\\nvar message = await client.Messages.Create(parameters);\\nConsole.WriteLine(message.Content);\\n```\\n\\n```\\nclient := anthropic.NewClient()\\n\\nresponse, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{\\n\\tModel:     anthropic.ModelClaudeOpus5_6,\\n\\tMaxTokens: 4096,\\n\\tTools: []anthropic.ToolUnionParam{\\n\\t\\t{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{}},\\n\\t},\\n\\tMessages: []anthropic.MessageParam{\\n\\t\\tanthropic.NewUserMessage(anthropic.NewTextBlock(\\\"What is the latest on the Mars rover?\\\")),\\n\\t},\\n})\\nif err != nil {\\n\\tlog.Fatal(err)\\n}\\nfmt.Println(response.Content)\\n```\\n\\n```\\nimport com.anthropic.models.messages.WebSearchTool20260209;\\n\\nvoid main() {\\n    AnthropicClient client = AnthropicOkHttpClient.fromEnv();\\n\\n    MessageCreateParams params = MessageCreateParams.builder()\\n        .model(Model.CLAUDE_OPUS_5_6)\\n        .maxTokens(4096L)\\n        .addTool(WebSearchTool20260209.builder().build())\\n        .addUserMessage(\\\"What is the latest on the Mars rover?\\\")\\n        .build();\\n\\n    Message response = client.messages().create(params);\\n    IO.println(response.content());\\n}\\n```\\n\\n```\\n$client = new Client();\\n\\n$message = $client->messages->create(\\n    model: 'claude-opus-5-6',\\n    maxTokens: 4096,\\n    tools: [\\n        ['type' => 'web_search_20260209', 'name' => 'web_search'],\\n    ],\\n    messages: [\\n        ['role' => 'user', 'content' => 'What is the latest on the Mars rover?'],\\n    ],\\n);\\n\\necho $message;\\n```\\n\\n```\\nclient = Anthropic::Client.new\\n\\nmessage = client.messages.create(\\n  model: Anthropic::Model::CLAUDE_OPUS_5_6,\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n)\\nputs message.content\\n```\\n\\n```\\nlet client = Client::from_env()?;\\n\\nlet question = MessageParam::user(\\\"What is the latest on the Mars rover?\\\");\\nlet params = MessageCreateParams::builder()\\n    .model(Model::ClaudeOpus5_6)\\n    .max_tokens(4096)\\n    .messages([question])\\n    .add_tool(WebSearchTool20260209::new())\\n    .build();\\nlet response = client.messages().create(params).await?;\\nprintln!(\\\"{:#?}\\\", response.content);\\n```\\n\\nClaude runs the search on Anthropic’s infrastructure and returns the cited results in the same response. To have Claude call a function that you define, pass a tool with an `input_schema`, then run the call when Claude returns a `tool_use` block. The client tool example shows that round trip end to end. Learn more about defining tools and handling tool calls.\\n\\n## How tool use works\\n\\nTools differ primarily by where the code runs. Client tools (including user-defined tools and tools with Anthropic-defined schemas, such as `bash` and `text_editor`) run in your application. Claude responds with `stop_reason: \\\"tool_use\\\"` and one or more `tool_use` blocks. Your code runs the operation and sends back a `tool_result`. Server tools (such as `web_search`, `web_fetch`, `code_execution`, and `tool_search`) run on Anthropic’s infrastructure: you see the results directly without handling execution, unless Claude calls the tool in the same group of parallel tool calls as one of your client tools (see Stop reasons and fallback).\\n\\nHere’s that round trip in full for a client tool. The first request defines a `get_weather` tool, and Claude answers the question by calling it: the response carries a `tool_use` block, your code runs the lookup, and a second request sends the result back in a `tool_result` block so Claude can reply with the answer.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\n```\\nclient = anthropic.Anthropic()\\n\\ntools = [\\n    {\\n        \\\"name\\\": \\\"get_weather\\\",\\n        \\\"description\\\": \\\"Get the current weather for a given location.\\\",\\n        \\\"input_schema\\\": {\",\"truncated\":false}}"
-            }
-          ],
-          "tools": [
-            {
-              "type": "function",
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            }
-          ],
-          "include": [
-            "reasoning.encrypted_content"
-          ],
-          "text": {},
-          "max_output_tokens": 32000,
-          "store": false,
-          "stream": true
-        },
-        "response": {
-          "input_transformations": [],
-          "id": "resp_03d3bea344cc9c4c016b2a561f6e7887d0b4136cd480703e43",
-          "object": "response",
-          "created_at": 1797936671,
-          "completed_at": 1797936672,
-          "status": "completed",
-          "background": false,
-          "frequency_penalty": 0,
-          "presence_penalty": 0,
-          "moderation": null,
-          "model": "gpt-6-luna",
-          "access_programs": null,
-          "previous_response_id": null,
-          "instructions": null,
-          "output": [
-            {
-              "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561fb07487d0ae2a2ddc5766a23f",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKlYgVgmY… [4644 encrypted characters]"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a5620588c87d090f29ff230febfa9",
-              "call_id": "call_880fac56c1904215b24ec97c6a94b7c6",
-              "name": "highlight_on_page",
-              "arguments": "{\"quote\":\"Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API.\"}",
-              "status": "completed"
-            }
-          ],
-          "error": null,
-          "incomplete_details": null,
-          "tools": [
-            {
-              "type": "function",
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            }
-          ],
-          "tool_choice": "auto",
-          "parallel_tool_calls": true,
-          "prompt_cache_key": null,
-          "prompt_cache_retention": "24h",
-          "text": {
-            "format": {
-              "type": "text"
-            },
-            "verbosity": "medium"
-          },
-          "top_p": 0.98,
-          "top_logprobs": 0,
-          "temperature": 1,
-          "reasoning": {
-            "effort": "medium",
-            "context": "all_turns",
-            "summary": null,
-            "mode": "standard"
-          },
-          "user": null,
-          "usage": {
-            "input_tokens": 3505,
-            "input_tokens_details": {
-              "cached_tokens": 1639,
-              "cache_write_tokens": 1863,
-              "cache_write_tokens_details": {
-                "ttl_30m_tokens": 1863,
-                "ttl_12h_tokens": 0
-              }
-            },
-            "output_tokens": 155,
-            "output_tokens_details": {
-              "reasoning_tokens": 114
-            },
-            "total_tokens": 3660
-          },
-          "tool_usage": {
-            "image_gen": {
-              "input_tokens": 0,
-              "output_tokens": 0,
-              "total_tokens": 0,
-              "input_tokens_details": {
-                "text_tokens": 0,
-                "image_tokens": 0
-              },
-              "output_tokens_details": {
-                "image_tokens": 0,
-                "text_tokens": 0
-              }
-            },
-            "web_search": {
-              "num_requests": 0
-            }
-          },
-          "safety_identifier": null,
-          "store": false,
-          "metadata": {},
-          "max_output_tokens": 32000,
-          "max_tool_calls": null,
-          "service_tier": "default",
-          "truncation": "disabled",
-          "image": {
-            "context_compression": "disabled"
-          }
-        }
-      }
-    },
-    {
-      "type": "tool",
-      "step": 4,
-      "id": "call_880fac56c1904215b24ec97c6a94b7c6",
-      "name": "highlight_on_page",
-      "args": {
-        "quote": "Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API."
-      },
-      "result": {
-        "ok": true,
-        "data": {
-          "highlighted": true
-        }
-      },
-      "ms": 1
-    },
-    {
-      "type": "model",
-      "step": 5,
-      "text": "",
-      "calls": [
-        {
-          "id": "call_f2b59682e51d497a8da4277916923331",
+          "id": "call_628d545e54a14193b31ef1df89fa0bae",
           "name": "give_answer",
           "args": {
             "title": "Tool-related links",
             "sections": [
               {
-                "heading": "Links on this page",
-                "body": "- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\n- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga\n- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
+                "heading": "Links on the page",
+                "body": "I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use)."
               },
               {
-                "heading": "What the documentation adds",
-                "body": "The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema."
+                "heading": "What the docs add",
+                "body": "The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools."
               }
             ],
             "sources": [
               {
-                "title": "Tool use with Claude - Claude Platform Docs",
+                "title": "Tool use with Claude — Claude Platform Docs",
                 "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
               }
             ],
@@ -2379,11 +1660,11 @@
           }
         }
       ],
-      "ms": 1407,
+      "ms": 1885,
       "usage": {
-        "input": 3684,
-        "cached": 3502,
-        "output": 225
+        "input": 3458,
+        "cached": 1565,
+        "output": 259
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -2395,7 +1676,7 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. When a passage on the page is the key evidence, call highlight_on_page with an exact quote so the user sees it.\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
             },
             {
               "role": "user",
@@ -2403,76 +1684,56 @@
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561c686c87d0bd62d9f96f91a5af",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+              "id": "fc_064b94c03a006bde016b2a5e5ef95887d0beae9bb6c245728b",
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
               "name": "search_page",
-              "arguments": "{\"query\":\"tools tool use links tools agent tool calls\",\"max_results\":5}",
+              "arguments": "{\"query\":\"tools tool use links\",\"max_results\":5}",
               "status": "completed"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_b1cc9b67a3b44c058e367ec2422be15f",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"}]}}"
+              "call_id": "call_8bd148a8bc544d389f7c64a60867b75a",
+              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"}]}}"
             },
             {
               "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561ccf2087d093bcd54ba523d533",
+              "id": "rs_064b94c03a006bde016b2a5e610d6087d0adc06a8f487414d0",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKlYc1Gbx… [2852 encrypted characters]"
+              "encrypted_content": "gAAAAABrKl5hGo9q… [2872 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561cf76887d0a288e305e648e375",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+              "id": "fc_064b94c03a006bde016b2a5e612a1487d0b73b343b7cce4abe",
+              "call_id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
               "name": "list_page_links",
               "arguments": "{\"filter\":\"tool\"}",
               "status": "completed"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+              "call_id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
               "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}"
             },
             {
               "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561d688c87d090450b776a357a7e",
+              "id": "rs_064b94c03a006bde016b2a5e61cd2087d09283d45176389658",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKlYdWT_-… [3064 encrypted characters]"
+              "encrypted_content": "gAAAAABrKl5i0wIV… [3404 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a561d839087d08ba64c01d802d884",
-              "call_id": "call_38f69c1ce75a40138687d2598ea98352",
+              "id": "fc_064b94c03a006bde016b2a5e620c7c87d0b8b8ff2bceab0001",
+              "call_id": "call_b4d84de397d3423dad46a2e72a8812c0",
               "name": "read_url",
               "arguments": "{\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}",
               "status": "completed"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_38f69c1ce75a40138687d2598ea98352",
+              "call_id": "call_b4d84de397d3423dad46a2e72a8812c0",
               "output": "{\"ok\":true,\"data\":{\"title\":\"Tool use with Claude - Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\",\"text\":\"Tool use with Claude - Claude Platform Docs\\n\\n# Tool use with Claude\\n\\nConnect Claude to external tools and APIs. See where tools run, when Claude calls them, and which tool fits your task.\\n\\nTool use (also called function calling) lets Claude call functions that you define or that Anthropic provides. Claude determines when to call a tool based on the user’s request and the tool’s description. It then returns a structured call that your application runs (client tools) or that Anthropic runs (server tools).\\n\\nHere’s a minimal example using a server tool, the Web search tool, which Anthropic runs for you:\\n\\n```\\ncurl https://api.anthropic.com/v1/messages \\\\\\n  -H \\\"x-api-key: $ANTHROPIC_API_KEY\\\" \\\\\\n  -H \\\"anthropic-version: 2026-10-21\\\" \\\\\\n  -H \\\"content-type: application/json\\\" \\\\\\n  -d '{\\n    \\\"model\\\": \\\"claude-opus-5-6\\\",\\n    \\\"max_tokens\\\": 4096,\\n    \\\"tools\\\": [{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    \\\"messages\\\": [{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}]\\n  }'\\n```\\n\\n```\\nant messages create \\\\\\n  --model claude-opus-5-6 \\\\\\n  --max-tokens 4096 \\\\\\n  --tool '{type: web_search_20260209, name: web_search}' \\\\\\n  --message '{role: user, content: \\\"What is the latest on the Mars rover?\\\"}'\\n```\\n\\n```\\nclient = anthropic.Anthropic()\\nresponse = client.messages.create(\\n    model=\\\"claude-opus-5-6\\\",\\n    max_tokens=4096,\\n    tools=[{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}],\\n)\\nprint(response.content)\\n```\\n\\n```\\nconst client = new Anthropic();\\nconst response = await client.messages.create({\\n  model: \\\"claude-opus-5-6\\\",\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n});\\nconsole.log(response.content);\\n```\\n\\n```\\nAnthropicClient client = new();\\n\\nvar parameters = new MessageCreateParams\\n{\\n    Model = Model.ClaudeOpus5_6,\\n    MaxTokens = 4096,\\n    Tools = [new ToolUnion(new WebSearchTool20260209())],\\n    Messages = [new UserMessageParam { Content = \\\"What is the latest on the Mars rover?\\\" }]\\n};\\n\\nvar message = await client.Messages.Create(parameters);\\nConsole.WriteLine(message.Content);\\n```\\n\\n```\\nclient := anthropic.NewClient()\\n\\nresponse, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{\\n\\tModel:     anthropic.ModelClaudeOpus5_6,\\n\\tMaxTokens: 4096,\\n\\tTools: []anthropic.ToolUnionParam{\\n\\t\\t{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{}},\\n\\t},\\n\\tMessages: []anthropic.MessageParam{\\n\\t\\tanthropic.NewUserMessage(anthropic.NewTextBlock(\\\"What is the latest on the Mars rover?\\\")),\\n\\t},\\n})\\nif err != nil {\\n\\tlog.Fatal(err)\\n}\\nfmt.Println(response.Content)\\n```\\n\\n```\\nimport com.anthropic.models.messages.WebSearchTool20260209;\\n\\nvoid main() {\\n    AnthropicClient client = AnthropicOkHttpClient.fromEnv();\\n\\n    MessageCreateParams params = MessageCreateParams.builder()\\n        .model(Model.CLAUDE_OPUS_5_6)\\n        .maxTokens(4096L)\\n        .addTool(WebSearchTool20260209.builder().build())\\n        .addUserMessage(\\\"What is the latest on the Mars rover?\\\")\\n        .build();\\n\\n    Message response = client.messages().create(params);\\n    IO.println(response.content());\\n}\\n```\\n\\n```\\n$client = new Client();\\n\\n$message = $client->messages->create(\\n    model: 'claude-opus-5-6',\\n    maxTokens: 4096,\\n    tools: [\\n        ['type' => 'web_search_20260209', 'name' => 'web_search'],\\n    ],\\n    messages: [\\n        ['role' => 'user', 'content' => 'What is the latest on the Mars rover?'],\\n    ],\\n);\\n\\necho $message;\\n```\\n\\n```\\nclient = Anthropic::Client.new\\n\\nmessage = client.messages.create(\\n  model: Anthropic::Model::CLAUDE_OPUS_5_6,\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n)\\nputs message.content\\n```\\n\\n```\\nlet client = Client::from_env()?;\\n\\nlet question = MessageParam::user(\\\"What is the latest on the Mars rover?\\\");\\nlet params = MessageCreateParams::builder()\\n    .model(Model::ClaudeOpus5_6)\\n    .max_tokens(4096)\\n    .messages([question])\\n    .add_tool(WebSearchTool20260209::new())\\n    .build();\\nlet response = client.messages().create(params).await?;\\nprintln!(\\\"{:#?}\\\", response.content);\\n```\\n\\nClaude runs the search on Anthropic’s infrastructure and returns the cited results in the same response. To have Claude call a function that you define, pass a tool with an `input_schema`, then run the call when Claude returns a `tool_use` block. The client tool example shows that round trip end to end. Learn more about defining tools and handling tool calls.\\n\\n## How tool use works\\n\\nTools differ primarily by where the code runs. Client tools (including user-defined tools and tools with Anthropic-defined schemas, such as `bash` and `text_editor`) run in your application. Claude responds with `stop_reason: \\\"tool_use\\\"` and one or more `tool_use` blocks. Your code runs the operation and sends back a `tool_result`. Server tools (such as `web_search`, `web_fetch`, `code_execution`, and `tool_search`) run on Anthropic’s infrastructure: you see the results directly without handling execution, unless Claude calls the tool in the same group of parallel tool calls as one of your client tools (see Stop reasons and fallback).\\n\\nHere’s that round trip in full for a client tool. The first request defines a `get_weather` tool, and Claude answers the question by calling it: the response carries a `tool_use` block, your code runs the lookup, and a second request sends the result back in a `tool_result` block so Claude can reply with the answer.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\n```\\nclient = anthropic.Anthropic()\\n\\ntools = [\\n    {\\n        \\\"name\\\": \\\"get_weather\\\",\\n        \\\"description\\\": \\\"Get the current weather for a given location.\\\",\\n        \\\"input_schema\\\": {\",\"truncated\":false}}"
-            },
-            {
-              "type": "reasoning",
-              "id": "rs_03d3bea344cc9c4c016b2a561fb07487d0ae2a2ddc5766a23f",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKlYgVgmY… [4644 encrypted characters]"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a5620588c87d090f29ff230febfa9",
-              "call_id": "call_880fac56c1904215b24ec97c6a94b7c6",
-              "name": "highlight_on_page",
-              "arguments": "{\"quote\":\"Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API.\"}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_880fac56c1904215b24ec97c6a94b7c6",
-              "output": "{\"ok\":true,\"data\":{\"highlighted\":true}}"
             }
           ],
           "tools": [
@@ -2516,25 +1777,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -2676,10 +1918,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_03d3bea344cc9c4c016b2a5620b2a887d0842f01ab10d308b9",
+          "id": "resp_064b94c03a006bde016b2a5e63eff087d0a798a214ed63bd40",
           "object": "response",
-          "created_at": 1797936672,
-          "completed_at": 1797936673,
+          "created_at": 1797938788,
+          "completed_at": 1797938789,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -2691,11 +1933,18 @@
           "instructions": null,
           "output": [
             {
+              "type": "reasoning",
+              "id": "rs_064b94c03a006bde016b2a5e64708c87d0a652aff1fef5f4ee",
+              "summary": [],
+              "content": [],
+              "encrypted_content": "gAAAAABrKl5kPe7m… [3812 encrypted characters]"
+            },
+            {
               "type": "function_call",
-              "id": "fc_03d3bea344cc9c4c016b2a5620fd7487d0af067278b0648816",
-              "call_id": "call_f2b59682e51d497a8da4277916923331",
+              "id": "fc_064b94c03a006bde016b2a5e64c5ac87d0b0abb78ba9e6bde7",
+              "call_id": "call_628d545e54a14193b31ef1df89fa0bae",
               "name": "give_answer",
-              "arguments": "{\"title\":\"Tool-related links\",\"sections\":[{\"heading\":\"Links on this page\",\"body\":\"- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\\n- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga\\n- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"},{\"heading\":\"What the documentation adds\",\"body\":\"The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema.\"}],\"sources\":[{\"title\":\"Tool use with Claude - Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}],\"from_page\":true,\"follow_ups\":[]}",
+              "arguments": "{\"title\":\"Tool-related links\",\"sections\":[{\"heading\":\"Links on the page\",\"body\":\"I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use).\"},{\"heading\":\"What the docs add\",\"body\":\"The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools.\"}],\"sources\":[{\"title\":\"Tool use with Claude — Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}],\"from_page\":true,\"follow_ups\":[]}",
               "status": "completed"
             }
           ],
@@ -2743,26 +1992,6 @@
                 },
                 "required": [
                   "filter"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "highlight_on_page",
-              "description": "Scroll the page the user is reading to a passage and highlight it, so they can see the evidence. Use a quote copied exactly from search_page results (at least 5 words).",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "quote": {
-                    "type": "string",
-                    "description": "Text copied exactly from the page, at least 5 words."
-                  }
-                },
-                "required": [
-                  "quote"
                 ],
                 "additionalProperties": false
               },
@@ -2919,20 +2148,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 3684,
+            "input_tokens": 3458,
             "input_tokens_details": {
-              "cached_tokens": 3502,
-              "cache_write_tokens": 179,
+              "cached_tokens": 1565,
+              "cache_write_tokens": 1890,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 179,
+                "ttl_30m_tokens": 1890,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 225,
+            "output_tokens": 259,
             "output_tokens_details": {
-              "reasoning_tokens": 0
+              "reasoning_tokens": 56
             },
-            "total_tokens": 3909
+            "total_tokens": 3717
           },
           "tool_usage": {
             "image_gen": {
@@ -2967,24 +2196,24 @@
     },
     {
       "type": "tool",
-      "step": 5,
-      "id": "call_f2b59682e51d497a8da4277916923331",
+      "step": 4,
+      "id": "call_628d545e54a14193b31ef1df89fa0bae",
       "name": "give_answer",
       "args": {
         "title": "Tool-related links",
         "sections": [
           {
-            "heading": "Links on this page",
-            "body": "- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\n- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga\n- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
+            "heading": "Links on the page",
+            "body": "I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use)."
           },
           {
-            "heading": "What the documentation adds",
-            "body": "The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema."
+            "heading": "What the docs add",
+            "body": "The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools."
           }
         ],
         "sources": [
           {
-            "title": "Tool use with Claude - Claude Platform Docs",
+            "title": "Tool use with Claude — Claude Platform Docs",
             "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
           }
         ],
@@ -2997,24 +2226,24 @@
           "shown_to_user": true
         }
       },
-      "ms": 0
+      "ms": 1
     }
   ],
   "answer": {
     "title": "Tool-related links",
     "sections": [
       {
-        "heading": "Links on this page",
-        "body": "- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\n- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga\n- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
+        "heading": "Links on the page",
+        "body": "I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use)."
       },
       {
-        "heading": "What the documentation adds",
-        "body": "The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema."
+        "heading": "What the docs add",
+        "body": "The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools."
       }
     ],
     "sources": [
       {
-        "title": "Tool use with Claude - Claude Platform Docs",
+        "title": "Tool use with Claude — Claude Platform Docs",
         "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
       }
     ],
@@ -3032,10 +2261,10 @@
       "text": "",
       "calls": [
         {
-          "id": "call_b1cc9b67a3b44c058e367ec2422be15f",
+          "id": "call_8bd148a8bc544d389f7c64a60867b75a",
           "name": "search_page",
           "args": {
-            "query": "tools tool use links tools agent tool calls",
+            "query": "tools tool use links",
             "max_results": 5
           }
         }
@@ -3045,9 +2274,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_b1cc9b67a3b44c058e367ec2422be15f",
+          "callId": "call_8bd148a8bc544d389f7c64a60867b75a",
           "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"}]}}",
           "isError": false
         }
       ]
@@ -3057,7 +2286,7 @@
       "text": "",
       "calls": [
         {
-          "id": "call_d6ca4d395cb743c2b584c2cbb6339557",
+          "id": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
           "name": "list_page_links",
           "args": {
             "filter": "tool"
@@ -3069,7 +2298,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_d6ca4d395cb743c2b584c2cbb6339557",
+          "callId": "call_bce11ee41bad42baad1a2a8f0e1fa69f",
           "name": "list_page_links",
           "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}",
           "isError": false
@@ -3081,7 +2310,7 @@
       "text": "",
       "calls": [
         {
-          "id": "call_38f69c1ce75a40138687d2598ea98352",
+          "id": "call_b4d84de397d3423dad46a2e72a8812c0",
           "name": "read_url",
           "args": {
             "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
@@ -3093,7 +2322,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_38f69c1ce75a40138687d2598ea98352",
+          "callId": "call_b4d84de397d3423dad46a2e72a8812c0",
           "name": "read_url",
           "output": "{\"ok\":true,\"data\":{\"title\":\"Tool use with Claude - Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\",\"text\":\"Tool use with Claude - Claude Platform Docs\\n\\n# Tool use with Claude\\n\\nConnect Claude to external tools and APIs. See where tools run, when Claude calls them, and which tool fits your task.\\n\\nTool use (also called function calling) lets Claude call functions that you define or that Anthropic provides. Claude determines when to call a tool based on the user’s request and the tool’s description. It then returns a structured call that your application runs (client tools) or that Anthropic runs (server tools).\\n\\nHere’s a minimal example using a server tool, the Web search tool, which Anthropic runs for you:\\n\\n```\\ncurl https://api.anthropic.com/v1/messages \\\\\\n  -H \\\"x-api-key: $ANTHROPIC_API_KEY\\\" \\\\\\n  -H \\\"anthropic-version: 2026-10-21\\\" \\\\\\n  -H \\\"content-type: application/json\\\" \\\\\\n  -d '{\\n    \\\"model\\\": \\\"claude-opus-5-6\\\",\\n    \\\"max_tokens\\\": 4096,\\n    \\\"tools\\\": [{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    \\\"messages\\\": [{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}]\\n  }'\\n```\\n\\n```\\nant messages create \\\\\\n  --model claude-opus-5-6 \\\\\\n  --max-tokens 4096 \\\\\\n  --tool '{type: web_search_20260209, name: web_search}' \\\\\\n  --message '{role: user, content: \\\"What is the latest on the Mars rover?\\\"}'\\n```\\n\\n```\\nclient = anthropic.Anthropic()\\nresponse = client.messages.create(\\n    model=\\\"claude-opus-5-6\\\",\\n    max_tokens=4096,\\n    tools=[{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}],\\n)\\nprint(response.content)\\n```\\n\\n```\\nconst client = new Anthropic();\\nconst response = await client.messages.create({\\n  model: \\\"claude-opus-5-6\\\",\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n});\\nconsole.log(response.content);\\n```\\n\\n```\\nAnthropicClient client = new();\\n\\nvar parameters = new MessageCreateParams\\n{\\n    Model = Model.ClaudeOpus5_6,\\n    MaxTokens = 4096,\\n    Tools = [new ToolUnion(new WebSearchTool20260209())],\\n    Messages = [new UserMessageParam { Content = \\\"What is the latest on the Mars rover?\\\" }]\\n};\\n\\nvar message = await client.Messages.Create(parameters);\\nConsole.WriteLine(message.Content);\\n```\\n\\n```\\nclient := anthropic.NewClient()\\n\\nresponse, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{\\n\\tModel:     anthropic.ModelClaudeOpus5_6,\\n\\tMaxTokens: 4096,\\n\\tTools: []anthropic.ToolUnionParam{\\n\\t\\t{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{}},\\n\\t},\\n\\tMessages: []anthropic.MessageParam{\\n\\t\\tanthropic.NewUserMessage(anthropic.NewTextBlock(\\\"What is the latest on the Mars rover?\\\")),\\n\\t},\\n})\\nif err != nil {\\n\\tlog.Fatal(err)\\n}\\nfmt.Println(response.Content)\\n```\\n\\n```\\nimport com.anthropic.models.messages.WebSearchTool20260209;\\n\\nvoid main() {\\n    AnthropicClient client = AnthropicOkHttpClient.fromEnv();\\n\\n    MessageCreateParams params = MessageCreateParams.builder()\\n        .model(Model.CLAUDE_OPUS_5_6)\\n        .maxTokens(4096L)\\n        .addTool(WebSearchTool20260209.builder().build())\\n        .addUserMessage(\\\"What is the latest on the Mars rover?\\\")\\n        .build();\\n\\n    Message response = client.messages().create(params);\\n    IO.println(response.content());\\n}\\n```\\n\\n```\\n$client = new Client();\\n\\n$message = $client->messages->create(\\n    model: 'claude-opus-5-6',\\n    maxTokens: 4096,\\n    tools: [\\n        ['type' => 'web_search_20260209', 'name' => 'web_search'],\\n    ],\\n    messages: [\\n        ['role' => 'user', 'content' => 'What is the latest on the Mars rover?'],\\n    ],\\n);\\n\\necho $message;\\n```\\n\\n```\\nclient = Anthropic::Client.new\\n\\nmessage = client.messages.create(\\n  model: Anthropic::Model::CLAUDE_OPUS_5_6,\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n)\\nputs message.content\\n```\\n\\n```\\nlet client = Client::from_env()?;\\n\\nlet question = MessageParam::user(\\\"What is the latest on the Mars rover?\\\");\\nlet params = MessageCreateParams::builder()\\n    .model(Model::ClaudeOpus5_6)\\n    .max_tokens(4096)\\n    .messages([question])\\n    .add_tool(WebSearchTool20260209::new())\\n    .build();\\nlet response = client.messages().create(params).await?;\\nprintln!(\\\"{:#?}\\\", response.content);\\n```\\n\\nClaude runs the search on Anthropic’s infrastructure and returns the cited results in the same response. To have Claude call a function that you define, pass a tool with an `input_schema`, then run the call when Claude returns a `tool_use` block. The client tool example shows that round trip end to end. Learn more about defining tools and handling tool calls.\\n\\n## How tool use works\\n\\nTools differ primarily by where the code runs. Client tools (including user-defined tools and tools with Anthropic-defined schemas, such as `bash` and `text_editor`) run in your application. Claude responds with `stop_reason: \\\"tool_use\\\"` and one or more `tool_use` blocks. Your code runs the operation and sends back a `tool_result`. Server tools (such as `web_search`, `web_fetch`, `code_execution`, and `tool_search`) run on Anthropic’s infrastructure: you see the results directly without handling execution, unless Claude calls the tool in the same group of parallel tool calls as one of your client tools (see Stop reasons and fallback).\\n\\nHere’s that round trip in full for a client tool. The first request defines a `get_weather` tool, and Claude answers the question by calling it: the response carries a `tool_use` block, your code runs the lookup, and a second request sends the result back in a `tool_result` block so Claude can reply with the answer.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\n```\\nclient = anthropic.Anthropic()\\n\\ntools = [\\n    {\\n        \\\"name\\\": \\\"get_weather\\\",\\n        \\\"description\\\": \\\"Get the current weather for a given location.\\\",\\n        \\\"input_schema\\\": {\",\"truncated\":false}}",
           "isError": false
@@ -3105,47 +2334,23 @@
       "text": "",
       "calls": [
         {
-          "id": "call_880fac56c1904215b24ec97c6a94b7c6",
-          "name": "highlight_on_page",
-          "args": {
-            "quote": "Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API."
-          }
-        }
-      ]
-    },
-    {
-      "role": "tool",
-      "results": [
-        {
-          "callId": "call_880fac56c1904215b24ec97c6a94b7c6",
-          "name": "highlight_on_page",
-          "output": "{\"ok\":true,\"data\":{\"highlighted\":true}}",
-          "isError": false
-        }
-      ]
-    },
-    {
-      "role": "assistant",
-      "text": "",
-      "calls": [
-        {
-          "id": "call_f2b59682e51d497a8da4277916923331",
+          "id": "call_628d545e54a14193b31ef1df89fa0bae",
           "name": "give_answer",
           "args": {
             "title": "Tool-related links",
             "sections": [
               {
-                "heading": "Links on this page",
-                "body": "- **Tool use** — Anthropic’s tool-use topic page: https://www.anthropic.com/search?topic=tool-use\n- **Tools** — an announcement about tool use being generally available: https://www.anthropic.com/news/tool-use-ga\n- **Tool use block** — Claude Platform documentation on tool use: https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
+                "heading": "Links on the page",
+                "body": "I found three tool-related links: **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use general availability announcement), and **tool use block** (Claude Platform documentation on tool use)."
               },
               {
-                "heading": "What the documentation adds",
-                "body": "The documentation explains the practical call cycle: Claude chooses a tool and returns a structured call; your application runs client tools and sends back the result, while Anthropic runs server tools. It also provides code examples and explains how to define tools with an input schema."
+                "heading": "What the docs add",
+                "body": "The **tool use block** documentation explains the mechanics: Claude returns a structured tool call, and either your application runs it (client tools) or Anthropic runs it (server tools). For client tools, your app sends the result back in a `tool_result` block; the docs also provide code examples and guidance on defining tools."
               }
             ],
             "sources": [
               {
-                "title": "Tool use with Claude - Claude Platform Docs",
+                "title": "Tool use with Claude — Claude Platform Docs",
                 "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
               }
             ],
@@ -3159,7 +2364,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_f2b59682e51d497a8da4277916923331",
+          "callId": "call_628d545e54a14193b31ef1df89fa0bae",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false

@@ -19,7 +19,6 @@ const ctx = (over: Partial<ToolContext> = {}): ToolContext => ({
     { text: 'Home', url: 'https://example.com/' },
   ],
   exaKey: '',
-  highlight: async () => true,
   ...over,
 });
 
@@ -44,7 +43,6 @@ describe('tools', () => {
     const cases: Array<[string, unknown]> = [
       ['search_page', { query: 'chocolate', max_results: 3 }],
       ['list_page_links', { filter: 'zzz' }],
-      ['highlight_on_page', { quote: 'too short' }],
       ['read_url', { url: 'not a url' }],
       ['web_search', { query: 'x', num_results: 3 }], // no EXA key
       ['no_such_tool', {}],
@@ -111,7 +109,7 @@ describe('agent loop (OpenAI)', () => {
     const q = JSON.parse(bodies[0].input[1].content);
     expect(q).toMatchObject({ question: 'What is in a starter?', selected_text: 'starter', page: { title: 'Sourdough' } });
     expect(bodies[0].reasoning).toEqual({ effort: 'medium' });
-    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'highlight_on_page', 'web_search', 'read_url', 'give_answer']);
+    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'web_search', 'read_url', 'give_answer']);
     // Turn 2 carries everything so far: the reasoning item replayed, the call and its JSON result.
     const t2 = bodies[1].input;
     expect(t2.find((i: any) => i.type === 'reasoning')).toMatchObject({ encrypted_content: 'xyz' });

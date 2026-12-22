@@ -57,7 +57,7 @@ test('the wheel scrolls the chat, the cards and the boxes inside them, not the p
   await page.goto(`${FIXTURES}/article.html`);
   await toggle(sw, page);
   await page.getByTestId('tab-ask').click();
-  await page.getByTestId('ask-input').fill('How hot should the oven be? Show me the key line.');
+  await page.getByTestId('ask-input').fill('How hot should the oven be? Quote the key line.');
   await page.getByTestId('ask-send').click();
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
   await page.getByTestId('view-behind').click();

@@ -33,8 +33,6 @@ export interface SavedChat {
 export interface ChatDeps {
   api: Api;
   save: (chat: SavedChat) => void;
-  /** The agent wants a passage highlighted; returns whether it is on the page. */
-  highlight: (quote: string) => boolean;
 }
 
 const INTERRUPTED: AppError = { code: 'unknown', message: 'The page was reloaded before the answer was ready. Ask again.' };
@@ -109,7 +107,6 @@ export class Chat {
       {
         // Steps are only saved with the answer: each carries a full request.
         onStep: (step) => step.type !== 'thinking' && update((t) => ({ steps: [...t.steps, step] }), {}, false),
-        onHighlight: this.deps.highlight,
         onAnswer: (answer, history) => update(() => ({ answer, ...finished() }), { history }),
         onError: (error) => update(() => ({ error, ...finished() })),
       },
