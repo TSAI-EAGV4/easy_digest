@@ -115,10 +115,20 @@ export interface Settings {
   fastFirstView: boolean;
   /** OpenAI priority processing: about 40% faster replies, billed at a higher rate. */
   priority: boolean;
+  /** The model the Ask agent uses (switchable in the Ask tab). */
+  askModel: string;
 }
 
 /** Claude models (claude-…) go to Anthropic's API; everything else to OpenAI. */
 export const isClaude = (model: string) => model.startsWith('claude');
+
+/** The two models EasyDigest offers, for the digest and for Ask. */
+export const MODELS = [
+  { id: 'gpt-6-luna', label: 'GPT-6 Luna (OpenAI)' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (Anthropic)' },
+] as const;
+
+export const isKnownModel = (model: string) => MODELS.some((m) => m.id === model);
 
 export const DEFAULT_SETTINGS: Settings = {
   model: typeof __DEFAULT_MODEL__ === 'string' && __DEFAULT_MODEL__ ? __DEFAULT_MODEL__ : 'gpt-6-luna',
@@ -127,7 +137,11 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   fastFirstView: true,
   priority: false,
+  askModel: 'gpt-6-luna',
 };
+
+/** The Ask agent always researches at medium effort. */
+export const ASK_EFFORT: Effort = 'medium';
 
 export type ErrorCode =
   | 'no_key'

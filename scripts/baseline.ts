@@ -14,7 +14,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runCore, runDeepen, runOverviewLevels, runPointDetails } from '../src/background/digest';
-import { newReport, type CallReport } from '../src/background/openai';
+import { newReport, type CallReport } from '../src/background/llm/harness';
 import { pointRange } from '../src/background/schema';
 import { DEFAULT_SETTINGS, isClaude, type Digest, type PageInput, type Settings } from '../src/shared/types';
 import { normalizeForMatch } from '../src/shared/util';

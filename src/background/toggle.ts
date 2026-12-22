@@ -1,6 +1,6 @@
 // Toolbar click / Alt+Shift+D → open or close the overlay in the active tab.
 
-import { preconnect } from './openai';
+import { preconnect } from './llm/harness';
 
 const RESTRICTED = [
   /^chrome:/,

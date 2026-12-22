@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callStructured, newReport } from '../../src/background/openai';
+import { callStructured, newReport } from '../../src/background/llm/harness';
 import { coreSchema } from '../../src/background/schema';
 
 const good = {

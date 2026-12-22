@@ -8,7 +8,7 @@ import {
   type Request,
   type ResponseMap,
 } from '../shared/messages';
-import { isClaude, type AppError, type Digest, type PageInput, type Settings } from '../shared/types';
+import type { AppError, Digest, PageInput, Settings } from '../shared/types';
 import { clearCache, getCached, putDeep, putDigest, putLevels } from './cache';
 import {
   mergeOverviewLevels,
@@ -19,7 +19,7 @@ import {
   runOverviewLevels,
   runPointDetails,
 } from './digest';
-import { listModels, stats } from './openai';
+import { stats } from './llm/harness';
 import { envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 
@@ -141,13 +141,6 @@ async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
     case 'saveSettings':
       await saveSettings(msg.settings);
       return { ok: true };
-    case 'listModels': {
-      // A key pasted in settings belongs to the selected model's provider.
-      const s = await getSettings();
-      const override = s.apiKeyOverride.trim();
-      const claude = isClaude(s.model);
-      return listModels((!claude && override) || __OPENAI_API_KEY__, (claude && override) || __ANTHROPIC_API_KEY__);
-    }
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
     case 'openOptions':

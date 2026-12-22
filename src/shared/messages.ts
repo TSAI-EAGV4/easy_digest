@@ -16,7 +16,6 @@ export type Request =
   | { type: 'deepen'; page: PageInput; digest: Digest; level: DeepLevel; ids: string[] }
   | { type: 'getSettings' }
   | { type: 'saveSettings'; settings: Settings }
-  | { type: 'listModels' }
   | { type: 'clearCache' }
   | { type: 'openOptions' };
 
@@ -30,7 +29,6 @@ export interface ResponseMap {
   deepen: Result<DeepResult>;
   getSettings: SettingsView;
   saveSettings: { ok: true };
-  listModels: Result<string[]>;
   clearCache: { ok: true; removed: number };
   openOptions: { ok: true };
 }

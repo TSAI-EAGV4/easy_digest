@@ -21,7 +21,7 @@ import type {
   Settings,
 } from '../shared/types';
 import { parsePartialJson } from '../shared/partialJson';
-import { callStructured, type CallReport } from './openai';
+import { callStructured, type CallReport } from './llm/harness';
 import { corePrompt, deepenPrompt, overviewLevelsPrompt, pointDetailsPrompt } from './prompts';
 import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema } from './schema';
 import { apiKeyFor } from './settings';

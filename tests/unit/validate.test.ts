@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAndValidate, validate } from '../../src/shared/validate';
 import { coreSchema, pointDetailsSchema } from '../../src/background/schema';
 import { checkIds } from '../../src/background/digest';
-import { callStructured, newReport } from '../../src/background/openai';
+import { callStructured, newReport } from '../../src/background/llm/harness';
 
 const good = {
   title: 'T',

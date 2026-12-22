@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
-import { DEFAULT_SETTINGS, type Effort, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
+import { DEFAULT_SETTINGS, MODELS, type Effort, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
 
-const CUSTOM = '__custom__';
 const EFFORTS: Effort[] = ['low', 'medium', 'high'];
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'auto', label: 'Match page' },
@@ -18,32 +17,14 @@ export function Settings(props: {
 }) {
   const [settings, setSettings] = useState<SettingsT | null>(null);
   const [hasEnvKey, setHasEnvKey] = useState(false);
-  const [models, setModels] = useState<string[]>([]);
-  const [modelsNote, setModelsNote] = useState('Loading models…');
-  const [custom, setCustom] = useState(false);
   const [status, setStatus] = useState('');
 
   useEffect(() => {
     send({ type: 'getSettings' }).then((v) => {
       setSettings({ ...DEFAULT_SETTINGS, ...v.settings });
       setHasEnvKey(v.hasEnvKey);
-      loadModels(v.settings.model);
     });
   }, []);
-
-  function loadModels(current: string) {
-    setModelsNote('Loading models…');
-    send({ type: 'listModels' }).then((r) => {
-      if (r.ok) {
-        const list = r.data.includes(current) ? r.data : [current, ...r.data];
-        setModels(list);
-        setModelsNote(`${r.data.length} models available for your key.`);
-      } else {
-        setModels([current]);
-        setModelsNote(`Couldn't load the model list: ${r.error.message}`);
-      }
-    });
-  }
 
   if (!settings) return <div class="ed-settings">Loading…</div>;
 
@@ -53,13 +34,10 @@ export function Settings(props: {
   };
 
   const save = async () => {
-    const next = { ...settings, model: settings.model.trim() || DEFAULT_SETTINGS.model };
+    const next = { ...settings };
     await send({ type: 'saveSettings', settings: next });
-    setSettings(next);
     setStatus('Saved');
     props.onSaved?.(next);
-    if (!models.includes(next.model)) setModels([next.model, ...models]);
-    setCustom(false);
   };
 
   const clear = async () => {
@@ -74,37 +52,21 @@ export function Settings(props: {
 
       <div class="ed-field">
         <label for="ed-model">Model</label>
-        {custom ? (
-          <input
-            id="ed-model"
-            class="ed-input"
-            data-testid="model-input"
-            value={settings.model}
-            placeholder="e.g. gpt-6-luna"
-            onInput={(e) => update({ model: (e.target as HTMLInputElement).value })}
-          />
-        ) : (
-          <select
-            id="ed-model"
-            class="ed-select"
-            data-testid="model-select"
-            value={settings.model}
-            onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value;
-              if (v === CUSTOM) setCustom(true);
-              else update({ model: v });
-            }}
-          >
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-                {m === DEFAULT_SETTINGS.model ? '  (default)' : ''}
-              </option>
-            ))}
-            <option value={CUSTOM}>Custom…</option>
-          </select>
-        )}
-        <p class="ed-field-help">{modelsNote}</p>
+        <select
+          id="ed-model"
+          class="ed-select"
+          data-testid="model-select"
+          value={settings.model}
+          onChange={(e) => update({ model: (e.target as HTMLSelectElement).value })}
+        >
+          {MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+              {m.id === DEFAULT_SETTINGS.model ? '  (default)' : ''}
+            </option>
+          ))}
+        </select>
+        <p class="ed-field-help">Writes your digests. The Ask tab has its own model switch.</p>
       </div>
 
       <div class="ed-field">
