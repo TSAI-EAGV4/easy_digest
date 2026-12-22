@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+  DEFAULT_SETTINGS,
   MAX_LEVEL,
   MIN_LEVEL,
   POINT_MIN_LEVEL,
@@ -9,6 +10,7 @@ import {
   type Digest,
   type Level,
   type PageInput,
+  type PageLink,
   type ThemeChoice,
 } from '../shared/types';
 import {
@@ -23,6 +25,7 @@ import {
 import { clampLevel } from '../shared/util';
 import { send } from '../shared/messages';
 import type { Api } from './api';
+import { Ask, type AskState, type Incoming } from './Ask';
 import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
 import { Point } from './Point';
 import { Settings } from './Settings';
@@ -31,6 +34,8 @@ import { levelLabel, ZoomControl } from './Zoom';
 /** What the overlay needs from the page it is shown on. */
 export interface PageHost {
   extract(): PageInput;
+  /** The page's links, for the Ask agent. */
+  links(): PageLink[];
   canLocate(quote: string): boolean;
   jump(quote: string): boolean;
   clearHighlight(): void;
@@ -91,7 +96,12 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   const [pending, setPending] = useState<Record<string, true>>({});
   const [deepErrors, setDeepErrors] = useState<Record<string, AppError>>({});
   const [error, setError] = useState<AppError | null>(null);
-  const [view, setView] = useState<'digest' | 'settings'>('digest');
+  const [view, setView] = useState<'digest' | 'settings' | 'ask'>('digest');
+  const [askState, setAskState] = useState<AskState>({ model: DEFAULT_SETTINGS.askModel, turns: [], history: [] });
+  const [incoming, setIncoming] = useState<Incoming | null>(null);
+  /** The selection popover: the selected text and where to show it (panel coordinates). */
+  const [popover, setPopover] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [popoverDraft, setPopoverDraft] = useState('');
   const [peek, setPeek] = useState(false);
   const [closing, setClosing] = useState(false);
   const [found, setFound] = useState<Record<string, boolean>>({});
@@ -202,7 +212,10 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     run(false);
     rootRef.current?.focus();
     send({ type: 'getSettings' })
-      .then((v) => setThemeChoice(v.settings.theme ?? 'auto'))
+      .then((v) => {
+        setThemeChoice(v.settings.theme ?? 'auto');
+        setAskState((s) => ({ ...s, model: v.settings.askModel ?? s.model }));
+      })
       .catch(() => {});
     return () => stopStream.current();
   }, []);
@@ -309,6 +322,49 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     rootRef.current?.focus();
   }
 
+  // ---------- Ask ----------
+
+  /** Switching model starts a new chat: each provider's replies only replay on that provider. */
+  async function changeAskModel(model: string) {
+    setAskState({ model, turns: [], history: [] });
+    try {
+      const v = await send({ type: 'getSettings' });
+      await send({ type: 'saveSettings', settings: { ...v.settings, askModel: model } });
+    } catch {
+      // Not saved; the choice still applies until the overlay closes.
+    }
+  }
+
+  /** Text selected in the digest opens a small "ask about this" popover next to it. */
+  function onSelectText() {
+    window.setTimeout(() => {
+      const root = rootRef.current?.getRootNode() as (ShadowRoot & { getSelection?: () => Selection | null }) | undefined;
+      const sel = root?.getSelection?.() ?? document.getSelection();
+      const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
+      if (!sel || !sel.rangeCount || text.length < 2) {
+        setPopover(null);
+        return;
+      }
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      const panel = panelRef.current!.getBoundingClientRect();
+      const x = Math.min(Math.max(r.left - panel.left, 12), panel.width - 332);
+      setPopover({ text: text.slice(0, 1500), x, y: r.bottom - panel.top + 8 });
+      setPopoverDraft('');
+    }, 0);
+  }
+
+  function askFromPopover() {
+    if (!popover || !popoverDraft.trim()) return;
+    setIncoming({ id: Date.now(), question: popoverDraft.trim(), selected: popover.text });
+    setPopover(null);
+    setView('ask');
+  }
+
+  function showOnPage(quote: string) {
+    if (host.jump(quote)) setPeek(true);
+    else showToast("Couldn't locate that on the page");
+  }
+
   function jump(id: string, quote: string) {
     if (host.jump(quote)) {
       setPeek(true);
@@ -331,8 +387,8 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   }
 
   // Latest state for the native listeners below (registered once).
-  const latest = useRef({ global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target });
-  latest.current = { global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target };
+  const latest = useRef({ global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover });
+  latest.current = { global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover };
 
   useEffect(() => registerClose(() => latest.current.close()), []);
 
@@ -424,6 +480,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (L.peek) L.unpeek();
+        else if (L.popover) setPopover(null);
         else L.close();
         return;
       }
@@ -561,8 +618,38 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
               <Mark />
               EasyDigest
             </span>
-            <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
-            <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
+            <div class="ed-tabs" role="tablist" aria-label="View">
+              <button
+                role="tab"
+                data-testid="tab-digest"
+                aria-selected={view !== 'ask'}
+                onClick={() => {
+                  setThemePreview(null);
+                  setView('digest');
+                }}
+              >
+                Digest
+              </button>
+              <button
+                role="tab"
+                data-testid="tab-ask"
+                aria-selected={view === 'ask'}
+                onClick={() => {
+                  setThemePreview(null);
+                  setPopover(null);
+                  setView('ask');
+                }}
+              >
+                Ask
+              </button>
+            </div>
+            <span class="ed-spacer" />
+            {view !== 'ask' && (
+              <>
+                <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
+                <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
+              </>
+            )}
             <span class="ed-sep" />
             <button
               class="ed-icon-btn"
@@ -584,7 +671,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           <h1 class="ed-title" title={title}>
             {title}
           </h1>
-          <div class="ed-meta">
+          <div class="ed-meta" hidden={view === 'ask'}>
             {page?.siteName && <span>{page.siteName}</span>}
             {status === 'ready' && data && (
               <>
@@ -613,6 +700,9 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           data-testid="body"
           onPointerMove={ready ? onPointerMove : undefined}
           onPointerLeave={() => setTarget(null)}
+          onMouseUp={view === 'digest' && (status === 'ready' || status === 'streaming') ? onSelectText : undefined}
+          onScroll={popover ? () => setPopover(null) : undefined}
+          hidden={view === 'ask'}
         >
           {view === 'settings' ? (
             <div class="ed-content">
@@ -720,6 +810,48 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           ) : null}
         </div>
 
+        <div class="ed-ask-wrap" hidden={view !== 'ask'}>
+          <Ask
+            api={api}
+            page={page}
+            links={() => host.links()}
+            state={askState}
+            setState={setAskState}
+            incoming={incoming}
+            highlight={(q) => host.jump(q)}
+            showOnPage={showOnPage}
+            onModelChange={changeAskModel}
+          />
+        </div>
+
+        {popover && view === 'digest' && (
+          <form
+            class="ed-popover"
+            data-testid="ask-popover"
+            style={{ left: `${popover.x}px`, top: `${popover.y}px` }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              askFromPopover();
+            }}
+          >
+            <div class="ed-popover-quote" title={popover.text}>
+              About “{popover.text}”
+            </div>
+            <input
+              class="ed-input"
+              data-testid="ask-popover-input"
+              placeholder="Ask about the selected text…"
+              value={popoverDraft}
+              ref={(el) => el?.focus({ preventScroll: true })}
+              onInput={(e) => setPopoverDraft((e.target as HTMLInputElement).value)}
+            />
+            <button class="ed-btn is-primary is-small" type="submit" data-testid="ask-popover-send" disabled={!popoverDraft.trim()}>
+              Ask
+            </button>
+          </form>
+        )}
+
         {ready && (
           <div class={`ed-guide${zoomKey ? ' is-active' : ''}`} data-testid="zoom-guide" aria-live="polite">
             <IconZoom />
@@ -762,7 +894,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
 
       {peek && (
         <button class="ed-peek-pill" data-testid="back-to-digest" onClick={unpeek}>
-          <IconBack /> Back to digest
+          <IconBack /> Back to {view === 'ask' ? 'Ask' : 'digest'}
         </button>
       )}
     </div>

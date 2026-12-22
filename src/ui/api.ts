@@ -1,16 +1,20 @@
 // The data source behind the overlay. The real implementation talks to the
 // background worker; the sample implementation serves a hand-written digest.
 
+import type { Msg } from '../background/llm/types';
 import type {
   AppError,
+  AskAnswer,
+  AskStep,
   DeepLevel,
   DeepResult,
   Digest,
   DigestResponse,
   PageInput,
+  PageLink,
   Result,
 } from '../shared/types';
-import { DIGEST_PORT, send, type DigestPortIn, type DigestPortOut } from '../shared/messages';
+import { ASK_PORT, DIGEST_PORT, send, type AskPortIn, type AskPortOut, type DigestPortIn, type DigestPortOut } from '../shared/messages';
 import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../shared/sample';
 
 export interface DigestStream {
@@ -24,7 +28,27 @@ export interface DigestStream {
   onError(error: AppError): void;
 }
 
+export interface AskRequest {
+  question: string;
+  selected: string;
+  page: PageInput;
+  links: PageLink[];
+  model: string;
+  /** The chat so far, as returned with the last answer. */
+  history: Msg[];
+}
+
+export interface AskStream {
+  onStep(step: AskStep): void;
+  /** The agent wants this passage highlighted; return whether it was found. */
+  onHighlight(quote: string): boolean;
+  onAnswer(answer: AskAnswer, history: Msg[], usage: { input: number; cached: number; output: number }): void;
+  onError(error: AppError): void;
+}
+
 export interface Api {
+  /** Asks the agent a question; returns a function that stops it. */
+  ask(req: AskRequest, stream: AskStream): () => void;
   /** Starts a digest; returns a function that stops listening. */
   digest(page: PageInput, force: boolean, stream: DigestStream): () => void;
   levels(page: PageInput, digest: Digest): Promise<Result<Digest>>;
@@ -95,6 +119,41 @@ export const backgroundApi: Api = {
       }
     };
   },
+  ask(req, s) {
+    let done = false;
+    let port: chrome.runtime.Port;
+    try {
+      port = chrome.runtime.connect({ name: ASK_PORT });
+    } catch (e) {
+      s.onError(lostConnection(e));
+      return () => {};
+    }
+    const finish = () => {
+      done = true;
+      port.disconnect();
+    };
+    port.onMessage.addListener((m: AskPortOut) => {
+      if (done) return;
+      if (m.type === 'step') s.onStep(m.step);
+      else if (m.type === 'highlight') {
+        port.postMessage({ type: 'highlighted', id: m.id, ok: s.onHighlight(m.quote) } satisfies AskPortIn);
+      } else if (m.type === 'answer') {
+        finish();
+        s.onAnswer(m.answer, m.history, m.usage);
+      } else {
+        finish();
+        s.onError(m.error);
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (!done) s.onError(lostConnection(chrome.runtime.lastError?.message));
+      done = true;
+    });
+    port.postMessage({ type: 'ask', ...req } satisfies AskPortIn);
+    return () => {
+      if (!done) finish();
+    };
+  },
   async levels(page, digest) {
     try {
       return await send({ type: 'levels', page, digest });
@@ -115,6 +174,31 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Offline preview: sample digest streamed in, fake latency, generated deep levels. */
 export const sampleApi: Api = {
+  ask(req, s) {
+    let stopped = false;
+    (async () => {
+      const args = { query: req.selected || req.question, max_results: 3 };
+      s.onStep({ type: 'thinking', step: 1 });
+      await wait(500);
+      if (stopped) return;
+      s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, output: 0 } });
+      s.onStep({ type: 'tool', step: 1, id: 'c1', name: 'search_page', args, result: { ok: true, data: { matches: [] } }, ms: 3 });
+      await wait(500);
+      if (stopped) return;
+      s.onAnswer(
+        {
+          title: 'Sample answer',
+          sections: [{ heading: 'Offline preview', body: 'This is sample data.\n- Ask works with the real extension.' }],
+          sources: [],
+          from_page: true,
+          follow_ups: ['What else does the page say?'],
+        },
+        req.history,
+        { input: 0, cached: 0, output: 0 },
+      );
+    })();
+    return () => (stopped = true);
+  },
   digest(_page, _force, s) {
     let stopped = false;
     (async () => {

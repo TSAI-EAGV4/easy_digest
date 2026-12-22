@@ -1,0 +1,79 @@
+// End-to-end: the Ask agent, with the real model and tools.
+// Select text in the digest → popover → Ask tab shows the reasoning chain and the answer.
+
+import { expect, test } from '@playwright/test';
+import { FIXTURES, launch, overlay, toggle } from './helpers';
+
+const READY = 120_000;
+
+test('ask about selected text: popover, reasoning steps, answer, follow-up, new chat', async () => {
+  const { context, sw } = await launch();
+  const page = await context.newPage();
+  await page.goto(`${FIXTURES}/article.html`);
+  await toggle(sw, page);
+  const ov = overlay(page);
+  await expect(ov).toHaveAttribute('data-status', 'ready', { timeout: READY });
+
+  // Select the first words of the overview: the popover opens next to them.
+  const overview = page.getByTestId('overview');
+  const box = (await overview.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + Math.min(260, box.width - 4), box.y + 8, { steps: 8 });
+  await page.mouse.up();
+  const popover = page.getByTestId('ask-popover');
+  await expect(popover).toBeVisible();
+
+  // Esc closes only the popover, not the overlay.
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await expect(ov).toBeVisible();
+
+  await page.mouse.move(box.x + 2, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + Math.min(260, box.width - 4), box.y + 8, { steps: 8 });
+  await page.mouse.up();
+  await page.getByTestId('ask-popover-input').fill('What does the page say about this? Show me the key line.');
+  await page.keyboard.press('Enter');
+
+  // The Ask tab opens with the question and the live reasoning chain.
+  await expect(page.getByTestId('ask')).toBeVisible();
+  await expect(page.getByTestId('tab-ask')).toHaveAttribute('aria-selected', 'true');
+  const turn = page.getByTestId('ask-turn').first();
+  await expect(turn.locator('blockquote')).not.toBeEmpty();
+  await expect(turn.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+  await expect(turn.getByTestId('ask-error')).toHaveCount(0);
+
+  // At least one page tool ran, and give_answer ended the loop.
+  const tools = await turn.getByTestId('ask-step').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool')));
+  console.log('tools:', tools.join(', '));
+  expect(tools).toContain('search_page');
+  expect(tools[tools.length - 1]).toBe('give_answer');
+
+  // A step expands to show its JSON arguments and result.
+  await turn.getByTestId('ask-step').first().locator('summary').click();
+  await expect(turn.locator('.ed-step-io pre').first()).toContainText('"query"');
+
+  // A typed follow-up keeps the chat (the history goes with it).
+  await page.getByTestId('ask-input').fill('Summarize that in one sentence.');
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('ask-turn')).toHaveCount(2);
+  await expect(page.getByTestId('ask-turn').nth(1).getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+
+  // The log downloads as JSON with the conversation and every step.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('ask-download').click()]);
+  const log = JSON.parse(await (await download.createReadStream()).toArray().then((b) => Buffer.concat(b).toString()));
+  expect(log.turns).toHaveLength(2);
+  expect(log.conversation.length).toBeGreaterThan(4);
+  expect(log.conversation[0].role).toBe('user');
+  expect(JSON.parse(log.conversation[0].content)).toHaveProperty('selected_text');
+
+  // Back to the digest and again to Ask: the chat is kept. New chat clears it.
+  await page.getByTestId('tab-digest').click();
+  await expect(page.getByTestId('overview')).toBeVisible();
+  await page.getByTestId('tab-ask').click();
+  await expect(page.getByTestId('ask-turn')).toHaveCount(2);
+  await page.getByTestId('ask-new').click();
+  await expect(page.getByTestId('ask-turn')).toHaveCount(0);
+  await context.close();
+});
