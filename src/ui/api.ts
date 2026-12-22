@@ -181,7 +181,7 @@ export const sampleApi: Api = {
       s.onStep({ type: 'thinking', step: 1 });
       await wait(500);
       if (stopped) return;
-      s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, output: 0 } });
+      s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, output: 0 }, exchange: { endpoint: 'sample', request: { messages: [{ role: 'user', content: req.question }] }, response: null } });
       s.onStep({ type: 'tool', step: 1, id: 'c1', name: 'search_page', args, result: { ok: true, data: { matches: [] } }, ms: 3 });
       await wait(500);
       if (stopped) return;

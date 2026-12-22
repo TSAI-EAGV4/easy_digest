@@ -1,5 +1,5 @@
 // Runs the Ask agent from the command line on a few example questions and saves the
-// full LLM logs (the JSON conversation, every tool call and result, the answer) to logs/.
+// full LLM logs (every exact request and response, every tool call and result, the answer) to logs/.
 //
 //   npm run agent                              # all examples, gpt-6-luna and claude-haiku-5-5
 //   npm run agent -- --models gpt-6-luna       # one model
@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import { runAgent } from '../src/background/agent';
 import type { Msg } from '../src/background/llm/types';
 import type { ToolContext } from '../src/background/tools';
+import { readRequest, readResponse, type Entry } from '../src/shared/exchange';
 import { isClaude, type AskStep, type PageInput, type PageLink } from '../src/shared/types';
 import { normalizeForMatch } from '../src/shared/util';
 
@@ -103,6 +104,10 @@ const short = (v: unknown, n = 160) => {
   return s.length > n ? s.slice(0, n) + '…' : s;
 };
 
+/** A collapsible block with messages as JSON. */
+const details = (title: string, entries: Entry[]) =>
+  ['', `<details><summary>${title}</summary>`, '', '```json', ...entries.map((e) => short(JSON.stringify({ type: e.kind, name: e.name, content: e.body }, null, 2), 1500)), '```', '', '</details>', ''].join('\n');
+
 function markdown(model: string, ex: Example, steps: AskStep[], answer: any, error: string | null, ms: number, cost: number): string {
   const lines = [
     `# ${model} · ${new URL(ex.url).hostname}`,
@@ -115,10 +120,18 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
     '',
     '## Reasoning chain',
     '',
+    'Every request carries the system prompt, the tools and the whole conversation so far. Only what is new in each',
+    'request is listed here; the `.json` file next to this one has every request and response in full (`steps[].exchange`).',
   ];
+  let sent = 0;
   for (const s of steps) {
     if (s.type === 'model') {
-      lines.push('', `**Step ${s.step} · model** (${(s.ms / 1000).toFixed(1)} s)${s.text ? `: ${short(s.text, 300)}` : ''}`);
+      lines.push('', `**Step ${s.step} · model** (${(s.ms / 1000).toFixed(1)} s)${s.error ? `: failed, ${s.error}` : ''}`);
+      const req = readRequest(s.exchange.request ?? {});
+      const added = req.entries.filter((e) => e.index >= sent);
+      lines.push(details(`Request: system prompt + ${req.tools.length} tools + ${req.count} message(s), ${req.count - sent} new · ${s.usage.input} tokens in`, added));
+      lines.push(details(`Response · ${s.usage.output} tokens out`, readResponse(s.exchange.response)));
+      sent = req.count;
     } else if (s.type === 'tool') {
       lines.push(`- \`${s.name}\` ${short(s.args, 200)}`);
       lines.push(`  → ${s.result.ok ? 'ok' : 'error'}: ${short(s.result.ok ? s.result.data : { error: s.result.error, hint: s.result.hint }, 300)}`);

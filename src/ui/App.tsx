@@ -841,6 +841,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
             highlight={(q) => host.jump(q)}
             showOnPage={showOnPage}
             onModelChange={changeAskModel}
+            copy={async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard")}
           />
         </div>
 

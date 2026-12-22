@@ -41,23 +41,23 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     ...(effort ? { effort } : {}),
     ...(req.format && !tools.length ? { format: jsonSchemaOutputFormat(req.format.schema as any) } : {}),
   };
+  const payload = {
+    model: req.model,
+    max_tokens: 32_000,
+    system: req.system,
+    messages: toMessages(req.messages),
+    ...(opt.effort === 'none' ? { thinking: { type: 'disabled' as const } } : {}),
+    ...(Object.keys(output_config).length ? { output_config } : {}),
+    ...(tools.length
+      ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema })) }
+      : {}),
+  };
+  if (req.trace) Object.assign(req.trace, { endpoint: `POST ${ANTHROPIC_API}/v1/messages`, request: { ...payload, stream: true } });
   try {
-    const stream = client(req.apiKey).messages.stream(
-      {
-        model: req.model,
-        max_tokens: 32_000,
-        system: req.system,
-        messages: toMessages(req.messages),
-        ...(opt.effort === 'none' ? { thinking: { type: 'disabled' as const } } : {}),
-        ...(Object.keys(output_config).length ? { output_config } : {}),
-        ...(tools.length
-          ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema })) }
-          : {}),
-      },
-      { signal: req.signal },
-    );
+    const stream = client(req.apiKey).messages.stream(payload, { signal: req.signal });
     stream.on('text', (_delta, snapshot) => req.onText?.(snapshot));
     const msg = await stream.finalMessage();
+    if (req.trace) req.trace.response = msg;
 
     if (msg.stop_reason === 'max_tokens') return { kind: 'incomplete' };
     if (msg.stop_reason === 'refusal') return { kind: 'refused' };
@@ -80,6 +80,7 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     if (e instanceof Anthropic.APIConnectionError) return { kind: 'network' };
     if (e instanceof Anthropic.APIError) {
       const body = e.error as { error?: { type?: string; message?: string } } | undefined;
+      if (req.trace) req.trace.response = { status: e.status, ...body };
       return { kind: 'http', status: e.status ?? 0, code: body?.error?.type ?? '', message: body?.error?.message ?? e.message };
     }
     throw e;

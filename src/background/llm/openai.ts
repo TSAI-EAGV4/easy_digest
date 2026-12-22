@@ -71,34 +71,38 @@ function toMessage(response: any, streamed: string): TurnResult {
 export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
   const { opt } = req;
   const tools = req.tools ?? [];
-  const res = await fetch(`${OPENAI_API}/responses`, {
+  const payload = {
+    model: req.model,
+    ...(opt.effort ? { reasoning: { effort: opt.effort } } : {}),
+    ...(opt.priority ? { service_tier: 'priority' } : {}),
+    input: toInput(req.system, req.messages),
+    ...(tools.length
+      ? {
+          tools: tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: true })),
+          // Nothing is stored server-side, so hidden reasoning comes back encrypted and is replayed.
+          include: ['reasoning.encrypted_content'],
+        }
+      : {}),
+    text: {
+      ...(req.format ? { format: { type: 'json_schema', name: req.format.name, strict: true, schema: req.format.schema } } : {}),
+      ...(opt.verbosity ? { verbosity: opt.verbosity } : {}),
+    },
+    max_output_tokens: 32_000,
+    store: false,
+    stream: true,
+  };
+  const url = `${OPENAI_API}/responses`;
+  if (req.trace) Object.assign(req.trace, { endpoint: `POST ${url}`, request: payload });
+  const res = await fetch(url, {
     method: 'POST',
     signal: req.signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${req.apiKey}` },
-    body: JSON.stringify({
-      model: req.model,
-      ...(opt.effort ? { reasoning: { effort: opt.effort } } : {}),
-      ...(opt.priority ? { service_tier: 'priority' } : {}),
-      input: toInput(req.system, req.messages),
-      ...(tools.length
-        ? {
-            tools: tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: true })),
-            // Nothing is stored server-side, so hidden reasoning comes back encrypted and is replayed.
-            include: ['reasoning.encrypted_content'],
-          }
-        : {}),
-      text: {
-        ...(req.format ? { format: { type: 'json_schema', name: req.format.name, strict: true, schema: req.format.schema } } : {}),
-        ...(opt.verbosity ? { verbosity: opt.verbosity } : {}),
-      },
-      max_output_tokens: 32_000,
-      store: false,
-      stream: true,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => ({}));
+    if (req.trace) req.trace.response = { status: res.status, ...body };
     return { kind: 'http', status: res.status, code: body?.error?.code ?? '', message: body?.error?.message ?? '' };
   }
 
@@ -124,6 +128,7 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
       } catch {
         continue;
       }
+      if (req.trace && /^response\.(completed|incomplete|failed)$|^error$/.test(ev.type)) req.trace.response = ev.response ?? ev;
       switch (ev.type) {
         case 'response.output_text.delta':
           streamed += ev.delta ?? '';

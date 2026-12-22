@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Msg } from '../background/llm/types';
 import { MODELS, type AppError, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import type { Api } from './api';
+import { Inspector, lastMessageCount } from './Inspector';
 
 export interface Turn {
   question: string;
@@ -203,9 +204,12 @@ export function Ask(props: {
   /** Show a highlighted quote: hide the panel and jump to it. */
   showOnPage: (quote: string) => void;
   onModelChange: (model: string) => void;
+  copy: (text: string) => void;
 }) {
   const { state, setState } = props;
   const [draft, setDraft] = useState('');
+  /** "Behind the scenes": show the model calls instead of the answers. */
+  const [behind, setBehind] = useState(false);
   const stop = useRef<() => void>(() => {});
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -221,6 +225,11 @@ export function Ask(props: {
   useEffect(() => {
     listRef.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [state.turns]);
+
+  // Switching view starts at the top of the latest question.
+  useEffect(() => {
+    listRef.current?.lastElementChild?.scrollIntoView({ block: 'start' });
+  }, [behind]);
 
   const updateLast = (fn: (t: Turn) => Turn) =>
     setState((s) => ({ ...s, turns: s.turns.map((t, i) => (i === s.turns.length - 1 ? fn(t) : t)) }));
@@ -259,7 +268,7 @@ export function Ask(props: {
       model: state.model,
       page: props.page ? { title: props.page.title, url: props.page.url, words: props.page.wordCount } : null,
       turns: state.turns.map(({ question, selected, steps, answer, error, seconds }) => ({ question, selected, seconds, steps, answer, error })),
-      // The JSON conversation as the model saw it (without each provider's encrypted reasoning).
+      // The conversation in our own format; each step's `exchange` has the exact request and response.
       conversation: state.history.map((m) => (m.role === 'assistant' ? { role: m.role, text: m.text, calls: m.calls } : m)),
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' }));
@@ -287,7 +296,6 @@ export function Ask(props: {
             </option>
           ))}
         </select>
-        <span class="ed-ask-effort">medium reasoning</span>
         <span class="ed-spacer" />
         <button class="ed-btn is-small" data-testid="ask-download" disabled={!state.turns.length} onClick={downloadLog}>
           Download log
@@ -295,6 +303,17 @@ export function Ask(props: {
         <button class="ed-btn is-small" data-testid="ask-new" disabled={!state.turns.length} onClick={newChat}>
           New chat
         </button>
+      </div>
+      <div class="ed-ask-view">
+        <div class="ed-tabs" role="tablist" aria-label="What to show">
+          <button role="tab" data-testid="view-answer" aria-selected={!behind} onClick={() => setBehind(false)}>
+            Answer
+          </button>
+          <button role="tab" data-testid="view-behind" aria-selected={behind} onClick={() => setBehind(true)}>
+            Behind the scenes
+          </button>
+        </div>
+        <span class="ed-ask-effort">{behind ? 'Every request, response and tool run' : 'Medium reasoning'}</span>
       </div>
 
       <div class="ed-ask-list" ref={listRef}>
@@ -318,8 +337,18 @@ export function Ask(props: {
               {t.selected && <blockquote>{t.selected}</blockquote>}
               {t.question}
             </div>
-            {(t.steps.length > 0 || t.running) && <Steps turn={t} onShow={props.showOnPage} />}
-            {t.answer && <Answer answer={t.answer} onAsk={(q) => ask(q)} />}
+            {behind ? (
+              <Inspector
+                steps={t.steps}
+                before={i > 0 ? lastMessageCount(state.turns[i - 1].steps) : 0}
+                running={t.running}
+                copy={props.copy}
+                toolLine={resultSummary}
+              />
+            ) : (
+              (t.steps.length > 0 || t.running) && <Steps turn={t} onShow={props.showOnPage} />
+            )}
+            {t.answer && !behind && <Answer answer={t.answer} onAsk={(q) => ask(q)} />}
             {t.error && (
               <div class="ed-ask-error" role="alert" data-testid="ask-error">
                 {t.error.message}

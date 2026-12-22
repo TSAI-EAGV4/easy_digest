@@ -2,6 +2,7 @@
 // and the Ask agent) speaks this format; each provider file (openai.ts, anthropic.ts)
 // only translates it to and from its own API.
 
+import type { Exchange } from '../../shared/exchange';
 import type { Effort } from '../../shared/types';
 
 /** 'none' = no reasoning at all; used for the fast first view. */
@@ -73,6 +74,8 @@ export interface TurnRequest {
   signal: AbortSignal;
   /** Called with all text of this turn received so far, as the model writes it. */
   onText?: (soFar: string) => void;
+  /** When passed, filled in with the exact request body and the raw reply. */
+  trace?: Exchange;
 }
 
 export type TurnResult =

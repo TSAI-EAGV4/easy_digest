@@ -8,6 +8,7 @@
 // argument of give_answer, validated against its schema.
 
 import { ASK_EFFORT, type AppError, type AskAnswer, type AskStep, type PageInput, type Result } from '../shared/types';
+import { shortenHidden, type Exchange } from '../shared/exchange';
 import { validate, type Schema } from '../shared/validate';
 import { classify, fail, missingKey, relaxOptions, sendTurn } from './llm/harness';
 import { addUsage, noUsage, type Msg, type Options, type ToolResult, type ToolSpec, type Usage } from './llm/types';
@@ -121,12 +122,26 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
       messages.push({ role: 'user', content: json({ note: 'Step limit reached. Call give_answer now with what you have.' }) });
     }
     onStep({ type: 'thinking', step });
-    const started = Date.now();
-    let r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt });
+    const callModel = async () => {
+      const started = Date.now();
+      const trace: Exchange = { endpoint: '', request: null, response: null };
+      const r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt, trace });
+      const done = r.kind === 'done';
+      onStep({
+        type: 'model',
+        step,
+        text: done ? r.message.text : '',
+        calls: done ? r.message.calls : [],
+        ms: Date.now() - started,
+        usage: done ? r.usage : noUsage(),
+        exchange: shortenHidden(trace),
+        ...(done ? {} : { error: r.kind === 'http' ? `HTTP ${r.status}: ${r.message}` : r.kind }),
+      });
+      return r;
+    };
+    let r = await callModel();
     // A model may reject an optional setting: switch it off and retry this step.
-    while (r.kind === 'http' && r.status === 400 && relaxOptions(opt, r.message)) {
-      r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt });
-    }
+    while (r.kind === 'http' && r.status === 400 && relaxOptions(opt, r.message)) r = await callModel();
     if (r.kind === 'http') return classify(r.status, r.code, r.message, input.model);
     if (r.kind === 'timeout') return fail('timeout', 'The model took too long to reply. Try again.');
     if (r.kind === 'network') return fail('network', 'Check your internet connection and try again.');
@@ -136,7 +151,6 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
     addUsage(usage, r.usage);
     const reply = r.message;
     messages.push(reply);
-    onStep({ type: 'model', step, text: reply.text, calls: reply.calls.map((c) => ({ id: c.id, name: c.name, args: c.args })), ms: Date.now() - started, usage: r.usage });
 
     if (!reply.calls.length) {
       // The model wrote plain text instead of calling a tool: ask once for give_answer.

@@ -397,19 +397,24 @@ translate them to the Responses API (`function_call` / `function_call_output`, r
 thinking blocks replayed unchanged). `harness.ts` holds everything shared: timeout, keep-alive, retries
 without options a model rejects, error messages, and the validated JSON call the digest uses.
 
-**UI.** Model switch, "medium reasoning", Download log (JSON: steps, answers and the conversation without
-encrypted reasoning) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
+**UI.** Model switch, Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
 Shift+Enter new line). Each answer shows a collapsible reasoning list (one line per tool call, click for the
 JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while switching tabs.
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
-writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–17 s, model cost $0.0004–$0.0024 per
+writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–11 s, model cost $0.0004–$0.0024 per
 question, plus Exa ($0.007 per search, $0.001 per page read).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
 (full history each turn, reasoning replay, invalid answer retried, nudge, step limit) and on Claude
 (`tool_use` / `tool_result`). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
 and an answer → step JSON → follow-up with history → log download → tabs keep the chat → New chat.
+
+**Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
+it as `exchange` (keys are in headers, so never included; encrypted reasoning is shortened). `src/shared/exchange.ts`
+reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it: one card per LLM call with Request,
+Response and Tool run rows, and messages added since the previous call marked "new". Failed calls are shown too.
+Tests: `tests/unit/exchange.test.ts`, `tests/e2e/ask.spec.ts` (OpenAI) and `tests/e2e/behind.spec.ts` (Claude).
 
 ## 18. PDFs and YouTube
 

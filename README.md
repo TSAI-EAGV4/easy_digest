@@ -79,8 +79,23 @@ answer while you watch:
 - ask follow-ups in the same chat: the model gets the whole conversation again
 - switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5, both at medium reasoning);
   switching starts a new chat
-- **Download log** saves the chat as JSON: every step, tool call and result, the answers and the
-  conversation exactly as the model saw it
+- **Download log** saves the chat as JSON: every exact request and response, every tool call and result, and
+  the answers
+
+### Behind the scenes
+
+The **Answer | Behind the scenes** switch at the top of the Ask tab changes the whole chat between the normal
+answers and what really happened, at any time, even while the agent is working. Each LLM call is one card:
+
+| Row | What it shows when opened |
+|---|---|
+| **Request** | The endpoint, settings, system prompt, tool schemas and the conversation so far. Messages added since the previous call are marked **new**, so you can see the full history being sent again each time |
+| **Response** | What the model decided: its text and the tool calls with their arguments |
+| **Tool run** | The input from the model and the output that goes back to it, with the time it took |
+
+Request and Response each switch between **Readable** and **Exact JSON** (the body sent to or received from OpenAI
+or Anthropic), with a **Copy JSON** button. API keys travel in a header, so they are never in this JSON. The
+models' private reasoning only comes back encrypted, so those long strings are shortened and labelled.
 
 ### The agent loop
 
@@ -139,22 +154,21 @@ Its key stays in the background worker like the model keys.
 ### Examples and logs
 
 `npm run agent` runs these questions on real pages with both models, using the extension's own loop and
-tools, and writes the full LLM logs to [`logs/`](logs/): a `.json` file (the JSON conversation, every tool
-call with its arguments and result, timing, tokens, cost) and a readable `.md` transcript per run.
+tools, and writes the full LLM logs to [`logs/`](logs/): a `.json` file (every exact request and response, every
+tool call with its arguments and result, timing, tokens, cost) and a readable `.md` transcript per run.
 
 | # | Page · question | Model | Tools used, in order | Time | Model cost | Log |
 |---|---|---|---|---|---|---|
-| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page ×2, web_search ×4, read_url ×3, highlight_on_page, give_answer | 17.4 s | $0.0024 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 9.8 s | $0.0023 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
-| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Show me the key line.* | GPT-6 Luna | search_page, highlight_on_page, give_answer | 2.2 s | $0.0004 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, highlight_on_page, give_answer | 3.8 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
-| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links ×2, read_url, highlight_on_page, give_answer | 10.4 s | $0.0011 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, highlight_on_page, give_answer | 8.4 s | $0.0016 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
-| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page ×2, web_search, read_url ×2, give_answer | 9.6 s | $0.0012 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.7 s | $0.0016 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
+| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url, give_answer | 8.1 s | $0.0012 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.0 s | $0.0024 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
+| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Show me the key line.* | GPT-6 Luna | search_page, highlight_on_page, give_answer | 1.9 s | $0.0004 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, highlight_on_page, give_answer | 3.5 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
+| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, highlight_on_page, give_answer | 5.9 s | $0.0008 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, highlight_on_page, give_answer | 7.6 s | $0.0016 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
+| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page ×2, web_search, give_answer | 6.6 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search, read_url, give_answer | 10.7 s | $0.0024 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
 
-Every run answered, and every tool was used. Web search adds up to about $0.03 per question (example 1 on
-GPT-6 Luna, which checked the most sources). `highlight_on_page` only checks the quote in these logs, as
+Every run answered, and every tool was used. Web search and page reads add up to about $0.015 per question. `highlight_on_page` only checks the quote in these logs, as
 there is no page to scroll outside the browser.
 
 ## Setup

@@ -60,10 +60,34 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await expect(page.getByTestId('ask-turn')).toHaveCount(2);
   await expect(page.getByTestId('ask-turn').nth(1).getByTestId('ask-answer')).toBeVisible({ timeout: READY });
 
+  // Behind the scenes: one click shows every model call; one click goes back.
+  await page.getByTestId('view-behind').click();
+  await expect(page.getByTestId('ask-answer')).toHaveCount(0);
+  const calls = turn.getByTestId('llm-call');
+  expect(await calls.count()).toBeGreaterThan(1);
+  await calls.nth(1).getByTestId('call-request').first().locator('button').first().click();
+  // The second request carries the whole history: the question, then the new call and result.
+  const entries = calls.nth(1).getByTestId('entry');
+  await expect(entries.first()).toContainText('selected_text');
+  await expect(entries.first()).not.toHaveClass(/is-new/);
+  await expect(entries.last()).toHaveClass(/is-new/);
+  await calls.nth(1).getByTestId('raw-json').click();
+  await expect(calls.nth(1).locator('.ed-json')).toContainText('"search_page"');
+  await calls.nth(0).getByTestId('call-response').locator('button').first().click();
+  await expect(calls.nth(0).getByTestId('entry').last()).toContainText('query');
+  await calls.nth(0).getByTestId('call-tool').first().locator('button').first().click();
+  await expect(calls.nth(0).getByTestId('call-tool').first()).toContainText('"matches"');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${process.env.SHOT_NAME ?? 'behind'}.png` });
+  await page.getByTestId('view-answer').click();
+  await expect(turn.getByTestId('ask-answer')).toBeVisible();
+
   // The log downloads as JSON with the conversation and every step.
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('ask-download').click()]);
   const log = JSON.parse(await (await download.createReadStream()).toArray().then((b) => Buffer.concat(b).toString()));
   expect(log.turns).toHaveLength(2);
+  const first = log.turns[0].steps.find((x: any) => x.type === 'model').exchange;
+  expect(JSON.stringify(first.request)).toContain('research assistant');
+  expect(JSON.stringify(first)).not.toMatch(/sk-[\w-]{20}|Bearer/);
   expect(log.conversation.length).toBeGreaterThan(4);
   expect(log.conversation[0].role).toBe('user');
   expect(JSON.parse(log.conversation[0].content)).toHaveProperty('selected_text');

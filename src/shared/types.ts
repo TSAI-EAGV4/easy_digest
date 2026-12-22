@@ -1,6 +1,8 @@
 // Shared data shapes for the background worker, content script and options page.
 // The digest/deep shapes mirror the JSON schemas in ./schema.ts (SPEC §10).
 
+import type { Exchange } from './exchange';
+
 export type Level = -3 | -2 | -1 | 0 | 1 | 2 | 3;
 export const MIN_LEVEL: Level = -3;
 export const MAX_LEVEL: Level = 3;
@@ -213,5 +215,9 @@ export type AskStep =
       calls: Array<{ id: string; name: string; args: unknown }>;
       ms: number;
       usage: { input: number; cached: number; output: number };
+      /** The exact request and response of this model call (encrypted parts shortened). */
+      exchange: Exchange;
+      /** Set when the call failed. */
+      error?: string;
     }
   | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number };
