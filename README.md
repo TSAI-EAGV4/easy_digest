@@ -1,23 +1,73 @@
 # EasyDigest
 
-A Chrome extension that reads any web page and turns it into a calm, **zoomable digest**.
-Zoom out for the gist, zoom in to go deeper — on the whole digest or on a single point.
-
-TSAI EAG V4 · Session 1 assignment, extended in Session 3 with an **Ask** agent that researches questions
-about the page with its own tools. Full design: [SPEC.md](SPEC.md).
+A Chrome extension that turns any web page, PDF or YouTube video into a calm, **zoomable digest**, with an
+**Ask agent** that researches your questions about it.
 
 ![EasyDigest thumbnail](assets/easydigest-thumbnail.png)
 
-## What it does
+- **Digest**: zoom out for the gist, zoom in to go deeper, on the whole page or a single point.
+- **Ask**: an agent searches the page and the web with its own tools, and shows every step it takes.
+- **Side by side**: the page moves over to make room, so you can use both at once.
 
-Click the toolbar icon (or press **Alt+Shift+D**) on any page with text, a PDF or a YouTube
-video. An overlay slides in with:
+[Watch the demo on YouTube](https://youtu.be/HkybRokvkZo) (recorded before the Ask agent was added) ·
+Full design: [SPEC.md](SPEC.md) · TSAI EAG V4, Session 1 assignment, extended in Session 3 (Assignment 3).
 
-- a 1–3 line **overview**
-- a numbered list of **`Heading: one or two lines`** key points
-- a 1–2 line **conclusion**
+## Contents
 
-Then change the depth:
+| Use it | Understand it | Work on it |
+|---|---|---|
+| [Quick start](#quick-start) | [Architecture](#architecture) | [Project layout](#project-layout) |
+| [The digest](#the-digest) | [Workflow: a digest](#workflow-a-digest) | [Tests](#tests) |
+| [The Ask agent](#the-ask-agent) | [Workflow: a question](#workflow-a-question) | [Model benchmark](#model-benchmark) |
+| [Settings](#settings) | [Tools](#tools) | |
+| [Troubleshooting](#troubleshooting) | [Example runs and logs](#example-runs-and-logs) | |
+
+## Quick start
+
+You need Node 20+ and Chrome 120+.
+
+**1. Install**
+
+```bash
+npm install
+```
+
+**2. Add your keys**
+
+```bash
+cp .env.example .env
+```
+
+| Key in `.env` | Used for |
+|---|---|
+| `OPENAI_API_KEY` | GPT-6 Luna, the default model |
+| `ANTHROPIC_API_KEY` | Claude Haiku 5.5, the other model |
+| `EXA_API_KEY` | Web search in Ask ([exa.ai](https://exa.ai)). Without it, Ask answers from the page |
+| `EASYDIGEST_MODEL` | The default model for digests: `gpt-6-luna` or `claude-haiku-5-5` |
+
+**3. Build**
+
+```bash
+npm run build
+```
+
+**4. Load it in Chrome**
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the `dist/` folder.
+3. Pin EasyDigest from the puzzle-piece menu.
+
+**After every rebuild:** click the reload icon on the extension's card, then refresh your open tabs.
+
+> **Never share or commit `dist/`.** The build copies your keys into `dist/background.js`. The folder is
+> git-ignored. You can also leave a model key out of `.env` and paste it in the extension's settings.
+
+## The digest
+
+Click the toolbar icon or press **Alt+Shift+D**. The panel shows a short **overview**, numbered **key points**
+and a **conclusion**. The first text appears in about a second.
+
+### Zoom levels
 
 | Level | View |
 |---|---|
@@ -29,22 +79,19 @@ Then change the depth:
 | +2 | Sub-points, key figures and quotes |
 | +3 | Section-by-section walkthrough |
 
-| Action | How |
+### Controls
+
+| To do this | Do this |
 |---|---|
-| Zoom the whole digest | **+ / −** buttons (top right), the level dots, or the `+` / `-` keys |
-| Zoom one point | Hover it (a box and a − / + toolbar appear), then **pinch**, **Ctrl/⌘ + scroll**, or click − / + |
-| Zoom with the gesture, whole article | Hover outside the points (a dashed "Whole article" box appears), then pinch or Ctrl/⌘ + scroll. Hold Ctrl/⌘ to see which box will zoom |
-| Use the page and the panel together | The page is squeezed into the space left of the panel (70% page, 30% panel). Click, type and scroll in either one |
-| See it on the page | Hover a point → **source** icon. The page scrolls to the passage and highlights it, next to the panel |
-| Make the panel wider | Drag its **left edge** (double-click it to reset). The width is remembered |
-| Close | **✕**, **Esc** (while you are in the panel), or click the toolbar icon again. The page gets its full width back |
+| Zoom the whole digest | **+ / −** buttons, the level dots, or the `+` / `-` keys while you are in the panel |
+| Zoom one point | Hover it, then pinch, **Ctrl/⌘ + scroll**, or click its − / + |
+| See a point on the page | Hover it and click the **source** icon: the page scrolls to the passage and highlights it |
+| Ask about something | Select text in the digest and type in the box that appears |
+| Resize the panel | Drag its left edge; double-click the edge to reset. It starts at 30% of the window, the page gets 70% |
+| Close | **✕**, the toolbar icon, or **Esc** while you are in the panel. The page gets its full width back |
 
-Also: estimated reading time per view, Copy as Markdown, Regenerate, a theme that matches the page
-(light or dark, or forced in settings), and a per-page cache so reopening a page is instant.
-
-**Speed:** the default view streams in as it is written — first text in about 1 s, full view in about
-6–9 s on real pages (3–7 s with priority processing). The zoomed-out levels are written at the same time,
-and each point's +1 detail right after.
+The panel also has reading time, **Copy as Markdown** and **Regenerate**. Digests are saved, so opening the same
+page again is instant.
 
 ### What it can read
 
@@ -54,292 +101,130 @@ and each point's +1 detail right after.
 | PDF, online or on your computer | The text of every page (`pdf.js`, inside the extension) | Its page number, e.g. **p. 7** |
 | YouTube video | Title, channel, full description and the transcript when there is one | Its time, e.g. **4:05** |
 
-The header says what was read ("PDF, 15 pages", "Video transcript"). If nothing can be read, the panel says why.
+<details>
+<summary>Limits and special cases</summary>
 
 - **PDFs on your computer:** turn on **Allow access to file URLs** for EasyDigest in `chrome://extensions` once.
-- **YouTube:** the transcript panel opens and closes by itself for a moment, because that is the only place
-  YouTube makes the transcript available. If YouTube changes that panel, the digest falls back to the description.
-- **YouTube Shorts:** only the title and description are read, as Shorts pages have no transcript panel.
-- **Not supported yet:** scanned or password-protected PDFs, text inside embedded frames, and apps that draw
-  their text as graphics (Google Docs, Figma). In PDFs with widely spaced letters, words can run apart, which
-  makes Ask's page search less reliable.
+- **YouTube:** the transcript panel opens and closes by itself for a moment, because YouTube offers the transcript
+  nowhere else. Without a transcript, the digest uses the description. Shorts have no transcript.
+- **Wide layouts:** a page still sees the full window size, so some sites (YouTube's right-hand column, for example)
+  stay partly under the panel.
+- **Not supported:** scanned or password-protected PDFs, text inside embedded frames, and apps that draw their text
+  as graphics (Google Docs, Figma).
+- **PDFs with widely spaced letters:** words can run together, which makes Ask's page search less reliable.
 
-## Ask: a research agent for the page (Assignment 3)
+</details>
 
-There are three ways to ask:
+## The Ask agent
 
-- **Right-click selected text on any page** → **Ask EasyDigest about “…”**. The Ask tab opens with your selection
-  as a quote. Type a question or click a suggestion; nothing is sent before that. No digest is made until you open
-  the Digest tab, and if the panel is already open, the selection joins the current chat.
-- **Select text in the digest**: a small box appears next to it ("About “…”").
-- Open the **Ask** tab and type.
+### Three ways to ask
 
-An agent then researches the answer while you watch:
+1. **From the page:** select text, right-click, and choose **Ask EasyDigest about "…"**.
+2. **From the digest:** select text and type in the box that appears.
+3. **From the Ask tab:** just type.
 
-- every **model step** and **tool call** appears as it happens, with a one-line result
-  (e.g. *Searched the web "stale-while-revalidate support" · 5 result(s)*); click a step to see its
-  exact JSON arguments and JSON result
-- the **answer** follows as short titled sections with bullets, the **sources** it used (this page and
-  web pages) and at least three **follow-up questions** to click
-- ask follow-ups in the same chat: the model has the whole conversation, though only your new question is sent
-- switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5); switching starts a new chat
-- drag the **Reasoning** slider next to it: low, medium, high, extra high or max. Every new chat starts at medium;
-  higher is more thorough but slower and costs more
-- mix these freely in one chat: ask from the page, then from the digest, then type. A question asked while an answer
-  is still being written waits in the text box; **Stop** ends the running one
-- **New chat** starts fresh; **Previous chats** lists the earlier ones on this page. Open one to read it or continue it
-- **Download log** saves the chat as JSON: every exact request and response, every tool call and result, and
-  the answers
+You can mix all three in the same chat. If an answer is still being written, a question from the digest waits in the
+text box.
 
-**The chat stays while the tab is open.** Close the panel with ✕ or the toolbar icon, or reload the page, and the
-chats are still there; a question that is running finishes while the panel is closed. Each tab and page has its own
-chats. Your copy is kept in memory only and goes away when you close the tab. The model
-providers keep one too, for a limited time: see [Who keeps the conversation](#who-keeps-the-conversation).
+### What you see
+
+- **Every step, live:** each search, page read and result. Click a step for its exact JSON.
+- **The answer:** short sections, the sources used, and at least three follow-up questions to click.
+
+### Controls
+
+| Control | What it does |
+|---|---|
+| **Model** | GPT-6 Luna (default) or Claude Haiku 5.5. Switching starts a new chat |
+| **Reasoning** slider | Low, medium, high, extra high or max. New chats start at medium. Higher is more thorough, slower and costs more |
+| **New chat** | Starts fresh; the old chat is kept |
+| **Previous chats** | Earlier chats on this page. Open one to read or continue it |
+| **Stop** | Ends the question that is running |
+| **Download log** | The chat as JSON, with every exact request, response, tool call and result |
+
+**How long chats are kept:** each tab and page has its own chats. They survive closing the panel and refreshing the
+page. They are gone when you close the tab or reload the extension.
 
 ### Behind the scenes
 
-The **Answer | Behind the scenes** switch at the top of the Ask tab changes the whole chat between the normal
-answers and what really happened, at any time, even while the agent is working. It is one numbered timeline from
-the first LLM call to the final answer, with a separate card for every step:
+Switch from **Answer** to **Behind the scenes** at any time to see what really happened, as a numbered timeline:
 
-| Card | What it shows when opened |
+| Card | What it shows |
 |---|---|
-| **LLM call** (blue) | **Request**: endpoint, settings, tool schemas and the new messages. What the provider already has is listed separately as **earlier messages, kept by OpenAI/Anthropic**. **Response**: what the model decided, with its tool calls |
-| **Tool call** (amber) | Which LLM call asked for it, the **Input** the model gave and the **Output** sent back in the next LLM call |
-| **Final answer** (green) | The accepted `give_answer` call that ends the run |
+| **LLM call** (blue) | The request and the response, as readable text or as the exact JSON |
+| **Tool call** (amber) | What the model asked for, and the result it got back |
+| **Final answer** (green) | The accepted answer that ended the run |
 
-Request and Response each switch between **Readable** and **Exact JSON** (the body sent to or received from OpenAI
-or Anthropic), with a **Copy JSON** button. The JSON is a tree: click any line with an arrow to fold or unfold it,
-or use **Fold all** / **Unfold all**. It starts with
-only the top-level keys showing. API keys travel in a header, so they are never in this JSON. The
-models' private reasoning only comes back encrypted, so those long strings are shortened and labelled.
+The line on top counts calls, tokens and how many of them came from the cache. API keys never appear here. Neither
+does the model's private reasoning, which providers only return encrypted.
 
-### The agent loop
+## Architecture
 
-Each question runs one loop in the background worker (`src/background/agent.ts`), at most 8 model calls:
-
-1. The question goes to the model as a **JSON object**, after the earlier turns of the chat:
-   `{"question": "...", "selected_text": "...", "page": {"title", "url", "site", "words"}}`
-2. The model replies with tool calls. The extension runs **every** call and appends each result (JSON) to
-   the conversation.
-3. The tool results go to the model as a **continuation of its last reply**. The provider adds everything
-   before them, so the model still reads the **whole conversation** (questions, replies, tool calls, tool
-   results) and decides the next step.
-4. It ends when the model calls **`give_answer`** with a final answer that passes the answer schema. If the
-   answer doesn't fit the schema, the errors go back as that tool's result and the model fixes it.
+Three parts, with one rule: **the web page never sees an API key**. The content script reads the page and draws the
+panel; every model and web request is made by the background worker.
 
 ```mermaid
-sequenceDiagram
-  autonumber
-  participant U as Ask tab
-  participant W as Background worker (agent loop)
-  participant M as Model (GPT-6 Luna or Claude Haiku 5.5)
-  participant T as Tools (page · Exa web search)
-  U->>W: question JSON + chat history
-  loop until give_answer (max 8 model calls)
-    W->>M: what is new (first call: system prompt, tools, question)
-    Note over M: adds the conversation it kept
-    M-->>W: tool calls (JSON arguments)
-    W->>T: run each call
-    T-->>W: {"ok": true, "data": …} or {"ok": false, "error": …, "hint": …}
-    W-->>U: each step, live
+flowchart TB
+  subgraph tab["Web page tab: content script"]
+    direction LR
+    read["Read the page<br/>article · PDF · YouTube"]
+    ui["Panel in a Shadow DOM<br/>Digest tab · Ask tab"]
+    page["Work with the page<br/>squeeze · match theme · highlight"]
+    read --> ui --> page
   end
-  M-->>W: give_answer {title, sections, sources, from_page, follow_ups}
-  W-->>U: answer + updated history
+
+  subgraph bg["Background worker: holds the API keys"]
+    digest["Digest calls<br/>one JSON schema each"]
+    agent["Ask agent loop<br/>up to 8 model calls"]
+    harness["Model harness<br/>stream · time out · retry"]
+    tools["Tools<br/>search_page · list_page_links<br/>web_search · read_url"]
+    digest --> harness
+    agent --> harness
+    agent <--> tools
+  end
+
+  store[("Chrome storage<br/>digests · settings · chats")]
+  models["Models<br/>OpenAI GPT-6 Luna<br/>Anthropic Claude Haiku 5.5"]
+  exa["Exa<br/>web search"]
+
+  tab <-->|"page text ⇄ digest"| digest
+  tab <-->|"question ⇄ steps, answer"| agent
+  bg <--> store
+  harness <--> models
+  tools <--> exa
 ```
 
-One shared harness (`src/background/llm/`) serves both providers: the loop, timeouts, retries and errors
-are common code, and two thin translators map the same messages and tool schemas to OpenAI's Responses
-API (`function_call` / `function_call_output`) and Anthropic's Messages API (`tool_use` / `tool_result`).
+| Part | How it works |
+|---|---|
+| **Opening it** | The toolbar icon, **Alt+Shift+D** or the right-click menu wakes the background worker, which opens the panel in that tab |
+| **Content script** | Added to a tab only when you open EasyDigest there. Its Shadow DOM keeps page styles out of the panel |
+| **Model harness** | The same loop, timeouts and retries for both providers. Two thin translators map them to OpenAI's Responses API and Anthropic's Messages API |
+| **Validation** | Every digest reply must match its JSON schema. If not, the errors go back to the model once; if it fails again, you see a clear error |
+| **Storage** | Digests and settings stay on your computer. Chats are kept in memory, per tab |
+| **Stalled requests** | A request with no reply after 25 seconds is sent once more |
 
-#### Who keeps the conversation
+**Permissions:** `activeTab`, `scripting`, `storage`, `contextMenus` (the right-click item), access to the three APIs
+above, and `file:///*` for local PDFs, which does nothing until you allow it in Chrome.
 
-Both providers can keep a conversation, so a request carries only what is new:
+## Workflow: a digest
 
-| | OpenAI | Anthropic |
-|---|---|---|
-| Feature | [`previous_response_id`](https://developers.openai.com/api/docs/guides/conversation-state) with `store: true` | [Message threads](https://platform.claude.com/docs/en/build-with-claude/message-threads) (beta): `thread: {type: "continue", previous_message_id}` |
-| Sent with every request | New messages + tool schemas | New messages only |
-| Kept for | 30 days by default | Plan for 5 minutes after the last reply; 1 hour at most |
-
-- **It saves upload, not tokens**: the model still reads the earlier messages. Prompt caching makes those cheap (below).
-- **Nothing breaks when it expires.** EasyDigest keeps its own full copy of the chat. If the provider no longer
-  has the conversation, that call fails, and the next one sends everything again and continues from there. Both
-  calls show up in Behind the scenes.
-- Only the Ask agent does this. Digest calls are single requests and are sent to OpenAI with `store: false`.
-- Claude can't change the reasoning level inside a thread, so after moving the slider the next question sends the
-  whole chat once.
-
-#### Prompt caching
-
-Input the provider has seen moments ago costs 10% of the normal price and is read faster. Writing it to the cache
-costs 25% extra, once.
-
-| | What is cached | OpenAI | Anthropic |
-|---|---|---|---|
-| Ask: system prompt + tools | Shared by all chats | `prompt_cache_breakpoint` after the system prompt | `cache_control` on the system prompt |
-| Ask: the conversation | Every call reuses everything before it | Automatic | Top-level `cache_control` |
-| Digest: page text for levels +2 / +3 | The second zoomed point onwards | `prompt_cache_breakpoint` after the page | `cache_control` after the page |
-
-In the example logs below, 66% (GPT-6 Luna) and 69% (Claude Haiku 5.5) of all input tokens came from the cache; the rest is new text the model had
-not seen yet. The other digest calls are not cached on purpose: each uses a different output schema, which never
-matches the cache, so writing would only add cost. **Behind the scenes** shows the cached tokens of each question.
-
-### Tools
-
-Four custom tools plus `give_answer`. Each has a clear name, a described JSON schema, and returns
-`{"ok": false, "error", "hint"}` on failure so the model can correct its next call.
-
-| Tool | What it does | Arguments | Example error (with hint) |
-|---|---|---|---|
-| `search_page` | Finds the passages of the page that best match, exactly as written | `query`, `max_results` (1–8) | No passage matches "…" → *try fewer or different words, or use web_search* |
-| `list_page_links` | Lists the page's links (text + URL), optionally filtered | `filter` (`""` for all) | No link contains "…" → *try a shorter filter, or `""` for all links* |
-| `web_search` | Searches the web (Exa): title, URL, date and an extract per result | `query`, `num_results` (1–8) | Search service unreachable / key rejected → *answer from the page and say web search is off* |
-| `read_url` | Reads the main text of one web page (Exa) | `url` | Couldn't read that page (CRAWL_…) → *try another result* |
-| `give_answer` | Ends the loop with the final answer shown to the user | `title`, `sections[]`, `sources[]`, `from_page`, `follow_ups[]` | Doesn't match the schema: `sections[0].body: empty` → *fill in every field* |
-
-Web search uses [Exa](https://exa.ai) (about $0.007 per search with text, $0.001 per page read).
-Its key stays in the background worker like the model keys.
-
-### Examples and logs
-
-`npm run agent` runs these questions on real pages with both models, using the extension's own loop and
-tools, and writes the full LLM logs to [`logs/`](logs/): a `.json` file (every exact request and response, every
-tool call with its arguments and result, timing, tokens, cost) and a readable `.md` transcript per run.
-
-| # | Page · question | Model | Tools used, in order | Time | Model cost | Log |
-|---|---|---|---|---|---|---|
-| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page ×2, web_search ×2, read_url ×2, give_answer | 18.9 s | $0.0016 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.5 s | $0.0017 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
-| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 8.3 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, give_answer | 3.9 s | $0.0005 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
-| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, give_answer | 11.5 s | $0.0006 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 6.2 s | $0.0010 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
-| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search, read_url, give_answer | 14.8 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.0 s | $0.0012 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
-
-Every run answered, and every tool was used. Web search and page reads add up to at most $0.016 per question.
-
-## Setup
-
-Requires Node 20+ and Chrome 120+.
-
-```bash
-npm install
-```
-
-GPT-6 Luna is the default model. Put your provider keys in `.env` (git-ignored):
-
-```bash
-cp .env.example .env
-```
-
-```bash
-EASYDIGEST_MODEL=gpt-6-luna
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
-EXA_API_KEY=...          # web search for Ask (exa.ai)
-```
-
-EasyDigest offers two models: **GPT-6 Luna** (OpenAI, `OPENAI_API_KEY`) and **Claude Haiku 5.5**
-(Anthropic, `ANTHROPIC_API_KEY`). `EXA_API_KEY` powers web search in the Ask tab; without it Ask still
-answers from the page. Rebuild after editing `.env`. A model picked in Settings wins until
-`EASYDIGEST_MODEL` changes.
-
-Build:
-
-```bash
-npm run build
-```
-
-Load it in Chrome:
-
-1. Open `chrome://extensions`
-2. Turn on **Developer mode** (top right)
-3. Click **Load unpacked** and choose the `dist/` folder
-4. Pin EasyDigest from the puzzle-piece menu
-
-After changing code, run `npm run build` again, click the reload icon on the extension card and reload open pages.
-Until then Chrome runs the new panel with the old background worker.
-`npm run watch` rebuilds on every save.
-
-> The keys are copied into `dist/background.js` at build time, so never share or commit `dist/`
-> (it is git-ignored). You can also leave `.env` empty and paste a key in the extension's settings.
-
-## Settings
-
-Open the ⚙ icon in the overlay (or right-click the toolbar icon → Options):
-
-- **Model** — GPT-6 Luna (default) or Claude Haiku 5.5, for digests. The Ask tab has its own model switch.
-- **Reasoning effort** — **low** (default) / medium / high
-- **Fast first view** — on by default: writes the default view without reasoning so it starts in about a
-  second; the other levels and +2/+3 still use the effort above
-- **Priority processing** — off by default: OpenAI priority tier, about 40% faster, billed at a higher rate
-- **Theme** — **Match page** (default) / Light / Dark
-- **API key** — optional; overrides the `.env` key for the selected model's provider
-- **Clear cached digests**
-
-## How it works
-
-### Architecture
-
-The page never sees an API key: the content script only reads the page and draws the overlay,
-and every model and web-search call goes through the background service worker.
+Several calls instead of one, so you can start reading early:
 
 ```mermaid
 flowchart LR
-  user(["You: toolbar icon or Alt+Shift+D"])
-
-  subgraph tab["Web page tab"]
-    direction TB
-    cs["Content script<br/>injected on demand (activeTab)"]
-    extract["Text extraction<br/>Readability + visible-text fallback"]
-    theme["Page theme detection<br/>samples background colour"]
-    ui["Overlay UI<br/>Preact in a Shadow DOM"]
-    locate["Jump to source<br/>CSS Custom Highlight API"]
-    askui["Ask tab + selection popover"]
-    cs --> extract
-    cs --> theme
-    cs --> ui
-    ui --> locate
-    ui --> askui
-  end
-
-  subgraph ext["Extension background (MV3 service worker)"]
-    direction TB
-    toggle["Toggle + inject"]
-    router["Digest port + message router"]
-    calls["Model calls<br/>core · overview levels · point details · deepen"]
-    agent["Ask agent loop<br/>sends what is new, ≤ 8 steps"]
-    tools["Tools<br/>search_page · list_page_links<br/>web_search · read_url"]
-    client["Model harness<br/>one loop for both providers<br/>streaming, JSON schema, validate + retry once"]
-    cache[("Cache<br/>chrome.storage.local<br/>URL + text hash + model")]
-    settings[("Settings + panel width<br/>chrome.storage.local")]
-    router --> calls --> client
-    router --> agent --> client
-    agent --> tools
-    router <--> cache
-    calls --> settings
-  end
-
-  openai["OpenAI Responses API<br/>gpt-6-luna"]
-  claude["Anthropic Messages API<br/>claude-haiku-5-5"]
-  exa["Exa search API<br/>web search + page text"]
-
-  user --> toggle
-  toggle -->|"executeScript + toggle"| cs
-  ui <-->|"port: page text in,<br/>partial / core / levels out"| router
-  client <-->|"HTTPS stream"| openai
-  client <-->|"HTTPS stream"| claude
-  askui <-->|"ask port: question + history in,<br/>steps / answer out"| router
-  tools <-->|HTTPS| exa
+  m3["−3 Takeaway"] --- m2["−2 Three bullets"] --- m1["−1 Outline"] --- z0["0 Default"] --- p1["+1 Expanded"] --- p2["+2 Detailed"] --- p3["+3 Walkthrough"]
+  ov[["overview levels<br/>parallel with core"]] -.-> m3 & m2 & m1
+  core[["core<br/>streamed first"]] -.-> z0
+  pd[["point details<br/>right after core"]] -.-> m1 & p1
+  dp[["deepen<br/>on demand"]] -.-> p2 & p3
 ```
 
-### Workflow: opening a digest
+- **Core** is the default view. It streams in as it is written.
+- **Overview levels** are written at the same time, **point details** right after.
+- **Deepen** runs only for the points you zoom to +2 or +3.
 
-The default view streams in while the model writes it. The zoomed-out levels are written at the same
-time, and each point's +1 detail as soon as the points exist. Levels +2 and +3 are only fetched for
-what you zoom into.
+<details>
+<summary>Full sequence diagram</summary>
 
 ```mermaid
 sequenceDiagram
@@ -353,7 +238,7 @@ sequenceDiagram
   U->>BG: Click toolbar icon
   BG->>AI: Pre-open connection (HEAD)
   BG->>CS: Inject script, toggle
-  CS->>CS: Detect page theme, extract text
+  CS->>CS: Squeeze the page, match its theme, read the text
   CS->>BG: start (page text) over port
   BG->>C: Look up URL + text hash + model
   alt Cached
@@ -391,41 +276,176 @@ sequenceDiagram
   end
 ```
 
-### Zoom levels and what produces them
+</details>
+
+## Workflow: a question
 
 ```mermaid
-flowchart LR
-  m3["−3 Takeaway"] --- m2["−2 Three bullets"] --- m1["−1 Outline"] --- z0["0 Default"] --- p1["+1 Expanded"] --- p2["+2 Detailed"] --- p3["+3 Walkthrough"]
-  ov[["overview levels<br/>parallel with core"]] -.-> m3 & m2 & m1
-  core[["core<br/>streamed first"]] -.-> z0
-  pd[["point details<br/>right after core"]] -.-> m1 & p1
-  dp[["deepen<br/>on demand"]] -.-> p2 & p3
+sequenceDiagram
+  autonumber
+  participant U as Ask tab
+  participant W as Agent loop
+  participant M as Model
+  participant T as Tools
+  U->>W: question, selected text, chat so far
+  loop until give_answer, at most 8 model calls
+    W->>M: only what is new
+    M-->>W: tool calls (JSON)
+    W->>T: run every call
+    T-->>W: result, or an error with a hint
+    W-->>U: show the step
+  end
+  M-->>W: give_answer
+  W-->>U: answer, sources, follow-ups
 ```
+
+1. The question goes to the model as JSON:
+   `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`.
+2. The model replies with tool calls. The extension runs each one and sends the results back.
+3. This repeats, with the model always reading the **whole conversation**, until it calls `give_answer`.
+4. The answer is checked against its schema. If it doesn't fit, the errors go back and the model fixes it.
+
+### The provider keeps the conversation
+
+Each request carries only the new messages; the provider adds the earlier ones.
+
+| | OpenAI | Anthropic |
+|---|---|---|
+| Feature | [`previous_response_id`](https://developers.openai.com/api/docs/guides/conversation-state) | [Message threads](https://platform.claude.com/docs/en/build-with-claude/message-threads) (beta) |
+| Sent every time | New messages and tool schemas | New messages only |
+| Kept for | 30 days by default | About 5 minutes after the last reply, 1 hour at most |
+
+- **If it expires, nothing breaks.** EasyDigest has its own full copy and sends everything again.
+- **Moving the reasoning slider** also sends the full chat once on Claude, whose threads can't change that setting.
+- **Digest calls aren't kept:** they are single requests.
+
+### Prompt caching
+
+The model still reads the earlier messages, so they still count as input. Caching makes them cheap: text the provider
+has just seen costs **10%** of the normal price. Storing it costs 25% extra, once.
+
+| What is reused | When |
+|---|---|
+| Instructions and tool schemas | In every chat |
+| The conversation so far | In every call after the first |
+| The page text | From the second point you zoom to +2 or +3 |
+
+In the example runs below, **66%** (GPT-6 Luna) and **69%** (Claude Haiku 5.5) of input tokens came from the cache.
+The other digest calls aren't cached: each has a different output schema, which never matches.
+
+## Tools
+
+Results are always JSON: `{"ok": true, "data"}`, or `{"ok": false, "error", "hint"}` so the model can correct its
+next call.
+
+| Tool | What it does | Arguments | If it fails, the hint says |
+|---|---|---|---|
+| `search_page` | Finds the best-matching passages, exactly as written | `query`, `max_results` (1–8) | Try fewer or different words, or `web_search` |
+| `list_page_links` | Lists the page's links | `filter` (`""` for all) | Try a shorter filter |
+| `web_search` | Searches the web: title, URL, date and an extract | `query`, `num_results` (1–8) | Answer from the page and say search is off |
+| `read_url` | Reads the main text of a web page | `url` | Try another result |
+| `give_answer` | Ends the loop with the final answer | `title`, `sections`, `sources`, `from_page`, `follow_ups` | Which fields to fix |
+
+Exa charges about $0.007 per search and $0.001 per page read.
+
+## Example runs and logs
+
+Four questions on real pages, each with both models. Every log in [`logs/`](logs/) has the exact requests and
+responses, tool calls, results, tokens and cost: `md` is a readable transcript, `json` is the full data.
+
+| # | Page · question | Model | Tools used, in order | Time | Model cost | Log |
+|---|---|---|---|---|---|---|
+| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page ×2, web_search ×2, read_url ×2, give_answer | 18.9 s | $0.0016 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.5 s | $0.0017 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
+| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 8.3 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, give_answer | 3.9 s | $0.0005 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
+| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, give_answer | 11.5 s | $0.0006 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 6.2 s | $0.0010 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
+| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search, read_url, give_answer | 14.8 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.0 s | $0.0012 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
+
+Web search and page reads add at most $0.016 per question. To run them again:
+
+```bash
+npm run agent
+```
+
+## Settings
+
+Open ⚙ in the panel, or right-click the toolbar icon → **Options**. These apply to digests; Ask has its own controls.
+
+| Setting | Default | Notes |
+|---|---|---|
+| **Model** | GPT-6 Luna | Or Claude Haiku 5.5. Your choice wins until `EASYDIGEST_MODEL` changes |
+| **Reasoning effort** | Low | Low, medium or high |
+| **Fast first view** | On | Writes the default view without reasoning, so it starts in about a second |
+| **Priority processing** | Off | OpenAI only: about 40% faster, at a higher price |
+| **Theme** | Match page | Or always light or dark |
+| **API key** | Empty | Replaces the `.env` key for the selected model's provider |
+| **Clear cached digests** | | Removes all saved digests |
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| "EasyDigest was updated or reloaded" | Refresh the page. A panel that was open during the reload is cut off from the extension |
+| "…still partly running the old version" | Reload the extension in `chrome://extensions`, then refresh the page |
+| A red **!** on the toolbar icon | Chrome doesn't allow extensions here (`chrome://` pages, the Web Store), or local file access is off |
+| Old entries on the extension's **Errors** page | Click **Clear all**. Chrome keeps them until you do |
+| Changes in `.env` have no effect | Run `npm run build` again, reload the extension and refresh the page |
+
+## Project layout
 
 | Folder | Contents |
 |---|---|
-| `src/background/` | toggle, model clients (OpenAI, Claude), prompts, JSON schemas, cache, settings |
-| `src/content/` | content script entry, text extraction, quote location / highlight |
-| `src/ui/` | overlay app, point, zoom control, settings, styles |
-| `src/shared/` | types, messages, pure helpers and level views (unit-tested) |
-| `scripts/` | build, icon generator, real-site check, visual QA screenshots |
-| `tests/` | unit tests (Vitest) and end-to-end tests (Playwright) |
+| `src/background/` | Background worker: digest calls, agent loop, tools, prompts, schemas, storage |
+| `src/background/llm/` | Model harness, with one translator each for OpenAI and Anthropic |
+| `src/content/` | Page side: reading pages, PDFs and YouTube, squeezing the page, highlighting sources |
+| `src/ui/` | The panel: digest, Ask, Behind the scenes, settings |
+| `src/options/` | The settings page |
+| `src/shared/` | Types, messages, validation and other helpers |
+| `scripts/` | Build, benchmark, example runs, checks on real sites |
+| `tests/` | Unit tests (Vitest) and browser tests (Playwright) |
+| `logs/` | The example runs above |
 
-Permissions: `activeTab`, `contextMenus` (the right-click item), `scripting`, `storage`; the model and search APIs (`https://api.openai.com/*`, `https://api.anthropic.com/*`, `https://api.exa.ai/*`); and `file:///*` for local PDFs, which does nothing until you allow it.
+`npm run watch` rebuilds on every save.
 
-## Structured output, validation and retry
+## Tests
 
-Every model call asks for **strict JSON** that follows a schema (`src/background/schema.ts`), streamed so
-the reply appears while it arrives. Every reply is then **validated** against that same schema
-(`src/shared/validate.ts`: types, required fields, no extra fields, array sizes, enums, no empty strings,
-each point id exactly once). If validation fails, the call is **retried once** with the error messages sent
-back to the model ("points[2].heading: missing" …); if the retry also fails, the overlay shows a clear error.
+| Command | What it does | API cost |
+|---|---|---|
+| `npm test` | Unit tests | None |
+| `npm run test:e2e` | Drives the real extension in Chromium | A few cents |
+| `npm run agent` | Runs the example questions and rewrites `logs/` | A few cents |
+| `npm run baseline` | Runs the benchmark below and rewrites [RESULTS.md](RESULTS.md) | A few cents |
 
-## Results: models on the baseline task set
+Before the first browser test, run:
 
-Measured for the digest (before Ask, at medium effort). `npm run baseline` runs the extension's real calls on 7 pages × 4 tasks (default view, zoom-out levels,
-point details, deepen +2) for `gpt-6-luna`, `gpt-5.4-mini` and `claude-haiku-5-5`, and writes
-[RESULTS.md](RESULTS.md). Pick models with `npm run baseline -- --models a,b`.
+```bash
+npx playwright install chromium
+```
+
+<details>
+<summary>More checks</summary>
+
+Digest 9 live pages, including a PDF and a video:
+
+```bash
+npm run build:test && node scripts/sites-check.mjs site-check
+```
+
+Take a screenshot of every state of the panel:
+
+```bash
+npm run build:test && node scripts/qa-screens.mjs qa-screens
+```
+
+</details>
+
+## Model benchmark
+
+The digest's real calls on 7 pages × 4 tasks. `gpt-5.4-mini` is there for comparison only; the extension doesn't
+offer it. Measured before prompt caching was added. Details: [RESULTS.md](RESULTS.md).
 
 | Model | Success | Valid JSON (first reply) | Median latency | Default view: first text / done | Cost per page |
 |---|---|---|---|---|---|
@@ -433,30 +453,8 @@ point details, deepen +2) for `gpt-6-luna`, `gpt-5.4-mini` and `claude-haiku-5-5
 | `gpt-5.4-mini` | 28/28 (100%) | 100% | 3.3 s | 0.7 s / 2.9 s | $0.0233 |
 | `claude-haiku-5-5` | 28/28 (100%) | 100% | 6.1 s | 1.1 s / 5.7 s | $0.0083 |
 
-All three models pass every task with valid JSON on the first reply. `gpt-6-luna` is the cheapest (about 5× less
-than `gpt-5.4-mini`, half of `claude-haiku-5-5`); `gpt-5.4-mini` is the fastest; `claude-haiku-5-5` costs
-the same per token as `gpt-6-luna`, but counts about 1.5× more input tokens for the same page and writes
-longer point details (≈3.6k vs 0.9k output tokens), so it is slower on those calls and dearer per page.
-
-## Tests
-
-```bash
-npm test            # unit tests
-npm run test:e2e    # builds a test build and drives the real extension in Chromium
-npm run baseline    # benchmark: gpt-6-luna, gpt-5.4-mini, claude-haiku-5-5 → RESULTS.md (a few cents)
-npm run agent       # Ask agent on 4 example questions × 2 models → logs/ (about 10 cents)
-```
-
-The end-to-end tests call the real OpenAI and Exa APIs with your keys (a few cents per run), whatever `.env` picks. First run:
-`npx playwright install chromium`.
-
-Other checks:
-
-```bash
-npm run build:test && node scripts/sites-check.mjs site-check     # digest 9 live pages, incl. a PDF and a video
-npm run build:test && node scripts/qa-screens.mjs qa-screens      # screenshot every UI state
-```
-
-## Demo
-
-[Watch the EasyDigest extension demo on YouTube](https://youtu.be/HkybRokvkZo)
+- **All three** passed every task with valid JSON on the first reply.
+- **`gpt-6-luna`** is the cheapest: about 5× less than `gpt-5.4-mini`. That's why it is the default.
+- **`gpt-5.4-mini`** is the fastest.
+- **`claude-haiku-5-5`** has the same token price as Luna but costs more per page: it counts about 1.5× more input
+  tokens and writes longer point details.
