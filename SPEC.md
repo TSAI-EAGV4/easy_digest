@@ -78,12 +78,17 @@ Rules:
 
 **Opening / closing**
 - Open: toolbar icon click, or **Alt+Shift+D** (Chrome `commands`, `_execute_action`).
-- Close: **✕** button (top right), **Esc**, or toolbar icon click again (toggle).
+- Close: **✕** button (top right), **Esc** while the focus is in the panel, or toolbar icon click again (toggle).
+- **Page and panel work together.** The page is squeezed into the space left of the panel (`src/content/squeeze.ts`):
+  a right margin on `<html>`, and elements placed against the window (fixed headers, chat buttons, full-window apps)
+  are shrunk or moved one by one, also when the page adds them later. The page never gets narrower than 320 px; a
+  wider panel covers part of it. Closing the panel restores everything. Limit: a page still sees the full window
+  size, so layouts that switch on window width (YouTube's two columns) keep their wide form and can be partly covered.
 - Cmd/Ctrl + W is **not** used: Chrome reserves it to close the tab and extensions cannot intercept it.
 
 **Scrolling vs zooming (option A)**
-- **Plain wheel / two-finger scroll** scrolls the digest content. The page underneath never scrolls
-  while the overlay is open (`overscroll-behavior: contain` + scroll lock).
+- **Plain wheel / two-finger scroll** scrolls what is under the pointer: the page, or the panel. Scrolling over the
+  panel never moves the page.
 - **Ctrl/⌘ + wheel** and **trackpad pinch** (delivered by Chrome as `wheel` with `ctrlKey = true`) zoom.
   The handler calls `preventDefault()` so the browser's own page zoom does not fire.
 - **One level per gesture:** accumulate `deltaY`; change one level when it crosses a threshold
@@ -97,19 +102,18 @@ Rules:
 - Each point carries a short verbatim `source_quote` (≤ 25 words) copied from the page text.
 - Clicking the point's source link finds that text in the live page (normalised whitespace/case,
   fuzzy fallback on the longest matching run of ≥ 5 words), scrolls it into view and highlights it.
-- **Peek mode:** the panel slides away so the passage is visible (the panel would otherwise cover it),
+- The passage shows next to the panel. **Peek mode**, only when the page has less than 320 px: the panel slides away,
   leaving a "Back to digest" pill. The pill or **Esc** brings the panel back and clears the highlight.
 - If the quote cannot be found, the link is shown disabled with a tooltip "Couldn't locate on page".
 
 ## 6. Layout and visual style
 
-- **Overlay:** right-docked panel, ~52% of the viewport width (min 420 px, max 800 px), full height.
+- **Overlay:** right-docked panel, 30% of the window width (min 400 px, max 800 px), full height; the page gets the other 70%.
 - **Resizing:** drag the panel's left edge (a grip at mid-height; the edge lights up on hover) to make it
   wider or narrower. While dragging, a label shows the share of the window. Width is kept between 360 px
   and the window width minus 48 px, saved in `chrome.storage.local` (`panelWidth`) and reused on every page.
   Double-click the edge to reset. Keyboard: focus the edge, ← / → change it by 40 px (Shift: 120 px),
   Enter resets. A wider panel also gets a wider reading column (82ch from 860 px, 96ch from 1100 px).
-  The rest of the page stays visible, dimmed with a light blur. Clicking the dimmed area does **not** close it.
 - **Isolation:** rendered inside a Shadow DOM root so page CSS cannot leak in and ours cannot leak out.
 - **Header:** EasyDigest wordmark · page title (one line, truncated) · reading time ·
   `−` · 7-dot level indicator · `+` · ⚙ settings · ✕.
@@ -271,7 +275,7 @@ The full page text is sent again so the model stays grounded in the original.
 3. All seven levels are reachable with + / −; the indicator and reading time update on every change.
 4. Switching between levels −3 … +1 makes **no** network request.
 5. Ctrl/⌘ + scroll and pinch over a point change only that point's level, one level per gesture, and never trigger browser page zoom.
-6. Plain scrolling scrolls the digest and never scrolls the page underneath.
+6. Plain scrolling over the panel scrolls the digest and never the page; the page can be scrolled, clicked and typed in while the panel is open.
 7. Point *n* keeps the same ID and heading across all levels.
 8. Clicking a point's source link scrolls the page to the matching text and highlights it, for at least 80% of points on typical articles.
 9. Reopening the overlay on a previously digested page shows the cached digest with no network request.
@@ -302,7 +306,7 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 
 **Changes from the original plan**
 - esbuild instead of Vite (see §9); streamed requests (see §10); timeout raised to 150 s.
-- Jump to source uses a peek mode instead of a 2.5 s flash, because the panel covers the right half of the page.
+- Jump to source uses a peek mode only in small windows; otherwise the page and the panel are side by side.
 - Site name comes from `og:site_name` / `application-name` / hostname, not Readability's publisher field.
 - Cmd/Ctrl + W is not used to close (Chrome reserves it); Esc, ✕ and the toolbar icon close the overlay.
 
@@ -380,7 +384,7 @@ provider) and is saved as `askModel`.
   conversation is sent as a new start. The second time that happens in one question, the rest of it runs without
   provider-side keeping.
 - The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
-  (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, ≤ 3 `follow_ups`). Validation errors
+  (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, 3–4 `follow_ups`). Validation errors
   go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 8 model calls;
   the last one is told to answer with what it has.
 - Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with

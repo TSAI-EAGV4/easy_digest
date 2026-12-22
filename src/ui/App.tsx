@@ -41,6 +41,8 @@ export interface PageHost {
   canLocate(quote: string): boolean;
   jump(quote: string): boolean;
   clearHighlight(): void;
+  /** Leaves this many px on the right of the page for the panel; 0 = none. */
+  squeezePage(px: number): void;
   copy(text: string): Promise<boolean>;
   /** The page's own look, measured when the overlay opened. */
   pageTheme: 'light' | 'dark';
@@ -58,6 +60,8 @@ type Target = string | 'article' | null;
 
 const MIN_WORDS = 150;
 const MIN_WIDTH = 360;
+/** The page is never squeezed below this; a wider panel covers part of it. */
+const MIN_PAGE = 320;
 /** Always leave this much of the page visible to the left of the panel. */
 const PAGE_GAP = 48;
 
@@ -354,6 +358,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
   function close() {
     if (closing) return;
     host.clearHighlight();
+    host.squeezePage(0);
     setClosing(true);
     window.setTimeout(onClose, 220);
   }
@@ -404,7 +409,8 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
   function jump(id: string, quote: string) {
     if (host.jump(quote)) {
-      setPeek(true);
+      // Normally the passage shows next to the panel. In a small window the panel steps aside.
+      if (window.innerWidth - panelRef.current!.offsetWidth < MIN_PAGE) setPeek(true);
     } else {
       setFound((f) => ({ ...f, [id]: false }));
       showToast("Couldn't locate that on the page");
@@ -424,8 +430,8 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
   }
 
   // Latest state for the native listeners below (registered once).
-  const latest = useRef({ global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover });
-  latest.current = { global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover };
+  const latest = useRef({ closing, global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover });
+  latest.current = { closing, global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover };
 
   useEffect(() => registerClose(() => latest.current.close()), []);
 
@@ -504,7 +510,9 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
         return;
       }
       if (e.type !== 'keydown') return;
+      const inPanel = document.activeElement === hostEl;
       if (e.key === 'Escape') {
+        if (!inPanel && !L.peek) return; // the user is in the page: Esc is the page's
         e.preventDefault();
         e.stopImmediatePropagation();
         if (L.peek) L.unpeek();
@@ -516,7 +524,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.composedPath()[0] as HTMLElement | undefined;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-      if (document.activeElement !== hostEl) return;
+      if (!inPanel) return;
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
         L.setGlobal(L.global + 1);
@@ -533,6 +541,22 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('keyup', onKey, true);
       window.removeEventListener('blur', blur);
+    };
+  }, []);
+
+  // ---------- Both usable: the page takes the space left of the panel ----------
+
+  useEffect(() => {
+    const panel = panelRef.current!;
+    const fit = () => {
+      if (panel.isConnected && !latest.current.closing) host.squeezePage(Math.max(0, Math.min(panel.offsetWidth, window.innerWidth - MIN_PAGE)));
+    };
+    const observer = new ResizeObserver(fit); // opening, dragging, a new width
+    observer.observe(panel);
+    window.addEventListener('resize', fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
     };
   }, []);
 
@@ -611,13 +635,10 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
       data-level={global}
       data-theme={theme}
     >
-      <div class="ed-backdrop" />
-
       <div
         class="ed-panel"
         ref={panelRef}
         role="dialog"
-        aria-modal="true"
         aria-label="EasyDigest"
         data-testid="panel"
         style={panelWidth ? { width: `${clampWidth(panelWidth)}px` } : undefined}

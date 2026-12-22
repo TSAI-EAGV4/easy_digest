@@ -23,7 +23,6 @@
   --danger: #a4473b;
   --danger-soft: #f6e7e4;
   --shadow: -18px 0 48px rgba(24, 28, 26, 0.1);
-  --scrim: rgba(24, 28, 26, 0.26);
   --serif: 'Iowan Old Style', 'Charter', 'Source Serif Pro', Georgia, 'Times New Roman', serif;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
@@ -59,7 +58,6 @@
   --danger: #e59a8f;
   --danger-soft: #3a2421;
   --shadow: -18px 0 48px rgba(0, 0, 0, 0.45);
-  --scrim: rgba(0, 0, 0, 0.45);
 }
 
 .ed *,
@@ -92,21 +90,12 @@
   z-index: 2147483647;
 }
 
-.ed-backdrop {
-  position: absolute;
-  inset: 0;
-  background: var(--scrim);
-  backdrop-filter: blur(1.5px);
-  animation: ed-fade 0.22s ease-out;
-  transition: opacity 0.25s ease;
-}
-
 .ed-panel {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: clamp(420px, 52vw, 800px);
+  width: clamp(400px, 30vw, 800px); /* the page gets the other 70% */
   max-width: 100vw;
   display: flex;
   flex-direction: column;
@@ -116,23 +105,14 @@
   animation: ed-slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
   outline: none;
+  pointer-events: auto; /* the rest of the window belongs to the page */
 }
 
 .ed-root.is-closing .ed-panel {
   transform: translateX(40px);
   opacity: 0;
 }
-.ed-root.is-closing .ed-backdrop {
-  opacity: 0;
-}
-
-/* Peek: panel slides away so the highlighted source is visible. */
-.ed-root.is-peek {
-  pointer-events: none;
-}
-.ed-root.is-peek .ed-backdrop {
-  opacity: 0;
-}
+/* Peek: in a small window the panel slides away so the highlighted source is visible. */
 .ed-root.is-peek .ed-panel {
   transform: translateX(calc(100% + 24px));
 }
@@ -1879,4 +1859,30 @@
   border-radius: 999px;
   background: var(--hover);
   color: var(--muted);
+}
+
+/* ---------- Narrow panel (30% of a laptop screen) ---------- */
+
+.ed-panel {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .ed-toolbar {
+    gap: 6px;
+  }
+  .ed-toolbar .ed-brand {
+    font-size: 0; /* the mark alone */
+    gap: 0;
+  }
+  .ed-zoom-label,
+  .ed-toolbar .ed-sep {
+    display: none;
+  }
+  .ed-toolbar .ed-tabs button {
+    padding: 0 10px !important;
+  }
+  .ed-dots {
+    gap: 3px;
+    padding: 0 2px;
+  }
 }

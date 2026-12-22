@@ -155,11 +155,17 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   const last = points.nth(n - 1);
   await last.hover();
   await last.getByTestId('jump').click();
-  await expect(ov).toHaveClass(/is-peek/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
   expect(await page.evaluate(() => CSS.highlights.has('easydigest'))).toBe(true);
+  await expect(ov).not.toHaveClass(/is-peek/); // the passage shows next to the panel
+  // In a small window the panel steps aside until asked back.
+  await page.setViewportSize({ width: 640, height: 900 });
+  await last.hover();
+  await last.getByTestId('jump').click();
+  await expect(ov).toHaveClass(/is-peek/);
   await page.getByTestId('back-to-digest').click();
   await expect(ov).not.toHaveClass(/is-peek/);
+  await page.setViewportSize({ width: 1440, height: 900 });
   expect(await page.evaluate(() => CSS.highlights.has('easydigest'))).toBe(false);
 
   // --- Esc closes; reopening is served from cache ---

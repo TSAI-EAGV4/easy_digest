@@ -11,6 +11,7 @@ import { normalizeUrl } from '../shared/util';
 import { extractLinks } from './extract';
 import { canLocate, clearHighlight, jumpTo } from './locate';
 import { readPage } from './read';
+import { squeezePage } from './squeeze';
 import { detectPageTheme } from './theme';
 
 declare global {
@@ -80,6 +81,7 @@ const host: PageHost = {
   canLocate,
   jump: jumpTo,
   clearHighlight,
+  squeezePage,
   copy,
   isMac: /Mac|iPhone|iPad/.test(navigator.platform),
 };
@@ -93,6 +95,7 @@ function unmount() {
   requestClose = null;
   askAbout = null;
   firstSelection = '';
+  squeezePage(0);
   clearHighlight();
 }
 
@@ -104,7 +107,8 @@ function mount() {
     host.pageTheme = 'light';
   }
   hostEl = document.createElement(TAG);
-  hostEl.setAttribute('style', 'all: initial; position: fixed; inset: 0; z-index: 2147483647;');
+  hostEl.setAttribute('style', 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;');
+  // Covers the window but lets clicks through; only the panel takes them (styles.css).
   hostEl.tabIndex = -1;
   const shadow = hostEl.attachShadow({ mode: 'open' });
 

@@ -27,7 +27,7 @@ const answer = {
   sections: [{ heading: 'Answer', body: 'A starter holds both.' }],
   sources: [],
   from_page: true,
-  follow_ups: [],
+  follow_ups: ['What does it eat?', 'Why is it sour?', 'How long does it live?'],
 };
 
 describe('tools', () => {
@@ -171,6 +171,15 @@ describe('agent loop (OpenAI)', () => {
     expect(steps.filter((s) => s.type === 'tool').map((s) => s.name)).toEqual(['search_page', 'give_answer', 'give_answer']);
     // The returned history ends with the accepted give_answer result, ready for a follow-up.
     expect(r.ok && r.data.history.at(-1)).toMatchObject({ role: 'tool' });
+  });
+
+  it('sends an answer with fewer than 3 follow-ups back to the model', async () => {
+    const bodies: any[] = [];
+    const replies = [[call('c1', 'give_answer', { ...answer, follow_ups: ['Only one?'] })], [call('c2', 'give_answer', answer)]];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), openaiReply(replies.shift()!))));
+    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    expect(r.ok && r.data.answer.follow_ups).toHaveLength(3);
+    expect(bodies[1].input.at(-1).output).toContain('follow_ups: needs at least 3');
   });
 
   it('nudges once when the model answers in plain text', async () => {

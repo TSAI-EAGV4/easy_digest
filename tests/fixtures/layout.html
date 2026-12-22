@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A page with fixed parts</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; }
+      header { position: fixed; top: 0; left: 0; width: 100%; box-sizing: border-box; padding: 12px; background: #dde; text-align: right; transition: all 0.3s; }
+      #chat { position: fixed; right: 20px; bottom: 20px; width: 60px; height: 60px; }
+      #drawer { position: fixed; top: 0; right: -300px; width: 300px; height: 100%; background: #edd; }
+      main { padding: 80px 24px 2000px; }
+    </style>
+  </head>
+  <body>
+    <header><button id="menu" onclick="count.textContent++">Menu</button></header>
+    <main>
+      <p>Clicks: <span id="count">0</span></p>
+      <input id="search" placeholder="Search this page" />
+    </main>
+    <button id="chat" style="translate: 0px -4px;">Chat</button>
+    <div id="drawer">Drawer</div>
+  </body>
+</html>
