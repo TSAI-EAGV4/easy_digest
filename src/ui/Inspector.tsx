@@ -254,7 +254,7 @@ export function Inspector(props: {
     <div class="ed-inspector" data-testid="inspector">
       <p class="ed-inspector-sum" data-testid="inspector-sum">
         <b>{plural(models.length, 'LLM call')}</b> · <b>{plural(toolCount, 'tool call')}</b>
-        {cards.some(isFinal) && ' · final answer'} · {sum((m) => m.usage.input).toLocaleString()} tokens in · {sum((m) => m.usage.output).toLocaleString()} out
+        {cards.some(isFinal) && ' · final answer'} · {sum((m) => m.usage.input).toLocaleString()} tokens in ({sum((m) => m.usage.cached).toLocaleString()} from cache) · {sum((m) => m.usage.output).toLocaleString()} out
       </p>
       <ol class="ed-timeline">
         {cards.map((c, i) => {

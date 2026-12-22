@@ -78,7 +78,7 @@ function cost(model: string, r: CallReport): number {
   const p = PRICES[model];
   if (!p) return NaN;
   const u = r.usage;
-  return ((u.input - u.cached) * p.input + u.cached * p.cached + u.output * p.output) / 1e6;
+  return ((u.input - u.cached + 0.25 * u.written) * p.input + u.cached * p.cached + u.output * p.output) / 1e6;
 }
 
 async function extractAll(): Promise<PageInput[]> {

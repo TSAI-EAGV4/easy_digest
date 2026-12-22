@@ -7,10 +7,10 @@
 // JSON object, tool arguments and results are JSON, and the answer is the JSON
 // argument of give_answer, validated against its schema.
 
-import { ASK_EFFORT, type AppError, type AskAnswer, type AskStep, type PageInput, type Result } from '../shared/types';
+import { ASK_EFFORT, type AppError, type AskEffort, type AskAnswer, type AskStep, type PageInput, type Result } from '../shared/types';
 import { shortenHidden, type Exchange } from '../shared/exchange';
 import { validate, type Schema } from '../shared/validate';
-import { classify, fail, missingKey, relaxOptions, sendTurn } from './llm/harness';
+import { classify, fail, missingKey, relaxOptions, sendTurn, TIMEOUT_MS } from './llm/harness';
 import { addUsage, noUsage, type Msg, type Options, type ToolResult, type TurnRequest, type ToolSpec, type Usage } from './llm/types';
 import { runTool, TOOLS, type ToolContext } from './tools';
 
@@ -80,6 +80,14 @@ How to work:
 3. For a PDF or video, cite the page number or time that search_page gives in "where".
 4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so. Always include at least 3 follow_ups, whatever the question: they are buttons the user clicks to explore further.
 
+Search well:
+- A question like "explain this simply" is about selected_text: search the page for its key words, not for the question itself.
+- Use 2 to 5 key words per search. If a search finds little, try other words the author might have used before you give up.
+- Ask for several tools in the same round when they don't depend on each other.
+- Prefer primary and recent sources, and give dates and numbers when they matter.
+- Say clearly which part of the answer comes from the page and which from the web, and point out when they disagree.
+- In a follow-up question, reuse what earlier tool results already say instead of searching again.
+
 Tool results are JSON: {"ok": true, "data": ...} or {"ok": false, "error": ..., "hint": ...}. When a tool fails, follow its hint. Use at most ${MAX_STEPS - 1} rounds of tool calls.`;
 
 export interface AskInput {
@@ -88,6 +96,7 @@ export interface AskInput {
   page: PageInput;
   apiKey: string;
   model: string;
+  effort?: AskEffort;
   /** The conversation so far (earlier questions in this chat), as returned by the last run. */
   history: Msg[];
 }
@@ -114,7 +123,9 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
   if (!input.apiKey) return missingKey(input.model);
   const messages: Msg[] = [...input.history, { role: 'user', content: questionJson(input) }];
   const tools = [...TOOLS, GIVE_ANSWER];
-  const opt: Options = { effort: ASK_EFFORT, verbosity: null, priority: false };
+  const opt: Options = { effort: input.effort ?? ASK_EFFORT, verbosity: null, priority: false };
+  // The two highest levels can think for minutes.
+  const timeoutMs = opt.effort === 'xhigh' || opt.effort === 'max' ? 2 * TIMEOUT_MS : TIMEOUT_MS;
   const usage = noUsage();
   // The provider keeps the conversation; if it lost it, everything is sent again.
   let keep: TurnRequest['keep'] = 'continue';
@@ -130,7 +141,7 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
     const callModel = async () => {
       const started = Date.now();
       const trace: Exchange = { endpoint: '', request: null, response: null };
-      const r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt, keep, trace });
+      const r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt, keep, trace }, timeoutMs);
       const done = r.kind === 'done';
       onStep({
         type: 'model',

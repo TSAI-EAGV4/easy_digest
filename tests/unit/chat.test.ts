@@ -3,6 +3,7 @@ import { forgetTab, loadChat, saveChat } from '../../src/background/chats';
 import type { AskStream } from '../../src/ui/api';
 import { Chat, type SavedChat } from '../../src/ui/chat';
 
+const started = { startedAt: 1, effort: 'medium' as const };
 const page: any = { url: 'https://x.org/a', title: 'T', text: 'text', wordCount: 1 };
 const answer: any = { title: 'A', sections: [], sources: [], follow_ups: [], from_page: true };
 const model: any = { type: 'model', step: 1 };
@@ -26,7 +27,7 @@ describe('Chat', () => {
     close(); // the panel closes
     seen.mockClear();
     stream().onStep(model);
-    stream().onAnswer(answer, [{ role: 'user', content: 'q' }], { input: 1, cached: 0, output: 1 });
+    stream().onAnswer(answer, [{ role: 'user', content: 'q' }], { input: 1, cached: 0, written: 0, output: 1 });
     expect(seen).not.toHaveBeenCalled();
     expect(chat.state.turns[0]).toMatchObject({ question: 'q', selected: 'sel', steps: [model], answer, running: false });
     expect(save.mock.lastCall![0].state).toBe(chat.state);
@@ -35,19 +36,40 @@ describe('Chat', () => {
   });
 
   it('marks a question cut off by a reload, and keeps the model of a started chat', () => {
-    const { chat } = setup({ view: 'ask', state: { model: 'claude-haiku-5-5', history: [], turns: [{ question: 'q', selected: '', steps: [], running: true }] } });
+    const { chat } = setup({ view: 'ask', state: { ...started, model: 'claude-haiku-5-5', history: [], turns: [{ question: 'q', selected: '', steps: [], running: true }] } });
     expect(chat.running).toBe(false);
     expect(chat.state.turns[0].error?.message).toMatch(/reloaded/);
     chat.setDefaultModel('gpt-6-luna');
     expect(chat.state.model).toBe('claude-haiku-5-5');
   });
 
-  it('reset stops the run and empties the chat', () => {
-    const { chat, stop } = setup();
-    chat.ask('q', '', page, []);
-    chat.reset('claude-haiku-5-5');
+  it('New chat keeps the old one, which can be opened and continued', () => {
+    const { chat, api, save, stop, stream } = setup();
+    chat.ask('first', '', page, []);
+    stream().onAnswer(answer, [{ role: 'user', content: 'first' }], { input: 1, cached: 0, written: 0, output: 1 });
+    const first = chat.state;
+    chat.setEffort('high');
+    chat.reset();
+    expect(chat.state).toMatchObject({ effort: 'medium', turns: [], history: [] });
+    chat.reset(); // an empty chat is not kept
+    expect(chat.older).toHaveLength(1);
+    expect(save.mock.lastCall![0].older).toHaveLength(1);
+
+    chat.ask('second', '', page, []);
+    chat.open(first.startedAt); // leaves the second chat mid-answer
     expect(stop).toHaveBeenCalled();
-    expect(chat.state).toEqual({ model: 'claude-haiku-5-5', turns: [], history: [] });
+    expect(chat.state.turns[0].question).toBe('first');
+    expect(chat.older.map((c) => c.turns[0].error?.message)).toEqual([expect.stringMatching(/left this chat/)]);
+    chat.ask('more', '', page, []);
+    expect(api.ask.mock.lastCall[0]).toMatchObject({ effort: 'high', history: [{ content: 'first' }] });
+  });
+
+  it('switching the model starts a new chat and keeps the old one', () => {
+    const { chat } = setup();
+    chat.ask('q', '', page, []);
+    chat.switchModel('claude-haiku-5-5');
+    expect(chat.state).toMatchObject({ model: 'claude-haiku-5-5', turns: [] });
+    expect(chat.older[0].model).toBe('gpt-6-luna');
   });
 });
 
@@ -70,7 +92,7 @@ describe('chats per tab', () => {
       },
     };
   });
-  const chat = (question: string): SavedChat => ({ view: 'ask', state: { model: 'm', history: [], turns: [{ question, selected: '', steps: [], running: false }] } });
+  const chat = (question: string): SavedChat => ({ view: 'ask', state: { ...started, model: 'm', history: [], turns: [{ question, selected: '', steps: [], running: false }] } });
 
   it('separates tabs and pages, ignores the hash, and forgets a closed tab', async () => {
     await saveChat(1, 'https://x.org/a#top', chat('one'));
@@ -92,7 +114,7 @@ describe('chats per tab', () => {
     vi.useRealTimers();
     expect(await loadChat(1, 'https://x.org/a')).toBeNull();
     expect(await loadChat(1, 'https://x.org/c')).not.toBeNull();
-    await saveChat(1, 'https://x.org/c', { view: 'ask', state: { model: 'm', history: [], turns: [] } });
+    await saveChat(1, 'https://x.org/c', { view: 'ask', state: { ...started, model: 'm', history: [], turns: [] } });
     expect(Object.keys(store)).toHaveLength(1);
   });
 });

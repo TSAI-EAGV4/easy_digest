@@ -373,7 +373,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
   /** Switching model starts a new chat: each provider's replies only replay on that provider. */
   async function changeAskModel(model: string) {
-    chat.reset(model);
+    chat.switchModel(model);
     try {
       const v = await send({ type: 'getSettings' });
       await send({ type: 'saveSettings', settings: { ...v.settings, askModel: model } });

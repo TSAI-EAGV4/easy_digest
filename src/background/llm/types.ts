@@ -3,10 +3,10 @@
 // only translates it to and from its own API.
 
 import type { Exchange } from '../../shared/exchange';
-import type { Effort } from '../../shared/types';
+import type { AskEffort, Effort } from '../../shared/types';
 
 /** 'none' = no reasoning at all; used for the fast first view. */
-export type CallEffort = Effort | 'none';
+export type CallEffort = Effort | AskEffort | 'none';
 
 /** A tool the model may call: name, what it does, and the JSON schema of its arguments. */
 export interface ToolSpec {
@@ -31,7 +31,8 @@ export interface ToolResult {
 }
 
 export type Msg =
-  | { role: 'user'; content: string }
+  /** `shared`: text before `content` that later requests repeat word for word, so it is worth caching. */
+  | { role: 'user'; content: string; shared?: string }
   | {
       role: 'assistant';
       text: string;
@@ -41,7 +42,7 @@ export type Msg =
        * blocks), replayed as-is on the next request so hidden reasoning and signed
        * blocks survive. Only used by the provider that wrote it.
        */
-      native?: { provider: Provider; items: unknown[]; /** The reply's id, to continue the conversation from. */ id?: string };
+      native?: { provider: Provider; items: unknown[]; /** The reply's id, to continue the conversation from. */ id?: string; effort?: CallEffort | null };
     }
   | { role: 'tool'; results: ToolResult[] };
 
@@ -49,8 +50,12 @@ export type Provider = 'openai' | 'anthropic';
 
 /** Token usage of one or more requests. */
 export interface Usage {
+  /** All input tokens, including the two below. */
   input: number;
+  /** Read from the prompt cache: billed at 10%. */
   cached: number;
+  /** Written to the prompt cache: billed at 125%. */
+  written: number;
   output: number;
 }
 
@@ -95,19 +100,22 @@ export type TurnResult =
   | { kind: 'timeout' }
   | { kind: 'network' };
 
-export const noUsage = (): Usage => ({ input: 0, cached: 0, output: 0 });
+export const noUsage = (): Usage => ({ input: 0, cached: 0, written: 0, output: 0 });
 
 export function addUsage(into: Usage, u: Usage) {
   into.input += u.input;
   into.cached += u.cached;
+  into.written += u.written;
   into.output += u.output;
 }
 
 /** With `keep: 'continue'`: the reply to continue from, and the messages the provider hasn't seen. */
-export function unsent(req: Pick<TurnRequest, 'keep' | 'messages'>, provider: Provider): { previousId?: string; messages: Msg[] } {
+export function unsent(req: Pick<TurnRequest, 'keep' | 'messages' | 'opt'>, provider: Provider): { previousId?: string; messages: Msg[] } {
   const { keep, messages } = req;
   const at = messages.findLastIndex((m) => m.role === 'assistant');
   const last = messages[at];
   if (keep !== 'continue' || last?.role !== 'assistant' || last.native?.provider !== provider || !last.native.id) return { messages };
+  // A Claude thread can't change its effort: a new one is started with everything.
+  if (provider === 'anthropic' && last.native.effort !== req.opt.effort) return { messages };
   return { previousId: last.native.id, messages: messages.slice(at + 1) };
 }

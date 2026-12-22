@@ -2,7 +2,7 @@
 // agent's reasoning chain (every model step, tool call and tool result) above it.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
+import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import type { AskState, Chat, Turn } from './chat';
 import { IconClose } from './icons';
 import { Inspector } from './Inspector';
@@ -191,6 +191,9 @@ export function Ask(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const running = state.turns.some((t) => t.running);
+  const effortAt = ASK_EFFORTS.findIndex((e) => e.id === state.effort);
+  const { older } = props.chat;
+  const [showOlder, setShowOlder] = useState(false);
 
   // A question from the selection popover is sent at once.
   useEffect(() => {
@@ -228,7 +231,15 @@ export function Ask(props: {
     props.chat.ask(q, sel, props.page, props.links());
   }
 
+  function openChat(startedAt: number) {
+    setShowOlder(false);
+    following.current = true;
+    props.chat.open(startedAt);
+    inputRef.current?.focus();
+  }
+
   function newChat() {
+    setShowOlder(false);
     props.chat.reset();
     inputRef.current?.focus();
   }
@@ -238,6 +249,7 @@ export function Ask(props: {
       app: 'EasyDigest Ask',
       saved: new Date().toISOString(),
       model: state.model,
+      reasoning: state.effort,
       page: props.page ? { title: props.page.title, url: props.page.url, words: props.page.wordCount } : null,
       turns: state.turns.map(({ question, selected, steps, answer, error, seconds }) => ({ question, selected, seconds, steps, answer, error })),
       // The conversation in our own format; each step's `exchange` has the exact request and response.
@@ -268,7 +280,32 @@ export function Ask(props: {
             </option>
           ))}
         </select>
+        <label class="ed-effort" title="How long the model thinks before each step. Higher is more thorough, slower and costs more.">
+          <span>
+            Reasoning <b data-testid="ask-effort-label">{ASK_EFFORTS[effortAt].label}</b>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={ASK_EFFORTS.length - 1}
+            step={1}
+            value={effortAt}
+            aria-label="Reasoning"
+            aria-valuetext={ASK_EFFORTS[effortAt].label}
+            data-testid="ask-effort"
+            onInput={(e) => props.chat.setEffort(ASK_EFFORTS[Number((e.target as HTMLInputElement).value)].id)}
+          />
+        </label>
         <span class="ed-spacer" />
+        <button
+          class="ed-btn is-small"
+          data-testid="ask-previous"
+          aria-expanded={showOlder}
+          disabled={!older.length}
+          onClick={() => setShowOlder(!showOlder)}
+        >
+          Previous chats{older.length > 0 && ` (${older.length})`}
+        </button>
         <button class="ed-btn is-small" data-testid="ask-download" disabled={!state.turns.length} onClick={downloadLog}>
           Download log
         </button>
@@ -276,6 +313,21 @@ export function Ask(props: {
           New chat
         </button>
       </div>
+      {showOlder && older.length > 0 && (
+        <ul class="ed-older" aria-label="Previous chats on this page">
+          {older.map((c) => (
+            <li key={c.startedAt}>
+              <button data-testid="previous-chat" onClick={() => openChat(c.startedAt)}>
+                <span class="ed-older-title">{c.turns[0].question}</span>
+                <span class="ed-older-meta">
+                  {c.turns.length} question{c.turns.length > 1 ? 's' : ''} · {MODELS.find((m) => m.id === c.model)?.label ?? c.model} ·{' '}
+                  {new Date(c.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div class="ed-ask-view">
         <div class="ed-tabs" role="tablist" aria-label="What to show">
           <button role="tab" data-testid="view-answer" aria-selected={!behind} onClick={() => setBehind(false)}>
@@ -285,7 +337,7 @@ export function Ask(props: {
             Behind the scenes
           </button>
         </div>
-        <span class="ed-ask-effort">{behind ? 'Every request, response and tool run' : 'Medium reasoning'}</span>
+        {behind && <span class="ed-ask-hint">Every request, response and tool run</span>}
       </div>
 
       <div

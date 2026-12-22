@@ -161,8 +161,18 @@ export const DEFAULT_SETTINGS: Settings = {
   askModel: 'gpt-6-luna',
 };
 
-/** The Ask agent always researches at medium effort. */
-export const ASK_EFFORT: Effort = 'medium';
+/** Reasoning levels of the Ask agent that both models accept, for its slider. */
+export const ASK_EFFORTS = [
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+  { id: 'xhigh', label: 'Extra high' },
+  { id: 'max', label: 'Max' },
+] as const;
+export type AskEffort = (typeof ASK_EFFORTS)[number]['id'];
+
+/** Every new chat starts here. */
+export const ASK_EFFORT: AskEffort = 'medium';
 
 export type ErrorCode =
   | 'no_key'
@@ -214,7 +224,7 @@ export type AskStep =
       text: string;
       calls: Array<{ id: string; name: string; args: unknown }>;
       ms: number;
-      usage: { input: number; cached: number; output: number };
+      usage: { input: number; cached: number; written: number; output: number };
       /** The exact request and response of this model call (encrypted parts shortened). */
       exchange: Exchange;
       /** Set when the call failed. */

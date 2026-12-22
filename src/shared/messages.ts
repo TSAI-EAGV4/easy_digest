@@ -1,8 +1,8 @@
 // Typed messages between the content script / options page and the background worker.
 
-import type { Msg } from '../background/llm/types';
+import type { Msg, Usage } from '../background/llm/types';
 import type { SavedChat } from '../ui/chat';
-import type {
+import type { AskEffort,
   AppError,
   AskAnswer,
   AskStep,
@@ -69,12 +69,12 @@ export type DigestPortOut =
 export const ASK_PORT = 'ask';
 
 /** UI → worker: a question, with the chat so far. */
-export type AskPortIn = { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; history: Msg[] };
+export type AskPortIn = { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
 
 /** Worker → UI: reasoning steps as they happen, then the answer or an error. */
 export type AskPortOut =
   | { type: 'step'; step: AskStep }
-  | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: { input: number; cached: number; output: number } }
+  | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: Usage }
   | { type: 'error'; error: AppError };
 
 /** Message sent from the background worker to the page. */

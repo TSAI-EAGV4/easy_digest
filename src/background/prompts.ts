@@ -38,10 +38,8 @@ Write the default digest of this page: a 1–3 sentence overview, then ${min} to
   };
 }
 
-function outline(digest: Digest, mark?: string[]): string {
-  return digest.points
-    .map((p) => `${p.id}. ${p.heading}: ${p.summary}${mark?.includes(p.id) ? '   <-- EXPAND' : ''}`)
-    .join('\n');
+function outline(digest: Digest): string {
+  return digest.points.map((p) => `${p.id}. ${p.heading}: ${p.summary}`).join('\n');
 }
 
 export function overviewLevelsPrompt(page: PageInput): { system: string; user: string } {
@@ -77,21 +75,23 @@ const DEPTH: Record<DeepLevel, string> = {
   3: `Level +3 (Walkthrough): for each point walk through the part of the page it covers, in the page's order, in 3 to 6 blocks. Each block has a short sub-heading and 2 to 4 sentences, close to the original but in plain English. Add up to 6 figures and up to 3 exact quotes. Use empty arrays when the page has none.`,
 };
 
+/** `shared` is the same for every point and level of a page, so only the first zoom pays for it in full. */
 export function deepenPrompt(
   page: PageInput,
   digest: Digest,
   level: DeepLevel,
   ids: string[],
-): { system: string; user: string } {
+): { system: string; shared: string; user: string } {
   return {
     system: RULES,
-    user: `${pageBlock(page)}
+    shared: `${pageBlock(page)}
 
 A digest of this page already exists. Its points are:
-${outline(digest, ids)}
+${outline(digest)}`,
+    user: `
 
-Expand ONLY the points marked EXPAND (${ids.join(', ')}), going deeper into the page than the summary does. Stay within what each point covers; do not repeat other points.
+Expand ONLY ${ids.length === 1 ? 'this point' : `these ${ids.length} points`}: ${ids.join(', ')}. Go deeper into the page than the summary does. Stay within what each point covers; do not repeat other points.
 ${DEPTH[level]}
-Return one entry per expanded point, using the same id.`,
+Return exactly one entry per expanded point, using the same id.`,
   };
 }

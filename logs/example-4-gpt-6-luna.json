@@ -11,13 +11,14 @@
     "words": 4546,
     "links": 300
   },
-  "ms": 13885,
+  "ms": 14833,
   "usage": {
-    "input": 9217,
-    "cached": 5744,
-    "output": 617
+    "input": 9461,
+    "cached": 6711,
+    "written": 2738,
+    "output": 701
   },
-  "cost_usd": 0.00071324,
+  "cost_usd": 0.00076106,
   "steps": [
     {
       "type": "model",
@@ -25,19 +26,20 @@
       "text": "",
       "calls": [
         {
-          "id": "call_8677cfaeda5a4bc5919356475a6e3156",
+          "id": "call_1e34c1d22a504e6b9e66ca3f3863f34a",
           "name": "search_page",
           "args": {
-            "query": "stale-while-revalidate browser support major browsers",
-            "max_results": 5
+            "query": "stale-while-revalidate",
+            "max_results": 4
           }
         }
       ],
-      "ms": 1808,
+      "ms": 1978,
       "usage": {
-        "input": 946,
-        "cached": 0,
-        "output": 32
+        "input": 1169,
+        "cached": 1097,
+        "written": 69,
+        "output": 28
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -49,7 +51,15 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so. Always include at least 3 follow_ups, whatever the question: they are buttons the user clicks to explore further.\n\nSearch well:\n- A question like \"explain this simply\" is about selected_text: search the page for its key words, not for the question itself.\n- Use 2 to 5 key words per search. If a search finds little, try other words the author might have used before you give up.\n- Ask for several tools in the same round when they don't depend on each other.\n- Prefer primary and recent sources, and give dates and numbers when they matter.\n- Say clearly which part of the answer comes from the page and which from the web, and point out when they disagree.\n- In a follow-up question, reuse what earlier tool results already say instead of searching again.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
+                  "prompt_cache_breakpoint": {
+                    "mode": "explicit"
+                  }
+                }
+              ]
             },
             {
               "role": "user",
@@ -60,7 +70,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -209,8 +219,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -238,10 +249,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_08461e3925fbffa5006b2a5ffeffa087d087ebfb41ab193bd9",
+          "id": "resp_01010a49def3f45b006b2a6908398087d0b51731f4b3ed1a4d",
           "object": "response",
-          "created_at": 1797939199,
-          "completed_at": 1797939199,
+          "created_at": 1797941512,
+          "completed_at": 1797941513,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -254,10 +265,10 @@
           "output": [
             {
               "type": "function_call",
-              "id": "fc_08461e3925fbffa5006b2a5fff95f487d0af60cff15b4cb38c",
-              "call_id": "call_8677cfaeda5a4bc5919356475a6e3156",
+              "id": "fc_01010a49def3f45b006b2a6908a72487d091baa0f946bcdb68",
+              "call_id": "call_1e34c1d22a504e6b9e66ca3f3863f34a",
               "name": "search_page",
-              "arguments": "{\"query\":\"stale-while-revalidate browser support major browsers\",\"max_results\":5}",
+              "arguments": "{\"query\":\"stale-while-revalidate\",\"max_results\":4}",
               "status": "completed"
             }
           ],
@@ -267,7 +278,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -420,8 +431,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -444,6 +456,10 @@
           "parallel_tool_calls": true,
           "prompt_cache_key": null,
           "prompt_cache_retention": "24h",
+          "prompt_cache_options": {
+            "ttl": "30m",
+            "mode": "implicit"
+          },
           "text": {
             "format": {
               "type": "text"
@@ -461,20 +477,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 946,
+            "input_tokens": 1169,
             "input_tokens_details": {
-              "cached_tokens": 0,
-              "cache_write_tokens": 0,
+              "cached_tokens": 1097,
+              "cache_write_tokens": 69,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 0,
+                "ttl_30m_tokens": 69,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 32,
+            "output_tokens": 28,
             "output_tokens_details": {
               "reasoning_tokens": 0
             },
-            "total_tokens": 978
+            "total_tokens": 1197
           },
           "tool_usage": {
             "image_gen": {
@@ -510,1097 +526,7 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "call_8677cfaeda5a4bc5919356475a6e3156",
-      "name": "search_page",
-      "args": {
-        "query": "stale-while-revalidate browser support major browsers",
-        "max_results": 5
-      },
-      "result": {
-        "ok": true,
-        "data": {
-          "page_title": "HTTP caching - HTTP | MDN",
-          "matches": [
-            {
-              "passage": "However, since CT (certificate transparency) has become widespread in recent years, and some browsers only allow certificates issued with an SCT (signed certificate timestamp), this method requires the application of an enterprise policy. In such a controlled environment, there is no need to worry about the proxy cache being \"out of date and not updated\".",
-              "where": "about 7% into the page"
-            },
-            {
-              "passage": "Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.",
-              "where": "about 14% into the page"
-            },
-            {
-              "passage": "Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.",
-              "where": "about 45% into the page"
-            },
-            {
-              "passage": "max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.",
-              "where": "about 46% into the page"
-            },
-            {
-              "passage": "However, it's not recommended to grant no-store liberally, because you lose many advantages that HTTP and browsers have, including the browser's back/forward cache.",
-              "where": "about 58% into the page"
-            }
-          ]
-        }
-      },
-      "ms": 2
-    },
-    {
-      "type": "model",
-      "step": 2,
-      "text": "",
-      "calls": [
-        {
-          "id": "call_95e46ef2b3454fbd984531de329dbed2",
-          "name": "web_search",
-          "args": {
-            "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive",
-            "num_results": 5
-          }
-        }
-      ],
-      "ms": 2986,
-      "usage": {
-        "input": 1383,
-        "cached": 1380,
-        "output": 98
-      },
-      "exchange": {
-        "endpoint": "POST https://api.openai.com/v1/responses",
-        "request": {
-          "model": "gpt-6-luna",
-          "reasoning": {
-            "effort": "medium"
-          },
-          "previous_response_id": "resp_08461e3925fbffa5006b2a5ffeffa087d087ebfb41ab193bd9",
-          "input": [
-            {
-              "type": "function_call_output",
-              "call_id": "call_8677cfaeda5a4bc5919356475a6e3156",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"However, since CT (certificate transparency) has become widespread in recent years, and some browsers only allow certificates issued with an SCT (signed certificate timestamp), this method requires the application of an enterprise policy. In such a controlled environment, there is no need to worry about the proxy cache being \\\"out of date and not updated\\\".\",\"where\":\"about 7% into the page\"},{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.\",\"where\":\"about 45% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"However, it's not recommended to grant no-store liberally, because you lose many advantages that HTTP and browsers have, including the browser's back/forward cache.\",\"where\":\"about 58% into the page\"}]}}"
-            }
-          ],
-          "tools": [
-            {
-              "type": "function",
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            }
-          ],
-          "include": [
-            "reasoning.encrypted_content"
-          ],
-          "text": {},
-          "max_output_tokens": 32000,
-          "store": true,
-          "stream": true
-        },
-        "response": {
-          "input_transformations": [],
-          "id": "resp_08461e3925fbffa5006b2a6000cd3087d09f355b1391efa4a5",
-          "object": "response",
-          "created_at": 1797939202,
-          "completed_at": 1797939202,
-          "status": "completed",
-          "background": false,
-          "frequency_penalty": 0,
-          "presence_penalty": 0,
-          "moderation": null,
-          "model": "gpt-6-luna",
-          "access_programs": null,
-          "previous_response_id": "resp_08461e3925fbffa5006b2a5ffeffa087d087ebfb41ab193bd9",
-          "instructions": null,
-          "output": [
-            {
-              "type": "reasoning",
-              "id": "rs_08461e3925fbffa5006b2a600219f887d0829ddcb3b452f742",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKmACHGZm… [3340 encrypted characters]"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_08461e3925fbffa5006b2a60021be887d0a7a6c3f4ee296d9d",
-              "call_id": "call_95e46ef2b3454fbd984531de329dbed2",
-              "name": "web_search",
-              "arguments": "{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive\",\"num_results\":5}",
-              "status": "completed"
-            }
-          ],
-          "error": null,
-          "incomplete_details": null,
-          "tools": [
-            {
-              "type": "function",
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            }
-          ],
-          "tool_choice": "auto",
-          "parallel_tool_calls": true,
-          "prompt_cache_key": null,
-          "prompt_cache_retention": "24h",
-          "text": {
-            "format": {
-              "type": "text"
-            },
-            "verbosity": "medium"
-          },
-          "top_p": 0.98,
-          "top_logprobs": 0,
-          "temperature": 1,
-          "reasoning": {
-            "effort": "medium",
-            "context": "all_turns",
-            "summary": null,
-            "mode": "standard"
-          },
-          "user": null,
-          "usage": {
-            "input_tokens": 1383,
-            "input_tokens_details": {
-              "cached_tokens": 1380,
-              "cache_write_tokens": 0,
-              "cache_write_tokens_details": {
-                "ttl_30m_tokens": 0,
-                "ttl_12h_tokens": 0
-              }
-            },
-            "output_tokens": 98,
-            "output_tokens_details": {
-              "reasoning_tokens": 53
-            },
-            "total_tokens": 1481
-          },
-          "tool_usage": {
-            "image_gen": {
-              "input_tokens": 0,
-              "output_tokens": 0,
-              "total_tokens": 0,
-              "input_tokens_details": {
-                "text_tokens": 0,
-                "image_tokens": 0
-              },
-              "output_tokens_details": {
-                "image_tokens": 0,
-                "text_tokens": 0
-              }
-            },
-            "web_search": {
-              "num_requests": 0
-            }
-          },
-          "safety_identifier": null,
-          "store": true,
-          "metadata": {},
-          "max_output_tokens": 32000,
-          "max_tool_calls": null,
-          "service_tier": "default",
-          "truncation": "disabled",
-          "image": {
-            "context_compression": "disabled"
-          }
-        }
-      }
-    },
-    {
-      "type": "tool",
-      "step": 2,
-      "id": "call_95e46ef2b3454fbd984531de329dbed2",
-      "name": "web_search",
-      "args": {
-        "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive",
-        "num_results": 5
-      },
-      "result": {
-        "ok": true,
-        "data": {
-          "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive",
-          "results": [
-            {
-              "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
-              "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
-              "published": null,
-              "extract": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S"
-            },
-            {
-              "title": "HTTP Cache-Control stale-while-revalidate is standard",
-              "url": "https://github.com/mdn/browser-compat-data/pull/26895",
-              "published": null,
-              "extract": "# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \"data:http\" - github-actions[bot] added label \"size:xs\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review"
-            },
-            {
-              "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
-              "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate",
-              "published": null,
-              "extract": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2"
-            },
-            {
-              "title": "Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev",
-              "url": "https://web.dev/articles/stale-while-revalidate",
-              "published": "2019-07-18",
-              "extract": "Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B"
-            },
-            {
-              "title": "Which browsers support stale-if-error and stale-while-revalidate?",
-              "url": "https://stackoverflow.com/questions/56196238/which-browsers-support-stale-if-error-and-stale-while-revalidate",
-              "published": null,
-              "extract": "# Which browsers support stale-if-error and stale-while-revalidate? Tags: cross-browser, cache-control - Score: 2 - Views: 4270 - Answers: 1 - Answered: yes - Asked by: Joe (31474 rep) - Asked: 2019-05-18 - Edited: 2021-10-07 - Site: stackoverflow ## Question RFC 5861 proposes the Cache-Control extensions stale-while-revalidate: When present in an HTTP response, the stale-while-revalidate Cache- Control extension indicates that caches MAY serve the response in which it appears after it becomes stale, up to the indicated number of seconds. and stale-if-error: The stale-if-error Cache-Control extension indicates that when an error is encountered, a cached stale response MAY be used to satisfy the request, regardless of other freshness information. to allow stale content to be used for longer when a response cannot be revalidated. These are supported by CDNs, including Fastly and Ke"
-            }
-          ]
-        }
-      },
-      "ms": 540
-    },
-    {
-      "type": "model",
-      "step": 3,
-      "text": "",
-      "calls": [
-        {
-          "id": "call_d4cdd0939af74ed284bdcdd379fa2fed",
-          "name": "search_page",
-          "args": {
-            "query": "stale-while-revalidate",
-            "max_results": 4
-          }
-        },
-        {
-          "id": "call_e9634938b3a346229d5bea9530352d45",
-          "name": "web_search",
-          "args": {
-            "query": "site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge",
-            "num_results": 2
-          }
-        }
-      ],
-      "ms": 3378,
-      "usage": {
-        "input": 2987,
-        "cached": 1380,
-        "output": 194
-      },
-      "exchange": {
-        "endpoint": "POST https://api.openai.com/v1/responses",
-        "request": {
-          "model": "gpt-6-luna",
-          "reasoning": {
-            "effort": "medium"
-          },
-          "previous_response_id": "resp_08461e3925fbffa5006b2a6000cd3087d09f355b1391efa4a5",
-          "input": [
-            {
-              "type": "function_call_output",
-              "call_id": "call_95e46ef2b3454fbd984531de329dbed2",
-              "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"},{\"title\":\"Which browsers support stale-if-error and stale-while-revalidate?\",\"url\":\"https://stackoverflow.com/questions/56196238/which-browsers-support-stale-if-error-and-stale-while-revalidate\",\"published\":null,\"extract\":\"# Which browsers support stale-if-error and stale-while-revalidate? Tags: cross-browser, cache-control - Score: 2 - Views: 4270 - Answers: 1 - Answered: yes - Asked by: Joe (31474 rep) - Asked: 2019-05-18 - Edited: 2021-10-07 - Site: stackoverflow ## Question RFC 5861 proposes the Cache-Control extensions stale-while-revalidate: When present in an HTTP response, the stale-while-revalidate Cache- Control extension indicates that caches MAY serve the response in which it appears after it becomes stale, up to the indicated number of seconds. and stale-if-error: The stale-if-error Cache-Control extension indicates that when an error is encountered, a cached stale response MAY be used to satisfy the request, regardless of other freshness information. to allow stale content to be used for longer when a response cannot be revalidated. These are supported by CDNs, including Fastly and Ke\"}]}}"
-            }
-          ],
-          "tools": [
-            {
-              "type": "function",
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              },
-              "strict": true
-            }
-          ],
-          "include": [
-            "reasoning.encrypted_content"
-          ],
-          "text": {},
-          "max_output_tokens": 32000,
-          "store": true,
-          "stream": true
-        },
-        "response": {
-          "input_transformations": [],
-          "id": "resp_08461e3925fbffa5006b2a6004548887d09af196740ea3969f",
-          "object": "response",
-          "created_at": 1797939205,
-          "completed_at": 1797939206,
-          "status": "completed",
-          "background": false,
-          "frequency_penalty": 0,
-          "presence_penalty": 0,
-          "moderation": null,
-          "model": "gpt-6-luna",
-          "access_programs": null,
-          "previous_response_id": "resp_08461e3925fbffa5006b2a6000cd3087d09f355b1391efa4a5",
-          "instructions": null,
-          "output": [
-            {
-              "type": "reasoning",
-              "id": "rs_08461e3925fbffa5006b2a6005412087d0994c9f959aa8c213",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKmAGM7S7… [4324 encrypted characters]"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_08461e3925fbffa5006b2a6005c2e887d0b469fb8cfa1b4686",
-              "call_id": "call_d4cdd0939af74ed284bdcdd379fa2fed",
-              "name": "search_page",
-              "arguments": "{\"query\": \"stale-while-revalidate\", \"max_results\": 4}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_08461e3925fbffa5006b2a600602dc87d08edd3c72f88ad19e",
-              "call_id": "call_e9634938b3a346229d5bea9530352d45",
-              "name": "web_search",
-              "arguments": "{\"query\": \"site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge\", \"num_results\": 2}",
-              "status": "completed"
-            }
-          ],
-          "error": null,
-          "incomplete_details": null,
-          "tools": [
-            {
-              "type": "function",
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            },
-            {
-              "type": "function",
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "parameters": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              },
-              "output_schema": null,
-              "strict": true
-            }
-          ],
-          "tool_choice": "auto",
-          "parallel_tool_calls": true,
-          "prompt_cache_key": null,
-          "prompt_cache_retention": "24h",
-          "text": {
-            "format": {
-              "type": "text"
-            },
-            "verbosity": "medium"
-          },
-          "top_p": 0.98,
-          "top_logprobs": 0,
-          "temperature": 1,
-          "reasoning": {
-            "effort": "medium",
-            "context": "all_turns",
-            "summary": null,
-            "mode": "standard"
-          },
-          "user": null,
-          "usage": {
-            "input_tokens": 2987,
-            "input_tokens_details": {
-              "cached_tokens": 1380,
-              "cache_write_tokens": 1604,
-              "cache_write_tokens_details": {
-                "ttl_30m_tokens": 1604,
-                "ttl_12h_tokens": 0
-              }
-            },
-            "output_tokens": 194,
-            "output_tokens_details": {
-              "reasoning_tokens": 107
-            },
-            "total_tokens": 3181
-          },
-          "tool_usage": {
-            "image_gen": {
-              "input_tokens": 0,
-              "output_tokens": 0,
-              "total_tokens": 0,
-              "input_tokens_details": {
-                "text_tokens": 0,
-                "image_tokens": 0
-              },
-              "output_tokens_details": {
-                "image_tokens": 0,
-                "text_tokens": 0
-              }
-            },
-            "web_search": {
-              "num_requests": 0
-            }
-          },
-          "safety_identifier": null,
-          "store": true,
-          "metadata": {},
-          "max_output_tokens": 32000,
-          "max_tool_calls": null,
-          "service_tier": "default",
-          "truncation": "disabled",
-          "image": {
-            "context_compression": "disabled"
-          }
-        }
-      }
-    },
-    {
-      "type": "tool",
-      "step": 3,
-      "id": "call_d4cdd0939af74ed284bdcdd379fa2fed",
+      "id": "call_1e34c1d22a504e6b9e66ca3f3863f34a",
       "name": "search_page",
       "args": {
         "query": "stale-while-revalidate",
@@ -1630,69 +556,28 @@
           ]
         }
       },
-      "ms": 1
-    },
-    {
-      "type": "tool",
-      "step": 3,
-      "id": "call_e9634938b3a346229d5bea9530352d45",
-      "name": "web_search",
-      "args": {
-        "query": "site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge",
-        "num_results": 2
-      },
-      "result": {
-        "ok": true,
-        "data": {
-          "query": "site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge",
-          "results": [
-            {
-              "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
-              "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
-              "published": null,
-              "extract": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S"
-            }
-          ]
-        }
-      },
-      "ms": 587
+      "ms": 3
     },
     {
       "type": "model",
-      "step": 4,
+      "step": 2,
       "text": "",
       "calls": [
         {
-          "id": "call_8c6fbdd1bc444c1dbd62c80fba3fcaa7",
-          "name": "give_answer",
+          "id": "call_d4adf590cbbe49fe9e90476afd574409",
+          "name": "web_search",
           "args": {
-            "title": "Browser support",
-            "sections": [
-              {
-                "heading": "Short answer",
-                "body": "**It works in the main current versions of Chrome, Firefox, Safari, and Edge—but not literally every browser.** Compatibility data lists support from Chrome 75, Firefox 68, Safari 14, and Edge 79; it currently marks Opera as unsupported."
-              },
-              {
-                "heading": "Practical note",
-                "body": "For broad coverage, you can use `stale-while-revalidate` as an enhancement, but don’t rely on it as the only caching behavior for every browser."
-              }
-            ],
-            "sources": [
-              {
-                "title": "Can I use: Cache-Control stale-while-revalidate",
-                "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
-              }
-            ],
-            "from_page": false,
-            "follow_ups": []
+            "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers",
+            "num_results": 5
           }
         }
       ],
-      "ms": 4580,
+      "ms": 2807,
       "usage": {
-        "input": 3901,
-        "cached": 2984,
-        "output": 293
+        "input": 1468,
+        "cached": 1166,
+        "written": 299,
+        "output": 65
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -1701,24 +586,19 @@
           "reasoning": {
             "effort": "medium"
           },
-          "previous_response_id": "resp_08461e3925fbffa5006b2a6004548887d09af196740ea3969f",
+          "previous_response_id": "resp_01010a49def3f45b006b2a6908398087d0b51731f4b3ed1a4d",
           "input": [
             {
               "type": "function_call_output",
-              "call_id": "call_d4cdd0939af74ed284bdcdd379fa2fed",
+              "call_id": "call_1e34c1d22a504e6b9e66ca3f3863f34a",
               "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"}]}}"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_e9634938b3a346229d5bea9530352d45",
-              "output": "{\"ok\":true,\"data\":{\"query\":\"site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"}]}}"
             }
           ],
           "tools": [
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -1867,8 +747,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -1896,10 +777,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_08461e3925fbffa5006b2a60084c1887d0ba92ce99a8b4785c",
+          "id": "resp_01010a49def3f45b006b2a690a2f4087d0bdefea689ffdac2c",
           "object": "response",
-          "created_at": 1797939208,
-          "completed_at": 1797939211,
+          "created_at": 1797941514,
+          "completed_at": 1797941515,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -1907,22 +788,22 @@
           "moderation": null,
           "model": "gpt-6-luna",
           "access_programs": null,
-          "previous_response_id": "resp_08461e3925fbffa5006b2a6004548887d09af196740ea3969f",
+          "previous_response_id": "resp_01010a49def3f45b006b2a6908398087d0b51731f4b3ed1a4d",
           "instructions": null,
           "output": [
             {
               "type": "reasoning",
-              "id": "rs_08461e3925fbffa5006b2a6009f7a087d087169b420beeeaf9",
+              "id": "rs_01010a49def3f45b006b2a690afafc87d094d63be6bffa9aa5",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKmAKEaKr… [4708 encrypted characters]"
+              "encrypted_content": "gAAAAABrKmkL6L6O… [3000 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_08461e3925fbffa5006b2a600a92f487d0a6db8745a46cdaef",
-              "call_id": "call_8c6fbdd1bc444c1dbd62c80fba3fcaa7",
-              "name": "give_answer",
-              "arguments": "{\"title\":\"Browser support\",\"sections\":[{\"heading\":\"Short answer\",\"body\":\"**It works in the main current versions of Chrome, Firefox, Safari, and Edge—but not literally every browser.** Compatibility data lists support from Chrome 75, Firefox 68, Safari 14, and Edge 79; it currently marks Opera as unsupported.\"},{\"heading\":\"Practical note\",\"body\":\"For broad coverage, you can use `stale-while-revalidate` as an enhancement, but don’t rely on it as the only caching behavior for every browser.\"}],\"sources\":[{\"title\":\"Can I use: Cache-Control stale-while-revalidate\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\"}],\"from_page\":false,\"follow_ups\":[]}",
+              "id": "fc_01010a49def3f45b006b2a690b39f087d0a9d1de255ff1df45",
+              "call_id": "call_d4adf590cbbe49fe9e90476afd574409",
+              "name": "web_search",
+              "arguments": "{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers\",\"num_results\":5}",
               "status": "completed"
             }
           ],
@@ -1932,7 +813,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -2085,8 +966,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -2126,20 +1008,1100 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 3901,
+            "input_tokens": 1468,
             "input_tokens_details": {
-              "cached_tokens": 2984,
-              "cache_write_tokens": 914,
+              "cached_tokens": 1166,
+              "cache_write_tokens": 299,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 914,
+                "ttl_30m_tokens": 299,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 293,
+            "output_tokens": 65,
             "output_tokens_details": {
-              "reasoning_tokens": 114
+              "reasoning_tokens": 25
             },
-            "total_tokens": 4194
+            "total_tokens": 1533
+          },
+          "tool_usage": {
+            "image_gen": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0,
+              "input_tokens_details": {
+                "text_tokens": 0,
+                "image_tokens": 0
+              },
+              "output_tokens_details": {
+                "image_tokens": 0,
+                "text_tokens": 0
+              }
+            },
+            "web_search": {
+              "num_requests": 0
+            }
+          },
+          "safety_identifier": null,
+          "store": true,
+          "metadata": {},
+          "max_output_tokens": 32000,
+          "max_tool_calls": null,
+          "service_tier": "default",
+          "truncation": "disabled",
+          "image": {
+            "context_compression": "disabled"
+          }
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "call_d4adf590cbbe49fe9e90476afd574409",
+      "name": "web_search",
+      "args": {
+        "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers",
+        "num_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers",
+          "results": [
+            {
+              "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
+              "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
+              "published": null,
+              "extract": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S"
+            },
+            {
+              "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+              "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate",
+              "published": null,
+              "extract": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2"
+            },
+            {
+              "title": "stale-while-revalidate - Chrome Platform Status",
+              "url": "https://chromestatus.com/feature/5050913014153216",
+              "published": null,
+              "extract": "stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat"
+            },
+            {
+              "title": "Cache-Control header - HTTP | MDN",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control",
+              "published": "2026-12-16",
+              "extract": "Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e"
+            },
+            {
+              "title": "HTTP Cache-Control stale-while-revalidate is standard",
+              "url": "https://github.com/mdn/browser-compat-data/pull/26895",
+              "published": null,
+              "extract": "# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \"data:http\" - github-actions[bot] added label \"size:xs\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review"
+            }
+          ]
+        }
+      },
+      "ms": 521
+    },
+    {
+      "type": "model",
+      "step": 3,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_6741015a592e47c5bcbe3019f8cf15e7",
+          "name": "read_url",
+          "args": {
+            "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+          }
+        }
+      ],
+      "ms": 3376,
+      "usage": {
+        "input": 2986,
+        "cached": 1465,
+        "written": 1518,
+        "output": 143
+      },
+      "exchange": {
+        "endpoint": "POST https://api.openai.com/v1/responses",
+        "request": {
+          "model": "gpt-6-luna",
+          "reasoning": {
+            "effort": "medium"
+          },
+          "previous_response_id": "resp_01010a49def3f45b006b2a690a2f4087d0bdefea689ffdac2c",
+          "input": [
+            {
+              "type": "function_call_output",
+              "call_id": "call_d4adf590cbbe49fe9e90476afd574409",
+              "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"stale-while-revalidate - Chrome Platform Status\",\"url\":\"https://chromestatus.com/feature/5050913014153216\",\"published\":null,\"extract\":\"stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"}]}}"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "search_page",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
+                  },
+                  "max_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many passages to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "max_results"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "list_page_links",
+              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "filter": {
+                    "type": "string",
+                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "web_search",
+              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
+                  },
+                  "num_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many results to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "num_results"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "read_url",
+              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The full http(s) URL to read."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "give_answer",
+              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A short title for the answer (max ~8 words)."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "The answer in 1-5 short sections, most important first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "description": "A short heading."
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from_page": {
+                    "type": "boolean",
+                    "description": "True if the answer uses what the page itself says."
+                  },
+                  "follow_ups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "sections",
+                  "sources",
+                  "from_page",
+                  "follow_ups"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          ],
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "text": {},
+          "max_output_tokens": 32000,
+          "store": true,
+          "stream": true
+        },
+        "response": {
+          "input_transformations": [],
+          "id": "resp_01010a49def3f45b006b2a690d8a3c87d09e5fbd23db56a89d",
+          "object": "response",
+          "created_at": 1797941518,
+          "completed_at": 1797941519,
+          "status": "completed",
+          "background": false,
+          "frequency_penalty": 0,
+          "presence_penalty": 0,
+          "moderation": null,
+          "model": "gpt-6-luna",
+          "access_programs": null,
+          "previous_response_id": "resp_01010a49def3f45b006b2a690a2f4087d0bdefea689ffdac2c",
+          "instructions": null,
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_01010a49def3f45b006b2a690e5d9087d08af32189e102a7c6",
+              "summary": [],
+              "content": [],
+              "encrypted_content": "gAAAAABrKmkP8DAf… [4216 encrypted characters]"
+            },
+            {
+              "type": "function_call",
+              "id": "fc_01010a49def3f45b006b2a690f1f1c87d0ad379c6a323dd76f",
+              "call_id": "call_6741015a592e47c5bcbe3019f8cf15e7",
+              "name": "read_url",
+              "arguments": "{\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\"}",
+              "status": "completed"
+            }
+          ],
+          "error": null,
+          "incomplete_details": null,
+          "tools": [
+            {
+              "type": "function",
+              "name": "search_page",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
+                  },
+                  "max_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many passages to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "max_results"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "list_page_links",
+              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "filter": {
+                    "type": "string",
+                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "web_search",
+              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
+                  },
+                  "num_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many results to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "num_results"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "read_url",
+              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The full http(s) URL to read."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "give_answer",
+              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A short title for the answer (max ~8 words)."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "The answer in 1-5 short sections, most important first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "description": "A short heading."
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from_page": {
+                    "type": "boolean",
+                    "description": "True if the answer uses what the page itself says."
+                  },
+                  "follow_ups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "sections",
+                  "sources",
+                  "from_page",
+                  "follow_ups"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            }
+          ],
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "prompt_cache_key": null,
+          "prompt_cache_retention": "24h",
+          "text": {
+            "format": {
+              "type": "text"
+            },
+            "verbosity": "medium"
+          },
+          "top_p": 0.98,
+          "top_logprobs": 0,
+          "temperature": 1,
+          "reasoning": {
+            "effort": "medium",
+            "context": "all_turns",
+            "summary": null,
+            "mode": "standard"
+          },
+          "user": null,
+          "usage": {
+            "input_tokens": 2986,
+            "input_tokens_details": {
+              "cached_tokens": 1465,
+              "cache_write_tokens": 1518,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 1518,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "output_tokens": 143,
+            "output_tokens_details": {
+              "reasoning_tokens": 106
+            },
+            "total_tokens": 3129
+          },
+          "tool_usage": {
+            "image_gen": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0,
+              "input_tokens_details": {
+                "text_tokens": 0,
+                "image_tokens": 0
+              },
+              "output_tokens_details": {
+                "image_tokens": 0,
+                "text_tokens": 0
+              }
+            },
+            "web_search": {
+              "num_requests": 0
+            }
+          },
+          "safety_identifier": null,
+          "store": true,
+          "metadata": {},
+          "max_output_tokens": 32000,
+          "max_tool_calls": null,
+          "service_tier": "default",
+          "truncation": "disabled",
+          "image": {
+            "context_compression": "disabled"
+          }
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "step": 3,
+      "id": "call_6741015a592e47c5bcbe3019f8cf15e7",
+      "name": "read_url",
+      "args": {
+        "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
+          "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
+          "text": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\n\n### headers HTTP header: Cache-Control: stale-while-revalidate \n\n- #### Global usage\n\n95.48% + 0% = 95.48%\n\n#### IE\n\n1. ❌ 6 - 10: Not supported\n2. ❌ 11: Not supported\n\n#### Edge\n\n1. ❌ 12 - 18: Not supported\n2. ✅ 79 - 158: Supported\n3. ✅ 159: Supported\n\n#### Firefox\n\n1. ❌ 2 - 67: Not supported\n2. ✅ 68 - 161: Supported\n3. ✅ 162: Supported\n4. ✅ 163 - 165: Supported\n\n#### Chrome\n\n1. ❌ 4 - 74: Not supported\n2. ✅ 75 - 158: Supported\n3. ✅ 159: Supported\n4. ✅ 160 - 162: Supported\n\n#### Safari\n\n1. ❌ 3.1 - 13.1: Not supported\n2. ✅ 14 - 27.2: Supported\n3. ✅ 27.3: Supported\n4. ✅ 27.4 - TP: Supported\n\n#### Opera\n\n1. ❌ 10 - 141: Not supported\n2. ❌ 142: Not supported\n\n#### Safari on iOS\n\n1. ❌ 3.2 - 13.7: Not supported\n2. ✅ 14 - 27.2: Supported\n3. ✅ 27.3: Supported\n\n#### Opera Mini\n\n1. ﹖ all: Support unknown\n\n#### Android Browser\n\n1. ❌ 2.1 - 4.4.4: Not supported\n2. ✅ 159: Supported\n\n#### Opera Mobile\n\n1. ❌ 12 - 12.1: Not supported\n2. ❌ 80: Not supported\n\n#### Chrome for Android\n\n1. ✅ 159: Supported\n\n#### Firefox for Android\n\n1. ✅ 162: Supported\n\n#### UC Browser for Android\n\n1. ✅ 15.5: Supported\n\n#### Samsung Internet\n\n1. ❌ 4 - 10.1: Not supported\n2. ✅ 11.1 - 30: Supported\n3. ✅ 31: Supported\n\n#### QQ Browser\n\n1. ✅ 14.9: Supported\n\n#### Baidu Browser\n\n1. ﹖ 13.52: Support unknown\n\n#### KaiOS Browser\n\n1. ❌ 2.5: Not supported\n2. ✅ 3: Supported\n\n## Legend\n\n- Green✅ = Supported \n- Red❌ = Not supported \n- Greenish yellow◐ = Partial support \n- Gray﹖ = Support unknown",
+          "truncated": false
+        }
+      },
+      "ms": 266
+    },
+    {
+      "type": "model",
+      "step": 4,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_1dbe4e15ada3487089b064fcc84f212d",
+          "name": "give_answer",
+          "args": {
+            "title": "Browser support today",
+            "sections": [
+              {
+                "heading": "Short answer",
+                "body": "**Almost, but not literally all.** Current compatibility data lists support in Chrome 75+, Firefox 68+, Safari 14+, and Edge 79+. It lists Opera as unsupported, and older browser versions—including Internet Explorer—also lack support."
+              },
+              {
+                "heading": "Practical takeaway",
+                "body": "For the major browsers most sites target, `stale-while-revalidate` is broadly usable; compatibility data estimates about **95.5% global usage**. If Opera or older browsers matter to your audience, don’t rely on it as the only caching behavior."
+              }
+            ],
+            "sources": [
+              {
+                "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use…",
+                "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+              }
+            ],
+            "from_page": true,
+            "follow_ups": [
+              "What does `stale-while-revalidate` do in practice?",
+              "What happens in browsers that don’t support it?",
+              "How does browser caching differ from a service worker cache?"
+            ]
+          }
+        }
+      ],
+      "ms": 5878,
+      "usage": {
+        "input": 3838,
+        "cached": 2983,
+        "written": 852,
+        "output": 465
+      },
+      "exchange": {
+        "endpoint": "POST https://api.openai.com/v1/responses",
+        "request": {
+          "model": "gpt-6-luna",
+          "reasoning": {
+            "effort": "medium"
+          },
+          "previous_response_id": "resp_01010a49def3f45b006b2a690d8a3c87d09e5fbd23db56a89d",
+          "input": [
+            {
+              "type": "function_call_output",
+              "call_id": "call_6741015a592e47c5bcbe3019f8cf15e7",
+              "output": "{\"ok\":true,\"data\":{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"text\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\\n\\n### headers HTTP header: Cache-Control: stale-while-revalidate \\n\\n- #### Global usage\\n\\n95.48% + 0% = 95.48%\\n\\n#### IE\\n\\n1. ❌ 6 - 10: Not supported\\n2. ❌ 11: Not supported\\n\\n#### Edge\\n\\n1. ❌ 12 - 18: Not supported\\n2. ✅ 79 - 158: Supported\\n3. ✅ 159: Supported\\n\\n#### Firefox\\n\\n1. ❌ 2 - 67: Not supported\\n2. ✅ 68 - 161: Supported\\n3. ✅ 162: Supported\\n4. ✅ 163 - 165: Supported\\n\\n#### Chrome\\n\\n1. ❌ 4 - 74: Not supported\\n2. ✅ 75 - 158: Supported\\n3. ✅ 159: Supported\\n4. ✅ 160 - 162: Supported\\n\\n#### Safari\\n\\n1. ❌ 3.1 - 13.1: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n4. ✅ 27.4 - TP: Supported\\n\\n#### Opera\\n\\n1. ❌ 10 - 141: Not supported\\n2. ❌ 142: Not supported\\n\\n#### Safari on iOS\\n\\n1. ❌ 3.2 - 13.7: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n\\n#### Opera Mini\\n\\n1. ﹖ all: Support unknown\\n\\n#### Android Browser\\n\\n1. ❌ 2.1 - 4.4.4: Not supported\\n2. ✅ 159: Supported\\n\\n#### Opera Mobile\\n\\n1. ❌ 12 - 12.1: Not supported\\n2. ❌ 80: Not supported\\n\\n#### Chrome for Android\\n\\n1. ✅ 159: Supported\\n\\n#### Firefox for Android\\n\\n1. ✅ 162: Supported\\n\\n#### UC Browser for Android\\n\\n1. ✅ 15.5: Supported\\n\\n#### Samsung Internet\\n\\n1. ❌ 4 - 10.1: Not supported\\n2. ✅ 11.1 - 30: Supported\\n3. ✅ 31: Supported\\n\\n#### QQ Browser\\n\\n1. ✅ 14.9: Supported\\n\\n#### Baidu Browser\\n\\n1. ﹖ 13.52: Support unknown\\n\\n#### KaiOS Browser\\n\\n1. ❌ 2.5: Not supported\\n2. ✅ 3: Supported\\n\\n## Legend\\n\\n- Green✅ = Supported \\n- Red❌ = Not supported \\n- Greenish yellow◐ = Partial support \\n- Gray﹖ = Support unknown\",\"truncated\":false}}"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "search_page",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
+                  },
+                  "max_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many passages to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "max_results"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "list_page_links",
+              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "filter": {
+                    "type": "string",
+                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "web_search",
+              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
+                  },
+                  "num_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many results to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "num_results"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "read_url",
+              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The full http(s) URL to read."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "give_answer",
+              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A short title for the answer (max ~8 words)."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "The answer in 1-5 short sections, most important first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "description": "A short heading."
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from_page": {
+                    "type": "boolean",
+                    "description": "True if the answer uses what the page itself says."
+                  },
+                  "follow_ups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "sections",
+                  "sources",
+                  "from_page",
+                  "follow_ups"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          ],
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "text": {},
+          "max_output_tokens": 32000,
+          "store": true,
+          "stream": true
+        },
+        "response": {
+          "input_transformations": [],
+          "id": "resp_01010a49def3f45b006b2a691132fc87d0919e758ca6fc4bea",
+          "object": "response",
+          "created_at": 1797941521,
+          "completed_at": 1797941525,
+          "status": "completed",
+          "background": false,
+          "frequency_penalty": 0,
+          "presence_penalty": 0,
+          "moderation": null,
+          "model": "gpt-6-luna",
+          "access_programs": null,
+          "previous_response_id": "resp_01010a49def3f45b006b2a690d8a3c87d09e5fbd23db56a89d",
+          "instructions": null,
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_01010a49def3f45b006b2a6912127087d0ad4270ea4e72586a",
+              "summary": [],
+              "content": [],
+              "encrypted_content": "gAAAAABrKmkTquoz… [6156 encrypted characters]"
+            },
+            {
+              "type": "function_call",
+              "id": "fc_01010a49def3f45b006b2a6913d00887d087c4d20fb60292f5",
+              "call_id": "call_1dbe4e15ada3487089b064fcc84f212d",
+              "name": "give_answer",
+              "arguments": "{\"title\":\"Browser support today\",\"sections\":[{\"heading\":\"Short answer\",\"body\":\"**Almost, but not literally all.** Current compatibility data lists support in Chrome 75+, Firefox 68+, Safari 14+, and Edge 79+. It lists Opera as unsupported, and older browser versions—including Internet Explorer—also lack support.\"},{\"heading\":\"Practical takeaway\",\"body\":\"For the major browsers most sites target, `stale-while-revalidate` is broadly usable; compatibility data estimates about **95.5% global usage**. If Opera or older browsers matter to your audience, don’t rely on it as the only caching behavior.\"}],\"sources\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use…\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\"}],\"from_page\":true,\"follow_ups\":[\"What does `stale-while-revalidate` do in practice?\",\"What happens in browsers that don’t support it?\",\"How does browser caching differ from a service worker cache?\"]}",
+              "status": "completed"
+            }
+          ],
+          "error": null,
+          "incomplete_details": null,
+          "tools": [
+            {
+              "type": "function",
+              "name": "search_page",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
+                  },
+                  "max_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many passages to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "max_results"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "list_page_links",
+              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "filter": {
+                    "type": "string",
+                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "web_search",
+              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
+                  },
+                  "num_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many results to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "num_results"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "read_url",
+              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The full http(s) URL to read."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "give_answer",
+              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A short title for the answer (max ~8 words)."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "The answer in 1-5 short sections, most important first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "description": "A short heading."
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from_page": {
+                    "type": "boolean",
+                    "description": "True if the answer uses what the page itself says."
+                  },
+                  "follow_ups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "sections",
+                  "sources",
+                  "from_page",
+                  "follow_ups"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            }
+          ],
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "prompt_cache_key": null,
+          "prompt_cache_retention": "24h",
+          "text": {
+            "format": {
+              "type": "text"
+            },
+            "verbosity": "medium"
+          },
+          "top_p": 0.98,
+          "top_logprobs": 0,
+          "temperature": 1,
+          "reasoning": {
+            "effort": "medium",
+            "context": "all_turns",
+            "summary": null,
+            "mode": "standard"
+          },
+          "user": null,
+          "usage": {
+            "input_tokens": 3838,
+            "input_tokens_details": {
+              "cached_tokens": 2983,
+              "cache_write_tokens": 852,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 852,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "output_tokens": 465,
+            "output_tokens_details": {
+              "reasoning_tokens": 224
+            },
+            "total_tokens": 4303
           },
           "tool_usage": {
             "image_gen": {
@@ -2175,28 +2137,32 @@
     {
       "type": "tool",
       "step": 4,
-      "id": "call_8c6fbdd1bc444c1dbd62c80fba3fcaa7",
+      "id": "call_1dbe4e15ada3487089b064fcc84f212d",
       "name": "give_answer",
       "args": {
-        "title": "Browser support",
+        "title": "Browser support today",
         "sections": [
           {
             "heading": "Short answer",
-            "body": "**It works in the main current versions of Chrome, Firefox, Safari, and Edge—but not literally every browser.** Compatibility data lists support from Chrome 75, Firefox 68, Safari 14, and Edge 79; it currently marks Opera as unsupported."
+            "body": "**Almost, but not literally all.** Current compatibility data lists support in Chrome 75+, Firefox 68+, Safari 14+, and Edge 79+. It lists Opera as unsupported, and older browser versions—including Internet Explorer—also lack support."
           },
           {
-            "heading": "Practical note",
-            "body": "For broad coverage, you can use `stale-while-revalidate` as an enhancement, but don’t rely on it as the only caching behavior for every browser."
+            "heading": "Practical takeaway",
+            "body": "For the major browsers most sites target, `stale-while-revalidate` is broadly usable; compatibility data estimates about **95.5% global usage**. If Opera or older browsers matter to your audience, don’t rely on it as the only caching behavior."
           }
         ],
         "sources": [
           {
-            "title": "Can I use: Cache-Control stale-while-revalidate",
+            "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use…",
             "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
           }
         ],
-        "from_page": false,
-        "follow_ups": []
+        "from_page": true,
+        "follow_ups": [
+          "What does `stale-while-revalidate` do in practice?",
+          "What happens in browsers that don’t support it?",
+          "How does browser caching differ from a service worker cache?"
+        ]
       },
       "result": {
         "ok": true,
@@ -2208,25 +2174,29 @@
     }
   ],
   "answer": {
-    "title": "Browser support",
+    "title": "Browser support today",
     "sections": [
       {
         "heading": "Short answer",
-        "body": "**It works in the main current versions of Chrome, Firefox, Safari, and Edge—but not literally every browser.** Compatibility data lists support from Chrome 75, Firefox 68, Safari 14, and Edge 79; it currently marks Opera as unsupported."
+        "body": "**Almost, but not literally all.** Current compatibility data lists support in Chrome 75+, Firefox 68+, Safari 14+, and Edge 79+. It lists Opera as unsupported, and older browser versions—including Internet Explorer—also lack support."
       },
       {
-        "heading": "Practical note",
-        "body": "For broad coverage, you can use `stale-while-revalidate` as an enhancement, but don’t rely on it as the only caching behavior for every browser."
+        "heading": "Practical takeaway",
+        "body": "For the major browsers most sites target, `stale-while-revalidate` is broadly usable; compatibility data estimates about **95.5% global usage**. If Opera or older browsers matter to your audience, don’t rely on it as the only caching behavior."
       }
     ],
     "sources": [
       {
-        "title": "Can I use: Cache-Control stale-while-revalidate",
+        "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use…",
         "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
       }
     ],
-    "from_page": false,
-    "follow_ups": []
+    "from_page": true,
+    "follow_ups": [
+      "What does `stale-while-revalidate` do in practice?",
+      "What happens in browsers that don’t support it?",
+      "How does browser caching differ from a service worker cache?"
+    ]
   },
   "error": null,
   "conversation": [
@@ -2239,11 +2209,11 @@
       "text": "",
       "calls": [
         {
-          "id": "call_8677cfaeda5a4bc5919356475a6e3156",
+          "id": "call_1e34c1d22a504e6b9e66ca3f3863f34a",
           "name": "search_page",
           "args": {
-            "query": "stale-while-revalidate browser support major browsers",
-            "max_results": 5
+            "query": "stale-while-revalidate",
+            "max_results": 4
           }
         }
       ]
@@ -2252,9 +2222,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_8677cfaeda5a4bc5919356475a6e3156",
+          "callId": "call_1e34c1d22a504e6b9e66ca3f3863f34a",
           "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"However, since CT (certificate transparency) has become widespread in recent years, and some browsers only allow certificates issued with an SCT (signed certificate timestamp), this method requires the application of an enterprise policy. In such a controlled environment, there is no need to worry about the proxy cache being \\\"out of date and not updated\\\".\",\"where\":\"about 7% into the page\"},{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.\",\"where\":\"about 45% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"However, it's not recommended to grant no-store liberally, because you lose many advantages that HTTP and browsers have, including the browser's back/forward cache.\",\"where\":\"about 58% into the page\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"}]}}",
           "isError": false
         }
       ]
@@ -2264,10 +2234,10 @@
       "text": "",
       "calls": [
         {
-          "id": "call_95e46ef2b3454fbd984531de329dbed2",
+          "id": "call_d4adf590cbbe49fe9e90476afd574409",
           "name": "web_search",
           "args": {
-            "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive",
+            "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers",
             "num_results": 5
           }
         }
@@ -2277,9 +2247,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_95e46ef2b3454fbd984531de329dbed2",
+          "callId": "call_d4adf590cbbe49fe9e90476afd574409",
           "name": "web_search",
-          "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari Edge 2025 browsers HTTP cache directive\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"},{\"title\":\"Which browsers support stale-if-error and stale-while-revalidate?\",\"url\":\"https://stackoverflow.com/questions/56196238/which-browsers-support-stale-if-error-and-stale-while-revalidate\",\"published\":null,\"extract\":\"# Which browsers support stale-if-error and stale-while-revalidate? Tags: cross-browser, cache-control - Score: 2 - Views: 4270 - Answers: 1 - Answered: yes - Asked by: Joe (31474 rep) - Asked: 2019-05-18 - Edited: 2021-10-07 - Site: stackoverflow ## Question RFC 5861 proposes the Cache-Control extensions stale-while-revalidate: When present in an HTTP response, the stale-while-revalidate Cache- Control extension indicates that caches MAY serve the response in which it appears after it becomes stale, up to the indicated number of seconds. and stale-if-error: The stale-if-error Cache-Control extension indicates that when an error is encountered, a cached stale response MAY be used to satisfy the request, regardless of other freshness information. to allow stale content to be used for longer when a response cannot be revalidated. These are supported by CDNs, including Fastly and Ke\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari current compatibility browsers\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"stale-while-revalidate - Chrome Platform Status\",\"url\":\"https://chromestatus.com/feature/5050913014153216\",\"published\":null,\"extract\":\"stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"}]}}",
           "isError": false
         }
       ]
@@ -2289,19 +2259,10 @@
       "text": "",
       "calls": [
         {
-          "id": "call_d4cdd0939af74ed284bdcdd379fa2fed",
-          "name": "search_page",
+          "id": "call_6741015a592e47c5bcbe3019f8cf15e7",
+          "name": "read_url",
           "args": {
-            "query": "stale-while-revalidate",
-            "max_results": 4
-          }
-        },
-        {
-          "id": "call_e9634938b3a346229d5bea9530352d45",
-          "name": "web_search",
-          "args": {
-            "query": "site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge",
-            "num_results": 2
+            "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
           }
         }
       ]
@@ -2310,15 +2271,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_d4cdd0939af74ed284bdcdd379fa2fed",
-          "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"}]}}",
-          "isError": false
-        },
-        {
-          "callId": "call_e9634938b3a346229d5bea9530352d45",
-          "name": "web_search",
-          "output": "{\"ok\":true,\"data\":{\"query\":\"site:caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate Opera support Safari Chrome Firefox Edge\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"}]}}",
+          "callId": "call_6741015a592e47c5bcbe3019f8cf15e7",
+          "name": "read_url",
+          "output": "{\"ok\":true,\"data\":{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"text\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\\n\\n### headers HTTP header: Cache-Control: stale-while-revalidate \\n\\n- #### Global usage\\n\\n95.48% + 0% = 95.48%\\n\\n#### IE\\n\\n1. ❌ 6 - 10: Not supported\\n2. ❌ 11: Not supported\\n\\n#### Edge\\n\\n1. ❌ 12 - 18: Not supported\\n2. ✅ 79 - 158: Supported\\n3. ✅ 159: Supported\\n\\n#### Firefox\\n\\n1. ❌ 2 - 67: Not supported\\n2. ✅ 68 - 161: Supported\\n3. ✅ 162: Supported\\n4. ✅ 163 - 165: Supported\\n\\n#### Chrome\\n\\n1. ❌ 4 - 74: Not supported\\n2. ✅ 75 - 158: Supported\\n3. ✅ 159: Supported\\n4. ✅ 160 - 162: Supported\\n\\n#### Safari\\n\\n1. ❌ 3.1 - 13.1: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n4. ✅ 27.4 - TP: Supported\\n\\n#### Opera\\n\\n1. ❌ 10 - 141: Not supported\\n2. ❌ 142: Not supported\\n\\n#### Safari on iOS\\n\\n1. ❌ 3.2 - 13.7: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n\\n#### Opera Mini\\n\\n1. ﹖ all: Support unknown\\n\\n#### Android Browser\\n\\n1. ❌ 2.1 - 4.4.4: Not supported\\n2. ✅ 159: Supported\\n\\n#### Opera Mobile\\n\\n1. ❌ 12 - 12.1: Not supported\\n2. ❌ 80: Not supported\\n\\n#### Chrome for Android\\n\\n1. ✅ 159: Supported\\n\\n#### Firefox for Android\\n\\n1. ✅ 162: Supported\\n\\n#### UC Browser for Android\\n\\n1. ✅ 15.5: Supported\\n\\n#### Samsung Internet\\n\\n1. ❌ 4 - 10.1: Not supported\\n2. ✅ 11.1 - 30: Supported\\n3. ✅ 31: Supported\\n\\n#### QQ Browser\\n\\n1. ✅ 14.9: Supported\\n\\n#### Baidu Browser\\n\\n1. ﹖ 13.52: Support unknown\\n\\n#### KaiOS Browser\\n\\n1. ❌ 2.5: Not supported\\n2. ✅ 3: Supported\\n\\n## Legend\\n\\n- Green✅ = Supported \\n- Red❌ = Not supported \\n- Greenish yellow◐ = Partial support \\n- Gray﹖ = Support unknown\",\"truncated\":false}}",
           "isError": false
         }
       ]
@@ -2328,28 +2283,32 @@
       "text": "",
       "calls": [
         {
-          "id": "call_8c6fbdd1bc444c1dbd62c80fba3fcaa7",
+          "id": "call_1dbe4e15ada3487089b064fcc84f212d",
           "name": "give_answer",
           "args": {
-            "title": "Browser support",
+            "title": "Browser support today",
             "sections": [
               {
                 "heading": "Short answer",
-                "body": "**It works in the main current versions of Chrome, Firefox, Safari, and Edge—but not literally every browser.** Compatibility data lists support from Chrome 75, Firefox 68, Safari 14, and Edge 79; it currently marks Opera as unsupported."
+                "body": "**Almost, but not literally all.** Current compatibility data lists support in Chrome 75+, Firefox 68+, Safari 14+, and Edge 79+. It lists Opera as unsupported, and older browser versions—including Internet Explorer—also lack support."
               },
               {
-                "heading": "Practical note",
-                "body": "For broad coverage, you can use `stale-while-revalidate` as an enhancement, but don’t rely on it as the only caching behavior for every browser."
+                "heading": "Practical takeaway",
+                "body": "For the major browsers most sites target, `stale-while-revalidate` is broadly usable; compatibility data estimates about **95.5% global usage**. If Opera or older browsers matter to your audience, don’t rely on it as the only caching behavior."
               }
             ],
             "sources": [
               {
-                "title": "Can I use: Cache-Control stale-while-revalidate",
+                "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use…",
                 "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
               }
             ],
-            "from_page": false,
-            "follow_ups": []
+            "from_page": true,
+            "follow_ups": [
+              "What does `stale-while-revalidate` do in practice?",
+              "What happens in browsers that don’t support it?",
+              "How does browser caching differ from a service worker cache?"
+            ]
           }
         }
       ]
@@ -2358,7 +2317,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_8c6fbdd1bc444c1dbd62c80fba3fcaa7",
+          "callId": "call_1dbe4e15ada3487089b064fcc84f212d",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false

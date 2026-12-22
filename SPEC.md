@@ -366,9 +366,10 @@ follow-up chips under an answer, or from the **selection popover**: selecting te
 box next to it ("About “…”" + a question input; Enter asks and switches to Ask; Esc closes the popover
 first, then the overlay).
 
-**Models.** Two only, everywhere: `gpt-6-luna` (default) and `claude-haiku-5-5`. Ask always runs at medium
-reasoning. Switching the Ask model starts a new chat (each provider's replies are replayed only to that
-provider) and is saved as `askModel`.
+**Models.** Two only, everywhere: `gpt-6-luna` (default) and `claude-haiku-5-5`. Ask's reasoning
+is set by a slider next to the model (`ASK_EFFORTS`: low, medium, high, xhigh, max; accepted by both models). It
+belongs to the chat, and New chat goes back to medium. Switching the Ask model starts a new chat (each provider's
+replies are replayed only to that provider) and is saved as `askModel`.
 
 **Loop** (`src/background/agent.ts`, over the `ask` port):
 - Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`,
@@ -382,7 +383,11 @@ provider) and is saved as `askModel`.
   restored after a reload continue too.
 - If the provider can't continue (`previous_response_not_found`, or any Claude `thread_*` error), the full
   conversation is sent as a new start. The second time that happens in one question, the rest of it runs without
-  provider-side keeping.
+  provider-side keeping. A Claude thread can't change its effort, so a new level starts a new thread.
+- **Prompt caching.** OpenAI: a cache breakpoint after the system prompt (with the tools it must exceed 1,024
+  tokens), and automatic caching of the conversation. Claude: `cache_control` on the system prompt and at the top
+  level. Deepen calls keep the page and outline in a `shared` first part with one schema for all points and levels,
+  since a different schema or effort misses the cache; other digest calls are never repeated and not cached.
 - The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
   (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, 3–4 `follow_ups`). Validation errors
   go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 8 model calls;
@@ -407,18 +412,19 @@ so that a full resend includes the reasoning) and the Messages API (`tool_use` /
 thinking blocks unchanged in a full resend). `harness.ts` holds everything shared: timeout, keep-alive, retries
 without options a model rejects, error messages, and the validated JSON call the digest uses.
 
-**UI.** Model switch, Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
+**UI.** Model switch, reasoning slider, Previous chats (a list; opening one continues it, `Chat.open`), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
 Shift+Enter new line). Each answer shows a collapsible reasoning list (one line per tool call, click for the
 JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while the browser tab is open (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
-writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–18 s, model cost $0.0003–$0.0023 per
+writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–19 s, model cost $0.0003–$0.0017 per
 question, plus Exa ($0.007 per search, $0.001 per page read).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
 (only new messages, full resend when the conversation is lost, reasoning replay, invalid answer retried, nudge,
 step limit) and on Claude (`tool_use` / `tool_result`, message threads). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
 and an answer → step JSON → follow-up with history → log download → tabs keep the chat → New chat.
+`tests/e2e/chats.spec.ts`: slider, New chat, reload, open an earlier chat and continue it.
 
 **Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
 it as `exchange` (keys are in headers, so never included; encrypted reasoning is shortened). `src/shared/exchange.ts`

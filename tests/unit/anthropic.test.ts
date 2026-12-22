@@ -45,7 +45,7 @@ describe('Claude models', () => {
     expect(body).toMatchObject({ model: 'claude-haiku-5-5', system: 'sys', stream: true, thinking: { type: 'disabled' } });
     expect(body.output_config.format.type).toBe('json_schema');
     expect(body.output_config.format.schema.required).toContain('points');
-    expect(report.usage).toEqual({ input: 120, cached: 20, output: 30 });
+    expect(report.usage).toEqual({ input: 120, cached: 20, written: 0, output: 30 });
   });
 
   it('validates the reply and retries once with the errors', async () => {

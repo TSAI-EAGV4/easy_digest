@@ -80,16 +80,18 @@ An agent then researches the answer while you watch:
   (e.g. *Searched the web "stale-while-revalidate support" · 5 result(s)*); click a step to see its
   exact JSON arguments and JSON result
 - the **answer** follows as short titled sections with bullets, the **sources** it used (this page and
-  web pages) and up to three **follow-up questions** to click
+  web pages) and at least three **follow-up questions** to click
 - ask follow-ups in the same chat: the model has the whole conversation, though only your new question is sent
-- switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5, both at medium reasoning);
-  switching starts a new chat
+- switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5); switching starts a new chat
+- drag the **Reasoning** slider next to it: low, medium, high, extra high or max. Every new chat starts at medium;
+  higher is more thorough but slower and costs more
+- **New chat** starts fresh; **Previous chats** lists the earlier ones on this page. Open one to read it or continue it
 - **Download log** saves the chat as JSON: every exact request and response, every tool call and result, and
   the answers
 
 **The chat stays while the tab is open.** Close the panel with ✕ or the toolbar icon, or reload the page, and the
-chat is still there; a question that is running finishes while the panel is closed. Each tab and page has its own
-chat. Your copy is kept in memory only and goes away when you close the tab, or with **New chat**. The model
+chats are still there; a question that is running finishes while the panel is closed. Each tab and page has its own
+chats. Your copy is kept in memory only and goes away when you close the tab. The model
 providers keep one too, for a limited time: see [Who keeps the conversation](#who-keeps-the-conversation).
 
 ### Behind the scenes
@@ -158,11 +160,28 @@ Both providers can keep a conversation, so a request carries only what is new:
 | Sent with every request | New messages + tool schemas | New messages only |
 | Kept for | 30 days by default | Plan for 5 minutes after the last reply; 1 hour at most |
 
-- **It saves upload, not tokens**: the model still reads the earlier messages, and they are billed as input.
+- **It saves upload, not tokens**: the model still reads the earlier messages. Prompt caching makes those cheap (below).
 - **Nothing breaks when it expires.** EasyDigest keeps its own full copy of the chat. If the provider no longer
   has the conversation, that call fails, and the next one sends everything again and continues from there. Both
   calls show up in Behind the scenes.
 - Only the Ask agent does this. Digest calls are single requests and are sent to OpenAI with `store: false`.
+- Claude can't change the reasoning level inside a thread, so after moving the slider the next question sends the
+  whole chat once.
+
+#### Prompt caching
+
+Input the provider has seen moments ago costs 10% of the normal price and is read faster. Writing it to the cache
+costs 25% extra, once.
+
+| | What is cached | OpenAI | Anthropic |
+|---|---|---|---|
+| Ask: system prompt + tools | Shared by all chats | `prompt_cache_breakpoint` after the system prompt | `cache_control` on the system prompt |
+| Ask: the conversation | Every call reuses everything before it | Automatic | Top-level `cache_control` |
+| Digest: page text for levels +2 / +3 | The second zoomed point onwards | `prompt_cache_breakpoint` after the page | `cache_control` after the page |
+
+In the example logs below, 66% (GPT-6 Luna) and 69% (Claude Haiku 5.5) of all input tokens came from the cache; the rest is new text the model had
+not seen yet. The other digest calls are not cached on purpose: each uses a different output schema, which never
+matches the cache, so writing would only add cost. **Behind the scenes** shows the cached tokens of each question.
 
 ### Tools
 
@@ -188,16 +207,16 @@ tool call with its arguments and result, timing, tokens, cost) and a readable `.
 
 | # | Page · question | Model | Tools used, in order | Time | Model cost | Log |
 |---|---|---|---|---|---|---|
-| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url ×3, give_answer | 17.8 s | $0.0015 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.3 s | $0.0023 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
-| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 4.4 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, give_answer | 3.6 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
-| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page ×2, list_page_links ×2, read_url, give_answer | 11.5 s | $0.0007 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 5.9 s | $0.0015 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
-| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page ×2, web_search ×2, give_answer | 13.9 s | $0.0007 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.2 s | $0.0015 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
+| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page ×2, web_search ×2, read_url ×2, give_answer | 18.9 s | $0.0016 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.5 s | $0.0017 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
+| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 8.3 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, give_answer | 3.9 s | $0.0005 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
+| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, give_answer | 11.5 s | $0.0006 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 6.2 s | $0.0010 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
+| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search, read_url, give_answer | 14.8 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.0 s | $0.0012 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
 
-Every run answered, and every tool was used. Web search and page reads add up to at most $0.017 per question.
+Every run answered, and every tool was used. Web search and page reads add up to at most $0.016 per question.
 
 ## Setup
 

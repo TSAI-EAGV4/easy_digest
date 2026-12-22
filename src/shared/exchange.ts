@@ -82,9 +82,10 @@ function entriesOf(item: any, role = item.role as string | undefined): Entry[] {
 export function readRequest(request: any): RequestView {
   const { input, messages, system, tools = [], instructions: _i, ...settings } = request;
   const isDeveloper = (m: any) => m.role === 'developer';
+  const prompt = system ?? input?.find(isDeveloper)?.content ?? '';
   const list: any[] = messages ?? (input ?? []).filter((m: any) => !isDeveloper(m));
   return {
-    system: system ?? input?.find(isDeveloper)?.content ?? '',
+    system: Array.isArray(prompt) ? prompt.map((b: any) => b.text).join('\n') : prompt,
     tools: tools.map((t: any) => ({ name: t.name, description: t.description, schema: t.parameters ?? t.input_schema })),
     settings,
     entries: list.flatMap((m) => entriesOf(m)),

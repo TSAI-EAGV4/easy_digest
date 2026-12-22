@@ -3,7 +3,7 @@
 // the worker's per-tab store (background/chats.ts), so it also survives a reload.
 
 import type { Msg } from '../background/llm/types';
-import { DEFAULT_SETTINGS, type AppError, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
+import { ASK_EFFORT, DEFAULT_SETTINGS, type AppError, type AskEffort, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import type { Api } from './api';
 
 export interface Turn {
@@ -18,7 +18,10 @@ export interface Turn {
 }
 
 export interface AskState {
+  /** When the chat began; tells chats apart. */
+  startedAt: number;
   model: string;
+  effort: AskEffort;
   turns: Turn[];
   history: Msg[];
 }
@@ -26,6 +29,8 @@ export interface AskState {
 /** What is saved for a page in a tab. */
 export interface SavedChat {
   state: AskState;
+  /** Earlier chats on this page, last used first. */
+  older?: AskState[];
   /** The tab the user was on, so the panel reopens there. */
   view: 'digest' | 'ask';
 }
@@ -35,10 +40,19 @@ export interface ChatDeps {
   save: (chat: SavedChat) => void;
 }
 
-const INTERRUPTED: AppError = { code: 'unknown', message: 'The page was reloaded before the answer was ready. Ask again.' };
+const interrupted = (why: string): AppError => ({ code: 'unknown', message: `${why} before the answer was ready. Ask again.` });
+
+const newChat = (model: string, effort = ASK_EFFORT): AskState => ({ startedAt: Date.now(), model, effort, turns: [], history: [] });
+
+/** The chat with a question that was still running marked as cut off. */
+const cutOff = (s: AskState, why: string): AskState => ({
+  ...s,
+  turns: s.turns.map((t) => (t.running ? { ...t, running: false, error: interrupted(why) } : t)),
+});
 
 export class Chat {
-  state: AskState = { model: DEFAULT_SETTINGS.askModel, turns: [], history: [] };
+  state = newChat(DEFAULT_SETTINGS.askModel);
+  older: AskState[] = [];
   view: SavedChat['view'] = 'digest';
   private stop = () => {};
   private listeners = new Set<(s: AskState) => void>();
@@ -49,10 +63,8 @@ export class Chat {
   ) {
     if (!saved) return;
     this.view = saved.view;
-    this.state = {
-      ...saved.state,
-      turns: saved.state.turns.map((t) => (t.running ? { ...t, running: false, error: INTERRUPTED } : t)),
-    };
+    this.older = saved.older ?? [];
+    this.state = cutOff({ ...newChat(saved.state.model), ...saved.state }, 'The page was reloaded');
   }
 
   get running() {
@@ -72,13 +84,13 @@ export class Chat {
   }
 
   private save() {
-    this.deps.save({ state: this.state, view: this.view });
+    this.deps.save({ state: this.state, older: this.older, view: this.view });
   }
 
   setView(view: SavedChat['view']) {
     if (view === this.view) return;
     this.view = view;
-    if (this.state.turns.length) this.save();
+    if (this.state.turns.length || this.older.length) this.save();
   }
 
   /** The model from settings; a chat that has started keeps its own. */
@@ -86,10 +98,36 @@ export class Chat {
     if (!this.state.turns.length) this.set({ ...this.state, model }, false);
   }
 
-  /** Starts over: "New chat", or a model switch (replies only replay on the same provider). */
-  reset(model = this.state.model) {
+  /** Reasoning for the next questions. */
+  setEffort(effort: AskEffort) {
+    this.set({ ...this.state, effort }, this.state.turns.length > 0);
+  }
+
+  /** "New chat". The current one moves to the earlier chats. */
+  reset() {
+    this.leave();
+    this.set(newChat(this.state.model));
+  }
+
+  /** A new chat on another model: replies only replay on the provider that wrote them. */
+  switchModel(model: string) {
+    this.leave();
+    this.set(newChat(model, this.state.effort));
+  }
+
+  /** Back to an earlier chat, to read or continue it. */
+  open(startedAt: number) {
+    const chat = this.older.find((c) => c.startedAt === startedAt);
+    if (!chat) return;
+    this.leave();
+    this.older = this.older.filter((c) => c !== chat);
+    this.set(chat);
+  }
+
+  /** Stops a running question and puts the current chat, if it has begun, with the earlier ones. */
+  private leave() {
     this.stop();
-    this.set({ model, turns: [], history: [] });
+    if (this.state.turns.length) this.older = [cutOff(this.state, 'You left this chat'), ...this.older];
   }
 
   ask(question: string, selected: string, page: PageInput, links: PageLink[]) {
@@ -100,10 +138,10 @@ export class Chat {
       this.set({ ...this.state, ...more, turns }, save);
     };
     const finished = () => ({ running: false, seconds: (Date.now() - started) / 1000 });
-    const { model, history } = this.state;
+    const { model, effort, history } = this.state;
     this.set({ ...this.state, turns: [...this.state.turns, { question, selected, steps: [], running: true }] });
     this.stop = this.deps.api.ask(
-      { question, selected, page, links, model, history },
+      { question, selected, page, links, model, effort, history },
       {
         // Steps are only saved with the answer: each carries a full request.
         onStep: (step) => step.type !== 'thinking' && update((t) => ({ steps: [...t.steps, step] }), {}, false),

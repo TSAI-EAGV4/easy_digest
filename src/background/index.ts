@@ -128,7 +128,7 @@ function answerOnPort(port: chrome.runtime.Port) {
     };
     try {
       const r = await runAgent(
-        { question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
+        { question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
         ctx,
         (step) => post({ type: 'step', step }),
       );

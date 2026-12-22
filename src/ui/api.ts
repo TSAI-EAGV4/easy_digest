@@ -1,10 +1,11 @@
 // The data source behind the overlay. The real implementation talks to the
 // background worker; the sample implementation serves a hand-written digest.
 
-import type { Msg } from '../background/llm/types';
+import type { Msg, Usage } from '../background/llm/types';
 import type {
   AppError,
   AskAnswer,
+  AskEffort,
   AskStep,
   DeepLevel,
   DeepResult,
@@ -34,13 +35,14 @@ export interface AskRequest {
   page: PageInput;
   links: PageLink[];
   model: string;
+  effort: AskEffort;
   /** The chat so far, as returned with the last answer. */
   history: Msg[];
 }
 
 export interface AskStream {
   onStep(step: AskStep): void;
-  onAnswer(answer: AskAnswer, history: Msg[], usage: { input: number; cached: number; output: number }): void;
+  onAnswer(answer: AskAnswer, history: Msg[], usage: Usage): void;
   onError(error: AppError): void;
 }
 
@@ -184,7 +186,7 @@ export const sampleApi: Api = {
       s.onStep({ type: 'thinking', step: 1 });
       await wait(500);
       if (stopped) return;
-      s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, output: 0 }, exchange: { endpoint: 'sample', request: { messages: [{ role: 'user', content: req.question }] }, response: null } });
+      s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, written: 0, output: 0 }, exchange: { endpoint: 'sample', request: { messages: [{ role: 'user', content: req.question }] }, response: null } });
       s.onStep({ type: 'tool', step: 1, id: 'c1', name: 'search_page', args, result: { ok: true, data: { matches: [] } }, ms: 3 });
       await wait(500);
       if (stopped) return;
@@ -197,7 +199,7 @@ export const sampleApi: Api = {
           follow_ups: ['What else does the page say?'],
         },
         req.history,
-        { input: 0, cached: 0, output: 0 },
+        { input: 0, cached: 0, written: 0, output: 0 },
       );
     })();
     return () => (stopped = true);

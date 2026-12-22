@@ -117,6 +117,8 @@ export interface StructuredCall {
   /** OpenAI priority processing (faster, costs more). Dropped if not available. */
   priority?: boolean;
   system: string;
+  /** Start of the prompt that later calls repeat word for word (with the same schema): cached. */
+  shared?: string;
   user: string;
   schemaName: string;
   schema: object;
@@ -132,7 +134,7 @@ export interface StructuredCall {
 export async function callStructured<T>(call: StructuredCall): Promise<Result<T>> {
   if (!call.apiKey) return missingKey(call.model);
   const opt: Options = { effort: call.effort, verbosity: call.verbosity ?? null, priority: !!call.priority };
-  const messages: Msg[] = [{ role: 'user', content: call.user }];
+  const messages: Msg[] = [{ role: 'user', content: call.user, shared: call.shared }];
   let last: Fail = fail('unknown', 'Something went wrong.');
   let repaired = false;
   let validated = 0;

@@ -3,7 +3,7 @@
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 4.4 s · model cost: $0.0003
+- Time: 8.3 s · model cost: $0.0003
 - Tools used: search_page, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.6 s)
+**Step 1 · model** (1.7 s)
 
-<details><summary>Request: system prompt + 5 tools + 1 message(s) · 937 tokens read</summary>
+<details><summary>Request: system prompt + 5 tools + 1 message(s) · 1160 tokens read</summary>
 
 ```json
 {
@@ -43,19 +43,19 @@ The `.json` file next to this one has every request and response in full (`steps
   "name": "search_page",
   "content": {
     "query": "curiosity",
-    "max_results": 4
+    "max_results": 5
   }
 }
 ```
 
 </details>
 
-- `search_page` {"query":"curiosity","max_results":4}
+- `search_page` {"query":"curiosity","max_results":5}
   → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
 
-**Step 2 · model** (2.8 s)
+**Step 2 · model** (3.4 s)
 
-<details><summary>Request: 5 tools + 1 message(s) · continues from resp_0c51d09… · 1274 tokens read</summary>
+<details><summary>Request: 5 tools + 1 message(s) · continues from resp_03b492d… · 1606 tokens read</summary>
 
 ```json
 {
@@ -84,9 +84,60 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 123 tokens out</summary>
+<details><summary>Response · 148 tokens out</summary>
 
 ```json
+{
+  "type": "text",
+  "content": {
+    "title": "Curiosity in the essay",
+    "sections": [
+      {
+        "heading": "Key line",
+        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+      },
+      {
+        "heading": "What it means",
+        "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
+      }
+    ],
+    "sources": [],
+    "from_page": true,
+    "follow_ups": [
+      "How does the essay connect curiosity to originality?",
+      "What are the other powerful motives for doing great work?",
+      "Why does Graham say to let curiosity have its way?"
+    ]
+  }
+}
+```
+
+</details>
+
+
+**Step 3 · model** (3.2 s)
+
+<details><summary>Request: 5 tools + 1 message(s) · continues from resp_03b492d… · 1778 tokens read</summary>
+
+```json
+{
+  "type": "user",
+  "content": {
+    "note": "Reply by calling the give_answer tool; do not write plain text."
+  }
+}
+```
+
+</details>
+
+
+<details><summary>Response · 175 tokens out</summary>
+
+```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
 {
   "type": "call",
   "name": "give_answer",
@@ -99,12 +150,16 @@ The `.json` file next to this one has every request and response in full (`steps
       },
       {
         "heading": "What it means",
-        "body": "Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work."
+        "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
       }
     ],
     "sources": [],
     "from_page": true,
-    "follow_ups": []
+    "follow_ups": [
+      "How does the essay connect curiosity to originality?",
+      "What are the other powerful motives for doing great work?",
+      "Why does Graham say to let curiosity have its way?"
+    ]
   }
 }
 ```
@@ -124,5 +179,10 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **What it means**
 
-Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work.
+Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing.
+
+Follow-ups:
+- How does the essay connect curiosity to originality?
+- What are the other powerful motives for doing great work?
+- Why does Graham say to let curiosity have its way?
 

@@ -11,13 +11,14 @@
     "words": 10536,
     "links": 1
   },
-  "ms": 4401,
+  "ms": 8264,
   "usage": {
-    "input": 2211,
-    "cached": 0,
-    "output": 147
+    "input": 4544,
+    "cached": 3857,
+    "written": 678,
+    "output": 347
   },
-  "cost_usd": 0.0002946,
+  "cost_usd": 0.00029772,
   "steps": [
     {
       "type": "model",
@@ -25,18 +26,19 @@
       "text": "",
       "calls": [
         {
-          "id": "call_7e86f0ed43dd479886b9a0ed53924512",
+          "id": "call_9f855ef3c93941aabb0e34612682935d",
           "name": "search_page",
           "args": {
             "query": "curiosity",
-            "max_results": 4
+            "max_results": 5
           }
         }
       ],
-      "ms": 1573,
+      "ms": 1659,
       "usage": {
-        "input": 937,
-        "cached": 0,
+        "input": 1160,
+        "cached": 1097,
+        "written": 60,
         "output": 24
       },
       "exchange": {
@@ -49,7 +51,15 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so. Always include at least 3 follow_ups, whatever the question: they are buttons the user clicks to explore further.\n\nSearch well:\n- A question like \"explain this simply\" is about selected_text: search the page for its key words, not for the question itself.\n- Use 2 to 5 key words per search. If a search finds little, try other words the author might have used before you give up.\n- Ask for several tools in the same round when they don't depend on each other.\n- Prefer primary and recent sources, and give dates and numbers when they matter.\n- Say clearly which part of the answer comes from the page and which from the web, and point out when they disagree.\n- In a follow-up question, reuse what earlier tool results already say instead of searching again.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
+                  "prompt_cache_breakpoint": {
+                    "mode": "explicit"
+                  }
+                }
+              ]
             },
             {
               "role": "user",
@@ -60,7 +70,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -209,8 +219,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -238,10 +249,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_0c51d09adeb0a1f1006b2a5fef0af887d088a32cc9b07926bf",
+          "id": "resp_03b492dbae3bdaaa006b2a68f4717087d08a861e2b8c8fe429",
           "object": "response",
-          "created_at": 1797939183,
-          "completed_at": 1797939183,
+          "created_at": 1797941492,
+          "completed_at": 1797941492,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -254,10 +265,10 @@
           "output": [
             {
               "type": "function_call",
-              "id": "fc_0c51d09adeb0a1f1006b2a5fef56c887d0bda5d0d0ee82863a",
-              "call_id": "call_7e86f0ed43dd479886b9a0ed53924512",
+              "id": "fc_03b492dbae3bdaaa006b2a68f4dda887d0a25589fa081933a0",
+              "call_id": "call_9f855ef3c93941aabb0e34612682935d",
               "name": "search_page",
-              "arguments": "{\"query\":\"curiosity\",\"max_results\":4}",
+              "arguments": "{\"query\":\"curiosity\",\"max_results\":5}",
               "status": "completed"
             }
           ],
@@ -267,7 +278,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -420,8 +431,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -444,6 +456,10 @@
           "parallel_tool_calls": true,
           "prompt_cache_key": null,
           "prompt_cache_retention": "24h",
+          "prompt_cache_options": {
+            "ttl": "30m",
+            "mode": "implicit"
+          },
           "text": {
             "format": {
               "type": "text"
@@ -461,12 +477,12 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 937,
+            "input_tokens": 1160,
             "input_tokens_details": {
-              "cached_tokens": 0,
-              "cache_write_tokens": 0,
+              "cached_tokens": 1097,
+              "cache_write_tokens": 60,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 0,
+                "ttl_30m_tokens": 60,
                 "ttl_12h_tokens": 0
               }
             },
@@ -474,7 +490,7 @@
             "output_tokens_details": {
               "reasoning_tokens": 0
             },
-            "total_tokens": 961
+            "total_tokens": 1184
           },
           "tool_usage": {
             "image_gen": {
@@ -510,11 +526,11 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "call_7e86f0ed43dd479886b9a0ed53924512",
+      "id": "call_9f855ef3c93941aabb0e34612682935d",
       "name": "search_page",
       "args": {
         "query": "curiosity",
-        "max_results": 4
+        "max_results": 5
       },
       "result": {
         "ok": true,
@@ -536,43 +552,27 @@
             {
               "passage": "But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \"important\" problems.",
               "where": "about 50% into the page"
+            },
+            {
+              "passage": "The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.",
+              "where": "about 61% into the page"
             }
           ]
         }
       },
-      "ms": 1
+      "ms": 2
     },
     {
       "type": "model",
       "step": 2,
-      "text": "",
-      "calls": [
-        {
-          "id": "call_f4ec6e7fcbc24930beaf505dcbc0cf73",
-          "name": "give_answer",
-          "args": {
-            "title": "Curiosity in the essay",
-            "sections": [
-              {
-                "heading": "Key line",
-                "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
-              },
-              {
-                "heading": "What it means",
-                "body": "Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work."
-              }
-            ],
-            "sources": [],
-            "from_page": true,
-            "follow_ups": []
-          }
-        }
-      ],
-      "ms": 2826,
+      "text": "{\"title\":\"Curiosity in the essay\",\"sections\":[{\"heading\":\"Key line\",\"body\":\"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”\"},{\"heading\":\"What it means\",\"body\":\"Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing.\"}],\"sources\":[],\"from_page\":true,\"follow_ups\":[\"How does the essay connect curiosity to originality?\",\"What are the other powerful motives for doing great work?\",\"Why does Graham say to let curiosity have its way?\"]}",
+      "calls": [],
+      "ms": 3382,
       "usage": {
-        "input": 1274,
-        "cached": 0,
-        "output": 123
+        "input": 1606,
+        "cached": 1157,
+        "written": 446,
+        "output": 148
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -581,19 +581,19 @@
           "reasoning": {
             "effort": "medium"
           },
-          "previous_response_id": "resp_0c51d09adeb0a1f1006b2a5fef0af887d088a32cc9b07926bf",
+          "previous_response_id": "resp_03b492dbae3bdaaa006b2a68f4717087d08a861e2b8c8fe429",
           "input": [
             {
               "type": "function_call_output",
-              "call_id": "call_7e86f0ed43dd479886b9a0ed53924512",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"}]}}"
+              "call_id": "call_9f855ef3c93941aabb0e34612682935d",
+              "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"}]}}"
             }
           ],
           "tools": [
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -742,8 +742,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -771,10 +772,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_0c51d09adeb0a1f1006b2a5ff09f6087d09ebf32e90805b7c6",
+          "id": "resp_03b492dbae3bdaaa006b2a68f61c7487d0b6f65822a7e40c5b",
           "object": "response",
-          "created_at": 1797939185,
-          "completed_at": 1797939185,
+          "created_at": 1797941494,
+          "completed_at": 1797941495,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -782,16 +783,23 @@
           "moderation": null,
           "model": "gpt-6-luna",
           "access_programs": null,
-          "previous_response_id": "resp_0c51d09adeb0a1f1006b2a5fef0af887d088a32cc9b07926bf",
+          "previous_response_id": "resp_03b492dbae3bdaaa006b2a68f4717087d08a861e2b8c8fe429",
           "instructions": null,
           "output": [
             {
-              "type": "function_call",
-              "id": "fc_0c51d09adeb0a1f1006b2a5ff1759c87d0a9c169224a378bb1",
-              "call_id": "call_f4ec6e7fcbc24930beaf505dcbc0cf73",
-              "name": "give_answer",
-              "arguments": "{\"title\":\"Curiosity in the essay\",\"sections\":[{\"heading\":\"Key line\",\"body\":\"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”\"},{\"heading\":\"What it means\",\"body\":\"Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work.\"}],\"sources\":[],\"from_page\":true,\"follow_ups\":[]}",
-              "status": "completed"
+              "type": "message",
+              "id": "msg_03b492dbae3bdaaa006b2a68f6ed0087d09588fa39407ed571",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "{\"title\":\"Curiosity in the essay\",\"sections\":[{\"heading\":\"Key line\",\"body\":\"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”\"},{\"heading\":\"What it means\",\"body\":\"Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing.\"}],\"sources\":[],\"from_page\":true,\"follow_ups\":[\"How does the essay connect curiosity to originality?\",\"What are the other powerful motives for doing great work?\",\"Why does Graham say to let curiosity have its way?\"]}",
+                  "annotations": [],
+                  "logprobs": []
+                }
+              ],
+              "phase": "final_answer"
             }
           ],
           "error": null,
@@ -800,7 +808,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -953,8 +961,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -994,20 +1003,531 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 1274,
+            "input_tokens": 1606,
             "input_tokens_details": {
-              "cached_tokens": 0,
-              "cache_write_tokens": 1271,
+              "cached_tokens": 1157,
+              "cache_write_tokens": 446,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 1271,
+                "ttl_30m_tokens": 446,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 123,
+            "output_tokens": 148,
             "output_tokens_details": {
               "reasoning_tokens": 0
             },
-            "total_tokens": 1397
+            "total_tokens": 1754
+          },
+          "tool_usage": {
+            "image_gen": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0,
+              "input_tokens_details": {
+                "text_tokens": 0,
+                "image_tokens": 0
+              },
+              "output_tokens_details": {
+                "image_tokens": 0,
+                "text_tokens": 0
+              }
+            },
+            "web_search": {
+              "num_requests": 0
+            }
+          },
+          "safety_identifier": null,
+          "store": true,
+          "metadata": {},
+          "max_output_tokens": 32000,
+          "max_tool_calls": null,
+          "service_tier": "default",
+          "truncation": "disabled",
+          "image": {
+            "context_compression": "disabled"
+          }
+        }
+      }
+    },
+    {
+      "type": "model",
+      "step": 3,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_0748738e05a14676af7bbdbfe18d32fc",
+          "name": "give_answer",
+          "args": {
+            "title": "Curiosity in the essay",
+            "sections": [
+              {
+                "heading": "Key line",
+                "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+              },
+              {
+                "heading": "What it means",
+                "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
+              }
+            ],
+            "sources": [],
+            "from_page": true,
+            "follow_ups": [
+              "How does the essay connect curiosity to originality?",
+              "What are the other powerful motives for doing great work?",
+              "Why does Graham say to let curiosity have its way?"
+            ]
+          }
+        }
+      ],
+      "ms": 3219,
+      "usage": {
+        "input": 1778,
+        "cached": 1603,
+        "written": 172,
+        "output": 175
+      },
+      "exchange": {
+        "endpoint": "POST https://api.openai.com/v1/responses",
+        "request": {
+          "model": "gpt-6-luna",
+          "reasoning": {
+            "effort": "medium"
+          },
+          "previous_response_id": "resp_03b492dbae3bdaaa006b2a68f61c7487d0b6f65822a7e40c5b",
+          "input": [
+            {
+              "role": "user",
+              "content": "{\"note\":\"Reply by calling the give_answer tool; do not write plain text.\"}"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "search_page",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
+                  },
+                  "max_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many passages to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "max_results"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "list_page_links",
+              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "filter": {
+                    "type": "string",
+                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "web_search",
+              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
+                  },
+                  "num_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many results to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "num_results"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "read_url",
+              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The full http(s) URL to read."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "give_answer",
+              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A short title for the answer (max ~8 words)."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "The answer in 1-5 short sections, most important first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "description": "A short heading."
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from_page": {
+                    "type": "boolean",
+                    "description": "True if the answer uses what the page itself says."
+                  },
+                  "follow_ups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "sections",
+                  "sources",
+                  "from_page",
+                  "follow_ups"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          ],
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "text": {},
+          "max_output_tokens": 32000,
+          "store": true,
+          "stream": true
+        },
+        "response": {
+          "input_transformations": [],
+          "id": "resp_03b492dbae3bdaaa006b2a68f97b3487d09a1983e5031c1a65",
+          "object": "response",
+          "created_at": 1797941498,
+          "completed_at": 1797941499,
+          "status": "completed",
+          "background": false,
+          "frequency_penalty": 0,
+          "presence_penalty": 0,
+          "moderation": null,
+          "model": "gpt-6-luna",
+          "access_programs": null,
+          "previous_response_id": "resp_03b492dbae3bdaaa006b2a68f61c7487d0b6f65822a7e40c5b",
+          "instructions": null,
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_03b492dbae3bdaaa006b2a68fa400087d0968e8e1fae61285e",
+              "summary": [],
+              "content": [],
+              "encrypted_content": "gAAAAABrKmj6I-pq… [3000 encrypted characters]"
+            },
+            {
+              "type": "function_call",
+              "id": "fc_03b492dbae3bdaaa006b2a68fa713087d0aef311eb3eff1e19",
+              "call_id": "call_0748738e05a14676af7bbdbfe18d32fc",
+              "name": "give_answer",
+              "arguments": "{\"title\":\"Curiosity in the essay\",\"sections\":[{\"heading\":\"Key line\",\"body\":\"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”\"},{\"heading\":\"What it means\",\"body\":\"Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing.\"}],\"sources\":[],\"from_page\":true,\"follow_ups\":[\"How does the essay connect curiosity to originality?\",\"What are the other powerful motives for doing great work?\",\"Why does Graham say to let curiosity have its way?\"]}",
+              "status": "completed"
+            }
+          ],
+          "error": null,
+          "incomplete_details": null,
+          "tools": [
+            {
+              "type": "function",
+              "name": "search_page",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
+                  },
+                  "max_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many passages to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "max_results"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "list_page_links",
+              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "filter": {
+                    "type": "string",
+                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "web_search",
+              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
+                  },
+                  "num_results": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many results to return (1-8). Use 3-5 normally."
+                  }
+                },
+                "required": [
+                  "query",
+                  "num_results"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "read_url",
+              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The full http(s) URL to read."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            },
+            {
+              "type": "function",
+              "name": "give_answer",
+              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "A short title for the answer (max ~8 words)."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "The answer in 1-5 short sections, most important first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "description": "A short heading."
+                        },
+                        "body": {
+                          "type": "string",
+                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from_page": {
+                    "type": "boolean",
+                    "description": "True if the answer uses what the page itself says."
+                  },
+                  "follow_ups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "sections",
+                  "sources",
+                  "from_page",
+                  "follow_ups"
+                ],
+                "additionalProperties": false
+              },
+              "output_schema": null,
+              "strict": true
+            }
+          ],
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "prompt_cache_key": null,
+          "prompt_cache_retention": "24h",
+          "text": {
+            "format": {
+              "type": "text"
+            },
+            "verbosity": "medium"
+          },
+          "top_p": 0.98,
+          "top_logprobs": 0,
+          "temperature": 1,
+          "reasoning": {
+            "effort": "medium",
+            "context": "all_turns",
+            "summary": null,
+            "mode": "standard"
+          },
+          "user": null,
+          "usage": {
+            "input_tokens": 1778,
+            "input_tokens_details": {
+              "cached_tokens": 1603,
+              "cache_write_tokens": 172,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 172,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "output_tokens": 175,
+            "output_tokens_details": {
+              "reasoning_tokens": 15
+            },
+            "total_tokens": 1953
           },
           "tool_usage": {
             "image_gen": {
@@ -1042,8 +1562,8 @@
     },
     {
       "type": "tool",
-      "step": 2,
-      "id": "call_f4ec6e7fcbc24930beaf505dcbc0cf73",
+      "step": 3,
+      "id": "call_0748738e05a14676af7bbdbfe18d32fc",
       "name": "give_answer",
       "args": {
         "title": "Curiosity in the essay",
@@ -1054,12 +1574,16 @@
           },
           {
             "heading": "What it means",
-            "body": "Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work."
+            "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
           }
         ],
         "sources": [],
         "from_page": true,
-        "follow_ups": []
+        "follow_ups": [
+          "How does the essay connect curiosity to originality?",
+          "What are the other powerful motives for doing great work?",
+          "Why does Graham say to let curiosity have its way?"
+        ]
       },
       "result": {
         "ok": true,
@@ -1067,7 +1591,7 @@
           "shown_to_user": true
         }
       },
-      "ms": 0
+      "ms": 1
     }
   ],
   "answer": {
@@ -1079,12 +1603,16 @@
       },
       {
         "heading": "What it means",
-        "body": "Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work."
+        "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
       }
     ],
     "sources": [],
     "from_page": true,
-    "follow_ups": []
+    "follow_ups": [
+      "How does the essay connect curiosity to originality?",
+      "What are the other powerful motives for doing great work?",
+      "Why does Graham say to let curiosity have its way?"
+    ]
   },
   "error": null,
   "conversation": [
@@ -1097,11 +1625,11 @@
       "text": "",
       "calls": [
         {
-          "id": "call_7e86f0ed43dd479886b9a0ed53924512",
+          "id": "call_9f855ef3c93941aabb0e34612682935d",
           "name": "search_page",
           "args": {
             "query": "curiosity",
-            "max_results": 4
+            "max_results": 5
           }
         }
       ]
@@ -1110,19 +1638,28 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_7e86f0ed43dd479886b9a0ed53924512",
+          "callId": "call_9f855ef3c93941aabb0e34612682935d",
           "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"}]}}",
           "isError": false
         }
       ]
     },
     {
       "role": "assistant",
+      "text": "{\"title\":\"Curiosity in the essay\",\"sections\":[{\"heading\":\"Key line\",\"body\":\"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”\"},{\"heading\":\"What it means\",\"body\":\"Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing.\"}],\"sources\":[],\"from_page\":true,\"follow_ups\":[\"How does the essay connect curiosity to originality?\",\"What are the other powerful motives for doing great work?\",\"Why does Graham say to let curiosity have its way?\"]}",
+      "calls": []
+    },
+    {
+      "role": "user",
+      "content": "{\"note\":\"Reply by calling the give_answer tool; do not write plain text.\"}"
+    },
+    {
+      "role": "assistant",
       "text": "",
       "calls": [
         {
-          "id": "call_f4ec6e7fcbc24930beaf505dcbc0cf73",
+          "id": "call_0748738e05a14676af7bbdbfe18d32fc",
           "name": "give_answer",
           "args": {
             "title": "Curiosity in the essay",
@@ -1133,12 +1670,16 @@
               },
               {
                 "heading": "What it means",
-                "body": "Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work."
+                "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
               }
             ],
             "sources": [],
             "from_page": true,
-            "follow_ups": []
+            "follow_ups": [
+              "How does the essay connect curiosity to originality?",
+              "What are the other powerful motives for doing great work?",
+              "Why does Graham say to let curiosity have its way?"
+            ]
           }
         }
       ]
@@ -1147,7 +1688,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_f4ec6e7fcbc24930beaf505dcbc0cf73",
+          "callId": "call_0748738e05a14676af7bbdbfe18d32fc",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false

@@ -173,7 +173,7 @@ async function main() {
       const ms = Date.now() - t0;
       const usage = r.ok ? r.data.usage : { input: 0, cached: 0, output: 0 };
       const p = PRICES[model];
-      const cost = p ? ((usage.input - usage.cached) * p.input + usage.cached * p.cached + usage.output * p.output) / 1e6 : NaN;
+      const cost = p ? ((usage.input - usage.cached + 0.25 * usage.written) * p.input + usage.cached * p.cached + usage.output * p.output) / 1e6 : NaN;
       console.log(r.ok ? `  → "${r.data.answer.title}" in ${(ms / 1000).toFixed(1)} s, $${cost.toFixed(4)}` : `  → error: ${r.error.message}`);
 
       const base = `logs/example-${n}-${model}`;

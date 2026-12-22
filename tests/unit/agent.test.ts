@@ -230,6 +230,21 @@ describe('agent loop (Claude)', () => {
     expect(bodies.map((b) => 'system' in b && 'tools' in b)).toEqual([true, false, false, true]);
     expect(bodies[1]).not.toHaveProperty('tools');
     expect(bodies[1].output_config).toEqual(bodies[0].output_config);
+    // Cached: system prompt + tools, and the conversation so far (the same setting on every request).
+    expect(bodies[0].system[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(bodies.every((b) => b.cache_control.type === 'ephemeral')).toBe(true);
+  });
+
+  it('a new reasoning level starts a new thread instead of a request that would fail', async () => {
+    const bodies: any[] = [];
+    const replies = [claudeToolUse('tu_1', 'give_answer', answer), claudeToolUse('tu_2', 'give_answer', answer)];
+    vi.stubGlobal('fetch', vi.fn(async (_u: any, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!)));
+    const input = { question: 'q', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5' };
+    const first = await runAgent({ ...input, history: [] }, ctx(), () => {});
+    await runAgent({ ...input, effort: 'high', history: first.ok ? first.data.history : [] }, ctx(), () => {});
+    expect(bodies[1].thread).toEqual({ type: 'create' });
+    expect(bodies[1].output_config).toEqual({ effort: 'high' });
+    expect(bodies[1].messages.length).toBeGreaterThan(2);
   });
 
   it('uses tool_use / tool_result blocks with the same loop', async () => {

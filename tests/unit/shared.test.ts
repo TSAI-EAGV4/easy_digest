@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clampLevel, countWords, hash, normalizeForMatch, normalizeUrl, readingTime, truncateWords } from '../../src/shared/util';
 import { missingDeep, showsPoints, toMarkdown, viewWords } from '../../src/shared/view';
 import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../../src/shared/sample';
+import { deepenPrompt } from '../../src/background/prompts';
 import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema, pointRange } from '../../src/background/schema';
 import { coreToDigest, mergeLevels } from '../../src/background/digest';
 import type { PageInput } from '../../src/shared/types';
@@ -92,7 +93,15 @@ describe('schemas', () => {
     check(coreSchema(1000));
     check(overviewLevelsSchema());
     check(pointDetailsSchema(['p1', 'p2']));
-    check(deepenSchema(['p1', 'p2']));
+    check(deepenSchema());
+  });
+  it('every deepen call of a page starts with the same text, so the prompt cache matches', () => {
+    const page: PageInput = { url: 'https://ex.com', title: 'T', siteName: '', text: 'Body', wordCount: 100, coveragePct: 100 };
+    const a = deepenPrompt(page, SAMPLE_DIGEST, 2, ['p1']);
+    const b = deepenPrompt(page, SAMPLE_DIGEST, 3, ['p2', 'p3']);
+    expect(a.shared).toBe(b.shared);
+    expect(a.shared).toContain('Body');
+    expect(b.user).toContain('p2, p3');
   });
   it('core schema streams in reading order: title, overview, points, conclusion', () => {
     expect(Object.keys(coreSchema(1000).properties)).toEqual(['title', 'overview', 'points', 'conclusion']);

@@ -9,11 +9,22 @@ import { unsent, type Msg, type TurnRequest, type TurnResult, type Usage } from 
 
 export const OPENAI_API = 'https://api.openai.com/v1';
 
+/** Text with a cache mark: OpenAI reuses a prompt only up to a mark or the end of an earlier request. */
+const cachedText = (text: string) => ({ type: 'input_text', text, prompt_cache_breakpoint: { mode: 'explicit' } });
+
 /** Neutral history → Responses API input items. */
 function toInput(messages: Msg[]): unknown[] {
   const input: unknown[] = [];
   for (const m of messages) {
-    if (m.role === 'user') input.push({ role: 'user', content: m.content });
+    if (m.role === 'user' && m.shared) {
+      input.push({
+        role: 'user',
+        content: [
+          cachedText(m.shared),
+          { type: 'input_text', text: m.content },
+        ],
+      });
+    } else if (m.role === 'user') input.push({ role: 'user', content: m.content });
     else if (m.role === 'tool') {
       for (const r of m.results) input.push({ type: 'function_call_output', call_id: r.callId, output: r.output });
     } else if (m.native?.provider === 'openai') {
@@ -40,6 +51,7 @@ function usageOf(u: any): Usage {
   return {
     input: u?.input_tokens ?? 0,
     cached: u?.input_tokens_details?.cached_tokens ?? 0,
+    written: u?.input_tokens_details?.cache_write_tokens ?? 0,
     output: u?.output_tokens ?? 0,
   };
 }
@@ -78,7 +90,7 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
     ...(opt.priority ? { service_tier: 'priority' } : {}),
     // A kept conversation includes the system prompt, but not the tools.
     ...(previousId ? { previous_response_id: previousId } : {}),
-    input: [...(previousId ? [] : [{ role: 'developer', content: req.system }]), ...toInput(messages)],
+    input: [...(previousId ? [] : [{ role: 'developer', content: tools.length ? [cachedText(req.system)] : req.system }]), ...toInput(messages)],
     ...(tools.length
       ? {
           tools: tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: true })),
@@ -90,6 +102,10 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
       ...(req.format ? { format: { type: 'json_schema', name: req.format.name, strict: true, schema: req.format.schema } } : {}),
       ...(opt.verbosity ? { verbosity: opt.verbosity } : {}),
     },
+    // The agent's growing conversation is cached by default, and the mark on the system prompt lets
+    // every new chat reuse system prompt + tools (needs 1,024 tokens). A digest call is cached only where
+    // marked: writing costs 25% extra, wasted on a prompt that is never repeated.
+    ...(!tools.length && req.model.startsWith('gpt-6') ? { prompt_cache_options: { mode: 'explicit' } } : {}),
     max_output_tokens: 32_000,
     store: !!req.keep,
     stream: true,

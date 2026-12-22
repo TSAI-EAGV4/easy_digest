@@ -8,6 +8,8 @@ import { unsent, type Msg, type TurnRequest, type TurnResult } from './types';
 
 export const ANTHROPIC_API = 'https://api.anthropic.com';
 const THREADS_BETA = 'message-threads-2026-08-12';
+/** Caches the prompt up to this point for 5 minutes, renewed at each use. Claude caches nothing by itself. */
+const CACHE = { type: 'ephemeral' as const };
 
 // The key lives only in this service worker (never in the page), like the OpenAI key.
 const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
@@ -16,7 +18,9 @@ const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrows
 function toMessages(messages: Msg[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
   for (const m of messages) {
-    if (m.role === 'user') out.push({ role: 'user', content: m.content });
+    if (m.role === 'user' && m.shared) {
+      out.push({ role: 'user', content: [{ type: 'text', text: m.shared, cache_control: CACHE }, { type: 'text', text: m.content }] });
+    } else if (m.role === 'user') out.push({ role: 'user', content: m.content });
     else if (m.role === 'tool') {
       out.push({
         role: 'user',
@@ -48,7 +52,9 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     model: req.model,
     max_tokens: 32_000,
     // A kept thread includes the system prompt and the tools: sending them again is an error.
-    ...(previousId ? {} : { system: req.system }),
+    // The agent caches two parts: system prompt + tools (the same in every chat), and the conversation so far.
+    ...(previousId ? {} : { system: tools.length ? [{ type: 'text' as const, text: req.system, cache_control: CACHE }] : req.system }),
+    ...(tools.length ? { cache_control: CACHE } : {}),
     messages: toMessages(messages),
     ...(req.keep ? { thread: previousId ? { type: 'continue' as const, previous_message_id: previousId } : { type: 'create' as const } } : {}),
     ...(opt.effort === 'none' ? { thinking: { type: 'disabled' as const } } : {}),
@@ -80,10 +86,11 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     if (!text && !calls.length) return { kind: 'network' };
     const u = msg.usage;
     const cached = u.cache_read_input_tokens ?? 0;
+    const written = u.cache_creation_input_tokens ?? 0;
     return {
       kind: 'done',
-      message: { role: 'assistant', text, calls, native: { provider: 'anthropic', items: msg.content, id: msg.id } },
-      usage: { input: u.input_tokens + cached + (u.cache_creation_input_tokens ?? 0), cached, output: u.output_tokens },
+      message: { role: 'assistant', text, calls, native: { provider: 'anthropic', items: msg.content, id: msg.id, effort: opt.effort } },
+      usage: { input: u.input_tokens + cached + written, cached, written, output: u.output_tokens },
     };
   } catch (e) {
     if (e instanceof Anthropic.APIUserAbortError) return { kind: 'timeout' };

@@ -5,8 +5,8 @@
 //   deepen — +2 / +3, only for the points someone zooms into
 //
 // Splitting the old single call this way cut time-to-first-view by more than half:
-// the first call writes ~3x fewer tokens, and the later calls reuse the same page
-// prefix, which OpenAI's prompt cache makes cheaper.
+// the first call writes ~3x fewer tokens. Prompt caches only match requests with the
+// same schema, so the page is cached for the deepen calls, which repeat it with each zoom.
 
 import type {
   DeepLevel,
@@ -183,17 +183,18 @@ export async function runDeepen(
 ): Promise<Result<DeepResult>> {
   const valid = ids.filter((id) => digest.points.some((p) => p.id === id));
   if (!valid.length) return { ok: false, error: { code: 'unknown', message: 'Nothing to expand.' } };
-  const { system, user } = deepenPrompt(page, digest, level, valid);
+  const { system, shared, user } = deepenPrompt(page, digest, level, valid);
   const r = await callStructured<{ points: DeepResult['points'] }>({
     apiKey: apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,
     system,
+    shared,
     user,
-    schemaName: `easydigest_level_${level}`,
+    schemaName: 'easydigest_deeper',
     report,
-    schema: deepenSchema(valid),
+    schema: deepenSchema(),
     check: checkIds(valid),
   });
   if (!r.ok) return r;

@@ -93,8 +93,11 @@ export function pointDetailsSchema(ids: string[]) {
   };
 }
 
-/** Levels +2 / +3, on demand. */
-export function deepenSchema(ids: string[]) {
+/**
+ * Levels +2 / +3, on demand. The same for all points and levels: a different schema would miss the
+ * prompt cache. The ids are checked after the reply (checkIds).
+ */
+export function deepenSchema() {
   return {
     type: 'object',
     additionalProperties: false,
@@ -102,14 +105,12 @@ export function deepenSchema(ids: string[]) {
     properties: {
       points: {
         type: 'array',
-        minItems: ids.length,
-        maxItems: ids.length,
         items: {
           type: 'object',
           additionalProperties: false,
           required: ['id', 'blocks', 'figures', 'quotes'],
           properties: {
-            id: { type: 'string', enum: ids },
+            id: str('The id of the point, e.g. p2.'),
             blocks: {
               type: 'array',
               items: {

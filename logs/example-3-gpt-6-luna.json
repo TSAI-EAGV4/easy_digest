@@ -11,13 +11,14 @@
     "words": 2698,
     "links": 25
   },
-  "ms": 11524,
+  "ms": 11513,
   "usage": {
-    "input": 8092,
-    "cached": 4536,
-    "output": 564
+    "input": 7910,
+    "cached": 5467,
+    "written": 2431,
+    "output": 455
   },
-  "cost_usd": 0.00068296,
+  "cost_usd": 0.000587245,
   "steps": [
     {
       "type": "model",
@@ -25,19 +26,20 @@
       "text": "",
       "calls": [
         {
-          "id": "call_cdcdbc51941e453eb6173580d41c5fd6",
+          "id": "call_4bd2864e24dc40e49e822a83e9cec0a9",
           "name": "search_page",
           "args": {
-            "query": "tools tool use links",
-            "max_results": 5
+            "query": "tools tool use",
+            "max_results": 4
           }
         }
       ],
-      "ms": 1600,
+      "ms": 1543,
       "usage": {
-        "input": 943,
-        "cached": 0,
-        "output": 26
+        "input": 1166,
+        "cached": 1097,
+        "written": 66,
+        "output": 25
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -49,7 +51,15 @@
           "input": [
             {
               "role": "developer",
-              "content": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls."
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so. Always include at least 3 follow_ups, whatever the question: they are buttons the user clicks to explore further.\n\nSearch well:\n- A question like \"explain this simply\" is about selected_text: search the page for its key words, not for the question itself.\n- Use 2 to 5 key words per search. If a search finds little, try other words the author might have used before you give up.\n- Ask for several tools in the same round when they don't depend on each other.\n- Prefer primary and recent sources, and give dates and numbers when they matter.\n- Say clearly which part of the answer comes from the page and which from the web, and point out when they disagree.\n- In a follow-up question, reuse what earlier tool results already say instead of searching again.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
+                  "prompt_cache_breakpoint": {
+                    "mode": "explicit"
+                  }
+                }
+              ]
             },
             {
               "role": "user",
@@ -60,7 +70,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -209,8 +219,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -238,10 +249,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_0c6aedc4c8a3800d006b2a5ff3770887d0bf49c2c264535278",
+          "id": "resp_01a0678f9e72a71a006b2a68fcc24c87d0bac4c87376584f75",
           "object": "response",
-          "created_at": 1797939187,
-          "completed_at": 1797939187,
+          "created_at": 1797941500,
+          "completed_at": 1797941501,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -254,10 +265,10 @@
           "output": [
             {
               "type": "function_call",
-              "id": "fc_0c6aedc4c8a3800d006b2a5ff3bf7487d0a43c740d2a3c7e98",
-              "call_id": "call_cdcdbc51941e453eb6173580d41c5fd6",
+              "id": "fc_01a0678f9e72a71a006b2a68fd157487d0b193a2ec270620b0",
+              "call_id": "call_4bd2864e24dc40e49e822a83e9cec0a9",
               "name": "search_page",
-              "arguments": "{\"query\":\"tools tool use links\",\"max_results\":5}",
+              "arguments": "{\"query\":\"tools tool use\",\"max_results\":4}",
               "status": "completed"
             }
           ],
@@ -267,7 +278,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -420,8 +431,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -444,6 +456,10 @@
           "parallel_tool_calls": true,
           "prompt_cache_key": null,
           "prompt_cache_retention": "24h",
+          "prompt_cache_options": {
+            "ttl": "30m",
+            "mode": "implicit"
+          },
           "text": {
             "format": {
               "type": "text"
@@ -461,20 +477,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 943,
+            "input_tokens": 1166,
             "input_tokens_details": {
-              "cached_tokens": 0,
-              "cache_write_tokens": 0,
+              "cached_tokens": 1097,
+              "cache_write_tokens": 66,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 0,
+                "ttl_30m_tokens": 66,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 26,
+            "output_tokens": 25,
             "output_tokens_details": {
               "reasoning_tokens": 0
             },
-            "total_tokens": 969
+            "total_tokens": 1191
           },
           "tool_usage": {
             "image_gen": {
@@ -510,11 +526,11 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "call_cdcdbc51941e453eb6173580d41c5fd6",
+      "id": "call_4bd2864e24dc40e49e822a83e9cec0a9",
       "name": "search_page",
       "args": {
-        "query": "tools tool use links",
-        "max_results": 5
+        "query": "tools tool use",
+        "max_results": 4
       },
       "result": {
         "ok": true,
@@ -536,15 +552,11 @@
             {
               "passage": "Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.",
               "where": "about 56% into the page"
-            },
-            {
-              "passage": "No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.",
-              "where": "about 88% into the page"
             }
           ]
         }
       },
-      "ms": 1
+      "ms": 2
     },
     {
       "type": "model",
@@ -552,25 +564,19 @@
       "text": "",
       "calls": [
         {
-          "id": "call_403e24c8205e4e2e8954fa9a03ae68a2",
+          "id": "call_20382b995b7c4fd2823d27341e74cade",
           "name": "list_page_links",
           "args": {
             "filter": "tool"
           }
-        },
-        {
-          "id": "call_06b1ee699c21481798d5e529ad2ae2bd",
-          "name": "list_page_links",
-          "args": {
-            "filter": "context protocol"
-          }
         }
       ],
-      "ms": 2769,
+      "ms": 2487,
       "usage": {
-        "input": 1438,
-        "cached": 1435,
-        "output": 92
+        "input": 1551,
+        "cached": 1163,
+        "written": 385,
+        "output": 19
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -579,19 +585,19 @@
           "reasoning": {
             "effort": "medium"
           },
-          "previous_response_id": "resp_0c6aedc4c8a3800d006b2a5ff3770887d0bf49c2c264535278",
+          "previous_response_id": "resp_01a0678f9e72a71a006b2a68fcc24c87d0bac4c87376584f75",
           "input": [
             {
               "type": "function_call_output",
-              "call_id": "call_cdcdbc51941e453eb6173580d41c5fd6",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"}]}}"
+              "call_id": "call_4bd2864e24dc40e49e822a83e9cec0a9",
+              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"}]}}"
             }
           ],
           "tools": [
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -740,8 +746,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -769,10 +776,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_0c6aedc4c8a3800d006b2a5ff5112487d09c71d6e282688a86",
+          "id": "resp_01a0678f9e72a71a006b2a68fe4b9087d0bca02c9b4f75dda7",
           "object": "response",
-          "created_at": 1797939189,
-          "completed_at": 1797939190,
+          "created_at": 1797941502,
+          "completed_at": 1797941503,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -780,30 +787,15 @@
           "moderation": null,
           "model": "gpt-6-luna",
           "access_programs": null,
-          "previous_response_id": "resp_0c6aedc4c8a3800d006b2a5ff3770887d0bf49c2c264535278",
+          "previous_response_id": "resp_01a0678f9e72a71a006b2a68fcc24c87d0bac4c87376584f75",
           "instructions": null,
           "output": [
             {
-              "type": "reasoning",
-              "id": "rs_0c6aedc4c8a3800d006b2a5ff5d5b887d0bc8a0127ac5e8935",
-              "summary": [],
-              "content": [],
-              "encrypted_content": "gAAAAABrKl_2YsUc… [3172 encrypted characters]"
-            },
-            {
               "type": "function_call",
-              "id": "fc_0c6aedc4c8a3800d006b2a5ff6118087d0a3373f24551b6bc9",
-              "call_id": "call_403e24c8205e4e2e8954fa9a03ae68a2",
+              "id": "fc_01a0678f9e72a71a006b2a68ff1cbc87d088f26618784e1dca",
+              "call_id": "call_20382b995b7c4fd2823d27341e74cade",
               "name": "list_page_links",
-              "arguments": "{\"filter\": \"tool\"}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_0c6aedc4c8a3800d006b2a5ff6311c87d0acdd1ab66a848311",
-              "call_id": "call_06b1ee699c21481798d5e529ad2ae2bd",
-              "name": "list_page_links",
-              "arguments": "{\"filter\": \"context protocol\"}",
+              "arguments": "{\"filter\":\"tool\"}",
               "status": "completed"
             }
           ],
@@ -813,7 +805,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -966,8 +958,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -1007,20 +1000,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 1438,
+            "input_tokens": 1551,
             "input_tokens_details": {
-              "cached_tokens": 1435,
-              "cache_write_tokens": 0,
+              "cached_tokens": 1163,
+              "cache_write_tokens": 385,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 0,
+                "ttl_30m_tokens": 385,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 92,
+            "output_tokens": 19,
             "output_tokens_details": {
-              "reasoning_tokens": 39
+              "reasoning_tokens": 0
             },
-            "total_tokens": 1530
+            "total_tokens": 1570
           },
           "tool_usage": {
             "image_gen": {
@@ -1056,7 +1049,7 @@
     {
       "type": "tool",
       "step": 2,
-      "id": "call_403e24c8205e4e2e8954fa9a03ae68a2",
+      "id": "call_20382b995b7c4fd2823d27341e74cade",
       "name": "list_page_links",
       "args": {
         "filter": "tool"
@@ -1084,53 +1077,24 @@
       "ms": 0
     },
     {
-      "type": "tool",
-      "step": 2,
-      "id": "call_06b1ee699c21481798d5e529ad2ae2bd",
-      "name": "list_page_links",
-      "args": {
-        "filter": "context protocol"
-      },
-      "result": {
-        "ok": true,
-        "data": {
-          "total": 1,
-          "links": [
-            {
-              "text": "Model Context Protocol",
-              "url": "https://www.anthropic.com/news/model-context-protocol"
-            }
-          ]
-        }
-      },
-      "ms": 0
-    },
-    {
       "type": "model",
       "step": 3,
       "text": "",
       "calls": [
         {
-          "id": "call_694ffb540cd84c659e0c7df716832dc4",
+          "id": "call_6f3453c042dd46d79fafd0d624830dbc",
           "name": "read_url",
           "args": {
             "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
           }
-        },
-        {
-          "id": "call_131b65408bb84983a770f30307d5c314",
-          "name": "search_page",
-          "args": {
-            "query": "tool prompt engineering appendix linked tool use tools",
-            "max_results": 5
-          }
         }
       ],
-      "ms": 3080,
+      "ms": 2671,
       "usage": {
-        "input": 1669,
-        "cached": 1435,
-        "output": 147
+        "input": 1662,
+        "cached": 1548,
+        "written": 111,
+        "output": 57
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -1139,24 +1103,19 @@
           "reasoning": {
             "effort": "medium"
           },
-          "previous_response_id": "resp_0c6aedc4c8a3800d006b2a5ff5112487d09c71d6e282688a86",
+          "previous_response_id": "resp_01a0678f9e72a71a006b2a68fe4b9087d0bca02c9b4f75dda7",
           "input": [
             {
               "type": "function_call_output",
-              "call_id": "call_403e24c8205e4e2e8954fa9a03ae68a2",
+              "call_id": "call_20382b995b7c4fd2823d27341e74cade",
               "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_06b1ee699c21481798d5e529ad2ae2bd",
-              "output": "{\"ok\":true,\"data\":{\"total\":1,\"links\":[{\"text\":\"Model Context Protocol\",\"url\":\"https://www.anthropic.com/news/model-context-protocol\"}]}}"
             }
           ],
           "tools": [
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -1305,8 +1264,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -1334,10 +1294,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_0c6aedc4c8a3800d006b2a5ff7d47c87d0920e3e7bdc4cabe9",
+          "id": "resp_01a0678f9e72a71a006b2a6900b9f087d08f4f02ba53952299",
           "object": "response",
-          "created_at": 1797939192,
-          "completed_at": 1797939193,
+          "created_at": 1797941505,
+          "completed_at": 1797941505,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -1345,30 +1305,22 @@
           "moderation": null,
           "model": "gpt-6-luna",
           "access_programs": null,
-          "previous_response_id": "resp_0c6aedc4c8a3800d006b2a5ff5112487d09c71d6e282688a86",
+          "previous_response_id": "resp_01a0678f9e72a71a006b2a68fe4b9087d0bca02c9b4f75dda7",
           "instructions": null,
           "output": [
             {
               "type": "reasoning",
-              "id": "rs_0c6aedc4c8a3800d006b2a5ff8b8ec87d09e29dee99948e8fb",
+              "id": "rs_01a0678f9e72a71a006b2a690196dc87d09582bf597e047b75",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKl_59x5X… [3896 encrypted characters]"
+              "encrypted_content": "gAAAAABrKmkBRA6X… [3084 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_0c6aedc4c8a3800d006b2a5ff906f487d0b8cc1db0f7b067a7",
-              "call_id": "call_694ffb540cd84c659e0c7df716832dc4",
+              "id": "fc_01a0678f9e72a71a006b2a6901ae3887d09cf796a601129c81",
+              "call_id": "call_6f3453c042dd46d79fafd0d624830dbc",
               "name": "read_url",
-              "arguments": "{\"url\": \"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}",
-              "status": "completed"
-            },
-            {
-              "type": "function_call",
-              "id": "fc_0c6aedc4c8a3800d006b2a5ff9428c87d0899734752983964c",
-              "call_id": "call_131b65408bb84983a770f30307d5c314",
-              "name": "search_page",
-              "arguments": "{\"query\": \"tool prompt engineering appendix linked tool use tools\", \"max_results\": 5}",
+              "arguments": "{\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}",
               "status": "completed"
             }
           ],
@@ -1378,7 +1330,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -1531,8 +1483,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -1572,20 +1525,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 1669,
+            "input_tokens": 1662,
             "input_tokens_details": {
-              "cached_tokens": 1435,
-              "cache_write_tokens": 231,
+              "cached_tokens": 1548,
+              "cache_write_tokens": 111,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 231,
+                "ttl_30m_tokens": 111,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 147,
+            "output_tokens": 57,
             "output_tokens_details": {
-              "reasoning_tokens": 70
+              "reasoning_tokens": 22
             },
-            "total_tokens": 1816
+            "total_tokens": 1719
           },
           "tool_usage": {
             "image_gen": {
@@ -1621,7 +1574,7 @@
     {
       "type": "tool",
       "step": 3,
-      "id": "call_694ffb540cd84c659e0c7df716832dc4",
+      "id": "call_6f3453c042dd46d79fafd0d624830dbc",
       "name": "read_url",
       "args": {
         "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
@@ -1635,46 +1588,7 @@
           "truncated": false
         }
       },
-      "ms": 304
-    },
-    {
-      "type": "tool",
-      "step": 3,
-      "id": "call_131b65408bb84983a770f30307d5c314",
-      "name": "search_page",
-      "args": {
-        "query": "tool prompt engineering appendix linked tool use tools",
-        "max_results": 5
-      },
-      "result": {
-        "ok": true,
-        "data": {
-          "page_title": "Building effective agents",
-          "matches": [
-            {
-              "passage": "No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.",
-              "where": "about 88% into the page"
-            },
-            {
-              "passage": "Agents can handle sophisticated tasks, but their implementation is often straightforward. They are typically just LLMs using tools based on environmental feedback in a loop. It is therefore crucial to design toolsets and their documentation clearly and thoughtfully. We expand on best practices for tool development in Appendix 2 (\"Prompt Engineering your Tools\").",
-              "where": "about 58% into the page"
-            },
-            {
-              "passage": "Appendix 2: Prompt engineering your tools",
-              "where": "about 87% into the page"
-            },
-            {
-              "passage": "While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.",
-              "where": "about 99% into the page"
-            },
-            {
-              "passage": "\"Agent\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:",
-              "where": "about 4% into the page"
-            }
-          ]
-        }
-      },
-      "ms": 1
+      "ms": 303
     },
     {
       "type": "model",
@@ -1682,18 +1596,18 @@
       "text": "",
       "calls": [
         {
-          "id": "call_fd9c7748d71c4d90b38146ebaeca1bb6",
+          "id": "call_b9c0d4a5811748f3ab8acdc89fd78466",
           "name": "give_answer",
           "args": {
             "title": "Tool-related links",
             "sections": [
               {
                 "heading": "Links on the page",
-                "body": "The tool-related links I found are **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use GA announcement), **tool use block** (tool-use documentation), and **Model Context Protocol** (MCP announcement)."
+                "body": "I found three tool-related links: **“Tool use”** (Anthropic’s tool-use topic page), **“Tools”** (a tool-use announcement), and **“tool use block”** (the Claude Platform documentation)."
               },
               {
-                "heading": "What the docs add",
-                "body": "I read the **tool use block** documentation. It explains the tool-call cycle: Claude returns a structured tool request; for client tools, your application runs it and sends back a result, while server tools run on Anthropic’s infrastructure. It also covers defining tools with schemas and handling `tool_use` and `tool_result` blocks."
+                "heading": "What the documentation adds",
+                "body": "I read **“tool use block.”** It explains that Claude can choose a tool based on the user’s request and the tool description. With **client tools**, your application executes Claude’s structured call and sends the result back; **server tools** run on Anthropic’s infrastructure. That adds practical implementation detail to this page’s broader point that tools are an augmentation for agentic systems."
               }
             ],
             "sources": [
@@ -1703,15 +1617,20 @@
               }
             ],
             "from_page": true,
-            "follow_ups": []
+            "follow_ups": [
+              "How does this page distinguish workflows from agents?",
+              "What does the page say about the Model Context Protocol?",
+              "When should an agent use a tool versus retrieval or memory?"
+            ]
           }
         }
       ],
-      "ms": 3766,
+      "ms": 4504,
       "usage": {
-        "input": 4042,
-        "cached": 1666,
-        "output": 299
+        "input": 3531,
+        "cached": 1659,
+        "written": 1869,
+        "output": 354
       },
       "exchange": {
         "endpoint": "POST https://api.openai.com/v1/responses",
@@ -1720,24 +1639,19 @@
           "reasoning": {
             "effort": "medium"
           },
-          "previous_response_id": "resp_0c6aedc4c8a3800d006b2a5ff7d47c87d0920e3e7bdc4cabe9",
+          "previous_response_id": "resp_01a0678f9e72a71a006b2a6900b9f087d08f4f02ba53952299",
           "input": [
             {
               "type": "function_call_output",
-              "call_id": "call_694ffb540cd84c659e0c7df716832dc4",
+              "call_id": "call_6f3453c042dd46d79fafd0d624830dbc",
               "output": "{\"ok\":true,\"data\":{\"title\":\"Tool use with Claude - Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\",\"text\":\"Tool use with Claude - Claude Platform Docs\\n\\n# Tool use with Claude\\n\\nConnect Claude to external tools and APIs. See where tools run, when Claude calls them, and which tool fits your task.\\n\\nTool use (also called function calling) lets Claude call functions that you define or that Anthropic provides. Claude determines when to call a tool based on the user’s request and the tool’s description. It then returns a structured call that your application runs (client tools) or that Anthropic runs (server tools).\\n\\nHere’s a minimal example using a server tool, the Web search tool, which Anthropic runs for you:\\n\\n```\\ncurl https://api.anthropic.com/v1/messages \\\\\\n  -H \\\"x-api-key: $ANTHROPIC_API_KEY\\\" \\\\\\n  -H \\\"anthropic-version: 2026-10-21\\\" \\\\\\n  -H \\\"content-type: application/json\\\" \\\\\\n  -d '{\\n    \\\"model\\\": \\\"claude-opus-5-6\\\",\\n    \\\"max_tokens\\\": 4096,\\n    \\\"tools\\\": [{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    \\\"messages\\\": [{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}]\\n  }'\\n```\\n\\n```\\nant messages create \\\\\\n  --model claude-opus-5-6 \\\\\\n  --max-tokens 4096 \\\\\\n  --tool '{type: web_search_20260209, name: web_search}' \\\\\\n  --message '{role: user, content: \\\"What is the latest on the Mars rover?\\\"}'\\n```\\n\\n```\\nclient = anthropic.Anthropic()\\nresponse = client.messages.create(\\n    model=\\\"claude-opus-5-6\\\",\\n    max_tokens=4096,\\n    tools=[{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}],\\n)\\nprint(response.content)\\n```\\n\\n```\\nconst client = new Anthropic();\\nconst response = await client.messages.create({\\n  model: \\\"claude-opus-5-6\\\",\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n});\\nconsole.log(response.content);\\n```\\n\\n```\\nAnthropicClient client = new();\\n\\nvar parameters = new MessageCreateParams\\n{\\n    Model = Model.ClaudeOpus5_6,\\n    MaxTokens = 4096,\\n    Tools = [new ToolUnion(new WebSearchTool20260209())],\\n    Messages = [new UserMessageParam { Content = \\\"What is the latest on the Mars rover?\\\" }]\\n};\\n\\nvar message = await client.Messages.Create(parameters);\\nConsole.WriteLine(message.Content);\\n```\\n\\n```\\nclient := anthropic.NewClient()\\n\\nresponse, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{\\n\\tModel:     anthropic.ModelClaudeOpus5_6,\\n\\tMaxTokens: 4096,\\n\\tTools: []anthropic.ToolUnionParam{\\n\\t\\t{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{}},\\n\\t},\\n\\tMessages: []anthropic.MessageParam{\\n\\t\\tanthropic.NewUserMessage(anthropic.NewTextBlock(\\\"What is the latest on the Mars rover?\\\")),\\n\\t},\\n})\\nif err != nil {\\n\\tlog.Fatal(err)\\n}\\nfmt.Println(response.Content)\\n```\\n\\n```\\nimport com.anthropic.models.messages.WebSearchTool20260209;\\n\\nvoid main() {\\n    AnthropicClient client = AnthropicOkHttpClient.fromEnv();\\n\\n    MessageCreateParams params = MessageCreateParams.builder()\\n        .model(Model.CLAUDE_OPUS_5_6)\\n        .maxTokens(4096L)\\n        .addTool(WebSearchTool20260209.builder().build())\\n        .addUserMessage(\\\"What is the latest on the Mars rover?\\\")\\n        .build();\\n\\n    Message response = client.messages().create(params);\\n    IO.println(response.content());\\n}\\n```\\n\\n```\\n$client = new Client();\\n\\n$message = $client->messages->create(\\n    model: 'claude-opus-5-6',\\n    maxTokens: 4096,\\n    tools: [\\n        ['type' => 'web_search_20260209', 'name' => 'web_search'],\\n    ],\\n    messages: [\\n        ['role' => 'user', 'content' => 'What is the latest on the Mars rover?'],\\n    ],\\n);\\n\\necho $message;\\n```\\n\\n```\\nclient = Anthropic::Client.new\\n\\nmessage = client.messages.create(\\n  model: Anthropic::Model::CLAUDE_OPUS_5_6,\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n)\\nputs message.content\\n```\\n\\n```\\nlet client = Client::from_env()?;\\n\\nlet question = MessageParam::user(\\\"What is the latest on the Mars rover?\\\");\\nlet params = MessageCreateParams::builder()\\n    .model(Model::ClaudeOpus5_6)\\n    .max_tokens(4096)\\n    .messages([question])\\n    .add_tool(WebSearchTool20260209::new())\\n    .build();\\nlet response = client.messages().create(params).await?;\\nprintln!(\\\"{:#?}\\\", response.content);\\n```\\n\\nClaude runs the search on Anthropic’s infrastructure and returns the cited results in the same response. To have Claude call a function that you define, pass a tool with an `input_schema`, then run the call when Claude returns a `tool_use` block. The client tool example shows that round trip end to end. Learn more about defining tools and handling tool calls.\\n\\n## How tool use works\\n\\nTools differ primarily by where the code runs. Client tools (including user-defined tools and tools with Anthropic-defined schemas, such as `bash` and `text_editor`) run in your application. Claude responds with `stop_reason: \\\"tool_use\\\"` and one or more `tool_use` blocks. Your code runs the operation and sends back a `tool_result`. Server tools (such as `web_search`, `web_fetch`, `code_execution`, and `tool_search`) run on Anthropic’s infrastructure: you see the results directly without handling execution, unless Claude calls the tool in the same group of parallel tool calls as one of your client tools (see Stop reasons and fallback).\\n\\nHere’s that round trip in full for a client tool. The first request defines a `get_weather` tool, and Claude answers the question by calling it: the response carries a `tool_use` block, your code runs the lookup, and a second request sends the result back in a `tool_result` block so Claude can reply with the answer.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\n```\\nclient = anthropic.Anthropic()\\n\\ntools = [\\n    {\\n        \\\"name\\\": \\\"get_weather\\\",\\n        \\\"description\\\": \\\"Get the current weather for a given location.\\\",\\n        \\\"input_schema\\\": {\",\"truncated\":false}}"
-            },
-            {
-              "type": "function_call_output",
-              "call_id": "call_131b65408bb84983a770f30307d5c314",
-              "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"Agents can handle sophisticated tasks, but their implementation is often straightforward. They are typically just LLMs using tools based on environmental feedback in a loop. It is therefore crucial to design toolsets and their documentation clearly and thoughtfully. We expand on best practices for tool development in Appendix 2 (\\\"Prompt Engineering your Tools\\\").\",\"where\":\"about 58% into the page\"},{\"passage\":\"Appendix 2: Prompt engineering your tools\",\"where\":\"about 87% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"},{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"}]}}"
             }
           ],
           "tools": [
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -1886,8 +1800,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -1915,10 +1830,10 @@
         },
         "response": {
           "input_transformations": [],
-          "id": "resp_0c6aedc4c8a3800d006b2a5ffb35e887d0bc5c97e3a5eab8df",
+          "id": "resp_01a0678f9e72a71a006b2a6903b20c87d098306f0aebb6ccba",
           "object": "response",
-          "created_at": 1797939195,
-          "completed_at": 1797939197,
+          "created_at": 1797941508,
+          "completed_at": 1797941510,
           "status": "completed",
           "background": false,
           "frequency_penalty": 0,
@@ -1926,22 +1841,22 @@
           "moderation": null,
           "model": "gpt-6-luna",
           "access_programs": null,
-          "previous_response_id": "resp_0c6aedc4c8a3800d006b2a5ff7d47c87d0920e3e7bdc4cabe9",
+          "previous_response_id": "resp_01a0678f9e72a71a006b2a6900b9f087d08f4f02ba53952299",
           "instructions": null,
           "output": [
             {
               "type": "reasoning",
-              "id": "rs_0c6aedc4c8a3800d006b2a5ffc0b1887d0bfad772fa884311a",
+              "id": "rs_01a0678f9e72a71a006b2a690480e087d0bafdfc7425179766",
               "summary": [],
               "content": [],
-              "encrypted_content": "gAAAAABrKl_87JWN… [4472 encrypted characters]"
+              "encrypted_content": "gAAAAABrKmkFh_1w… [4408 encrypted characters]"
             },
             {
               "type": "function_call",
-              "id": "fc_0c6aedc4c8a3800d006b2a5ffc802087d08805eadd8f087df5",
-              "call_id": "call_fd9c7748d71c4d90b38146ebaeca1bb6",
+              "id": "fc_01a0678f9e72a71a006b2a6905360c87d0ae088b38fdd45853",
+              "call_id": "call_b9c0d4a5811748f3ab8acdc89fd78466",
               "name": "give_answer",
-              "arguments": "{\"title\":\"Tool-related links\",\"sections\":[{\"heading\":\"Links on the page\",\"body\":\"The tool-related links I found are **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use GA announcement), **tool use block** (tool-use documentation), and **Model Context Protocol** (MCP announcement).\"},{\"heading\":\"What the docs add\",\"body\":\"I read the **tool use block** documentation. It explains the tool-call cycle: Claude returns a structured tool request; for client tools, your application runs it and sends back a result, while server tools run on Anthropic’s infrastructure. It also covers defining tools with schemas and handling `tool_use` and `tool_result` blocks.\"}],\"sources\":[{\"title\":\"Tool use with Claude — Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}],\"from_page\":true,\"follow_ups\":[]}",
+              "arguments": "{\"title\":\"Tool-related links\",\"sections\":[{\"heading\":\"Links on the page\",\"body\":\"I found three tool-related links: **“Tool use”** (Anthropic’s tool-use topic page), **“Tools”** (a tool-use announcement), and **“tool use block”** (the Claude Platform documentation).\"},{\"heading\":\"What the documentation adds\",\"body\":\"I read **“tool use block.”** It explains that Claude can choose a tool based on the user’s request and the tool description. With **client tools**, your application executes Claude’s structured call and sends the result back; **server tools** run on Anthropic’s infrastructure. That adds practical implementation detail to this page’s broader point that tools are an augmentation for agentic systems.\"}],\"sources\":[{\"title\":\"Tool use with Claude — Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}],\"from_page\":true,\"follow_ups\":[\"How does this page distinguish workflows from agents?\",\"What does the page say about the Model Context Protocol?\",\"When should an agent use a tool versus retrieval or memory?\"]}",
               "status": "completed"
             }
           ],
@@ -1951,7 +1866,7 @@
             {
               "type": "function",
               "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
+              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.",
               "parameters": {
                 "type": "object",
                 "properties": {
@@ -2104,8 +2019,9 @@
                   },
                   "follow_ups": {
                     "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
+                    "minItems": 3,
+                    "maxItems": 4,
+                    "description": "3-4 short questions the user can click to ask next. Make them curious: go deeper into the answer, connect it to something else on the page, or look beyond the page. Specific, different from each other, and not answered already.",
                     "items": {
                       "type": "string"
                     }
@@ -2145,20 +2061,20 @@
           },
           "user": null,
           "usage": {
-            "input_tokens": 4042,
+            "input_tokens": 3531,
             "input_tokens_details": {
-              "cached_tokens": 1666,
-              "cache_write_tokens": 2373,
+              "cached_tokens": 1659,
+              "cache_write_tokens": 1869,
               "cache_write_tokens_details": {
-                "ttl_30m_tokens": 2373,
+                "ttl_30m_tokens": 1869,
                 "ttl_12h_tokens": 0
               }
             },
-            "output_tokens": 299,
+            "output_tokens": 354,
             "output_tokens_details": {
-              "reasoning_tokens": 89
+              "reasoning_tokens": 103
             },
-            "total_tokens": 4341
+            "total_tokens": 3885
           },
           "tool_usage": {
             "image_gen": {
@@ -2194,18 +2110,18 @@
     {
       "type": "tool",
       "step": 4,
-      "id": "call_fd9c7748d71c4d90b38146ebaeca1bb6",
+      "id": "call_b9c0d4a5811748f3ab8acdc89fd78466",
       "name": "give_answer",
       "args": {
         "title": "Tool-related links",
         "sections": [
           {
             "heading": "Links on the page",
-            "body": "The tool-related links I found are **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use GA announcement), **tool use block** (tool-use documentation), and **Model Context Protocol** (MCP announcement)."
+            "body": "I found three tool-related links: **“Tool use”** (Anthropic’s tool-use topic page), **“Tools”** (a tool-use announcement), and **“tool use block”** (the Claude Platform documentation)."
           },
           {
-            "heading": "What the docs add",
-            "body": "I read the **tool use block** documentation. It explains the tool-call cycle: Claude returns a structured tool request; for client tools, your application runs it and sends back a result, while server tools run on Anthropic’s infrastructure. It also covers defining tools with schemas and handling `tool_use` and `tool_result` blocks."
+            "heading": "What the documentation adds",
+            "body": "I read **“tool use block.”** It explains that Claude can choose a tool based on the user’s request and the tool description. With **client tools**, your application executes Claude’s structured call and sends the result back; **server tools** run on Anthropic’s infrastructure. That adds practical implementation detail to this page’s broader point that tools are an augmentation for agentic systems."
           }
         ],
         "sources": [
@@ -2215,7 +2131,11 @@
           }
         ],
         "from_page": true,
-        "follow_ups": []
+        "follow_ups": [
+          "How does this page distinguish workflows from agents?",
+          "What does the page say about the Model Context Protocol?",
+          "When should an agent use a tool versus retrieval or memory?"
+        ]
       },
       "result": {
         "ok": true,
@@ -2231,11 +2151,11 @@
     "sections": [
       {
         "heading": "Links on the page",
-        "body": "The tool-related links I found are **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use GA announcement), **tool use block** (tool-use documentation), and **Model Context Protocol** (MCP announcement)."
+        "body": "I found three tool-related links: **“Tool use”** (Anthropic’s tool-use topic page), **“Tools”** (a tool-use announcement), and **“tool use block”** (the Claude Platform documentation)."
       },
       {
-        "heading": "What the docs add",
-        "body": "I read the **tool use block** documentation. It explains the tool-call cycle: Claude returns a structured tool request; for client tools, your application runs it and sends back a result, while server tools run on Anthropic’s infrastructure. It also covers defining tools with schemas and handling `tool_use` and `tool_result` blocks."
+        "heading": "What the documentation adds",
+        "body": "I read **“tool use block.”** It explains that Claude can choose a tool based on the user’s request and the tool description. With **client tools**, your application executes Claude’s structured call and sends the result back; **server tools** run on Anthropic’s infrastructure. That adds practical implementation detail to this page’s broader point that tools are an augmentation for agentic systems."
       }
     ],
     "sources": [
@@ -2245,7 +2165,11 @@
       }
     ],
     "from_page": true,
-    "follow_ups": []
+    "follow_ups": [
+      "How does this page distinguish workflows from agents?",
+      "What does the page say about the Model Context Protocol?",
+      "When should an agent use a tool versus retrieval or memory?"
+    ]
   },
   "error": null,
   "conversation": [
@@ -2258,11 +2182,11 @@
       "text": "",
       "calls": [
         {
-          "id": "call_cdcdbc51941e453eb6173580d41c5fd6",
+          "id": "call_4bd2864e24dc40e49e822a83e9cec0a9",
           "name": "search_page",
           "args": {
-            "query": "tools tool use links",
-            "max_results": 5
+            "query": "tools tool use",
+            "max_results": 4
           }
         }
       ]
@@ -2271,9 +2195,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_cdcdbc51941e453eb6173580d41c5fd6",
+          "callId": "call_4bd2864e24dc40e49e822a83e9cec0a9",
           "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"},{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"}]}}",
           "isError": false
         }
       ]
@@ -2283,18 +2207,11 @@
       "text": "",
       "calls": [
         {
-          "id": "call_403e24c8205e4e2e8954fa9a03ae68a2",
+          "id": "call_20382b995b7c4fd2823d27341e74cade",
           "name": "list_page_links",
           "args": {
             "filter": "tool"
           }
-        },
-        {
-          "id": "call_06b1ee699c21481798d5e529ad2ae2bd",
-          "name": "list_page_links",
-          "args": {
-            "filter": "context protocol"
-          }
         }
       ]
     },
@@ -2302,15 +2219,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_403e24c8205e4e2e8954fa9a03ae68a2",
+          "callId": "call_20382b995b7c4fd2823d27341e74cade",
           "name": "list_page_links",
           "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}",
-          "isError": false
-        },
-        {
-          "callId": "call_06b1ee699c21481798d5e529ad2ae2bd",
-          "name": "list_page_links",
-          "output": "{\"ok\":true,\"data\":{\"total\":1,\"links\":[{\"text\":\"Model Context Protocol\",\"url\":\"https://www.anthropic.com/news/model-context-protocol\"}]}}",
           "isError": false
         }
       ]
@@ -2320,19 +2231,11 @@
       "text": "",
       "calls": [
         {
-          "id": "call_694ffb540cd84c659e0c7df716832dc4",
+          "id": "call_6f3453c042dd46d79fafd0d624830dbc",
           "name": "read_url",
           "args": {
             "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
           }
-        },
-        {
-          "id": "call_131b65408bb84983a770f30307d5c314",
-          "name": "search_page",
-          "args": {
-            "query": "tool prompt engineering appendix linked tool use tools",
-            "max_results": 5
-          }
         }
       ]
     },
@@ -2340,15 +2243,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_694ffb540cd84c659e0c7df716832dc4",
+          "callId": "call_6f3453c042dd46d79fafd0d624830dbc",
           "name": "read_url",
           "output": "{\"ok\":true,\"data\":{\"title\":\"Tool use with Claude - Claude Platform Docs\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\",\"text\":\"Tool use with Claude - Claude Platform Docs\\n\\n# Tool use with Claude\\n\\nConnect Claude to external tools and APIs. See where tools run, when Claude calls them, and which tool fits your task.\\n\\nTool use (also called function calling) lets Claude call functions that you define or that Anthropic provides. Claude determines when to call a tool based on the user’s request and the tool’s description. It then returns a structured call that your application runs (client tools) or that Anthropic runs (server tools).\\n\\nHere’s a minimal example using a server tool, the Web search tool, which Anthropic runs for you:\\n\\n```\\ncurl https://api.anthropic.com/v1/messages \\\\\\n  -H \\\"x-api-key: $ANTHROPIC_API_KEY\\\" \\\\\\n  -H \\\"anthropic-version: 2026-10-21\\\" \\\\\\n  -H \\\"content-type: application/json\\\" \\\\\\n  -d '{\\n    \\\"model\\\": \\\"claude-opus-5-6\\\",\\n    \\\"max_tokens\\\": 4096,\\n    \\\"tools\\\": [{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    \\\"messages\\\": [{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}]\\n  }'\\n```\\n\\n```\\nant messages create \\\\\\n  --model claude-opus-5-6 \\\\\\n  --max-tokens 4096 \\\\\\n  --tool '{type: web_search_20260209, name: web_search}' \\\\\\n  --message '{role: user, content: \\\"What is the latest on the Mars rover?\\\"}'\\n```\\n\\n```\\nclient = anthropic.Anthropic()\\nresponse = client.messages.create(\\n    model=\\\"claude-opus-5-6\\\",\\n    max_tokens=4096,\\n    tools=[{\\\"type\\\": \\\"web_search_20260209\\\", \\\"name\\\": \\\"web_search\\\"}],\\n    messages=[{\\\"role\\\": \\\"user\\\", \\\"content\\\": \\\"What is the latest on the Mars rover?\\\"}],\\n)\\nprint(response.content)\\n```\\n\\n```\\nconst client = new Anthropic();\\nconst response = await client.messages.create({\\n  model: \\\"claude-opus-5-6\\\",\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n});\\nconsole.log(response.content);\\n```\\n\\n```\\nAnthropicClient client = new();\\n\\nvar parameters = new MessageCreateParams\\n{\\n    Model = Model.ClaudeOpus5_6,\\n    MaxTokens = 4096,\\n    Tools = [new ToolUnion(new WebSearchTool20260209())],\\n    Messages = [new UserMessageParam { Content = \\\"What is the latest on the Mars rover?\\\" }]\\n};\\n\\nvar message = await client.Messages.Create(parameters);\\nConsole.WriteLine(message.Content);\\n```\\n\\n```\\nclient := anthropic.NewClient()\\n\\nresponse, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{\\n\\tModel:     anthropic.ModelClaudeOpus5_6,\\n\\tMaxTokens: 4096,\\n\\tTools: []anthropic.ToolUnionParam{\\n\\t\\t{OfWebSearchTool20260209: &anthropic.WebSearchTool20260209Param{}},\\n\\t},\\n\\tMessages: []anthropic.MessageParam{\\n\\t\\tanthropic.NewUserMessage(anthropic.NewTextBlock(\\\"What is the latest on the Mars rover?\\\")),\\n\\t},\\n})\\nif err != nil {\\n\\tlog.Fatal(err)\\n}\\nfmt.Println(response.Content)\\n```\\n\\n```\\nimport com.anthropic.models.messages.WebSearchTool20260209;\\n\\nvoid main() {\\n    AnthropicClient client = AnthropicOkHttpClient.fromEnv();\\n\\n    MessageCreateParams params = MessageCreateParams.builder()\\n        .model(Model.CLAUDE_OPUS_5_6)\\n        .maxTokens(4096L)\\n        .addTool(WebSearchTool20260209.builder().build())\\n        .addUserMessage(\\\"What is the latest on the Mars rover?\\\")\\n        .build();\\n\\n    Message response = client.messages().create(params);\\n    IO.println(response.content());\\n}\\n```\\n\\n```\\n$client = new Client();\\n\\n$message = $client->messages->create(\\n    model: 'claude-opus-5-6',\\n    maxTokens: 4096,\\n    tools: [\\n        ['type' => 'web_search_20260209', 'name' => 'web_search'],\\n    ],\\n    messages: [\\n        ['role' => 'user', 'content' => 'What is the latest on the Mars rover?'],\\n    ],\\n);\\n\\necho $message;\\n```\\n\\n```\\nclient = Anthropic::Client.new\\n\\nmessage = client.messages.create(\\n  model: Anthropic::Model::CLAUDE_OPUS_5_6,\\n  max_tokens: 4096,\\n  tools: [{ type: \\\"web_search_20260209\\\", name: \\\"web_search\\\" }],\\n  messages: [{ role: \\\"user\\\", content: \\\"What is the latest on the Mars rover?\\\" }]\\n)\\nputs message.content\\n```\\n\\n```\\nlet client = Client::from_env()?;\\n\\nlet question = MessageParam::user(\\\"What is the latest on the Mars rover?\\\");\\nlet params = MessageCreateParams::builder()\\n    .model(Model::ClaudeOpus5_6)\\n    .max_tokens(4096)\\n    .messages([question])\\n    .add_tool(WebSearchTool20260209::new())\\n    .build();\\nlet response = client.messages().create(params).await?;\\nprintln!(\\\"{:#?}\\\", response.content);\\n```\\n\\nClaude runs the search on Anthropic’s infrastructure and returns the cited results in the same response. To have Claude call a function that you define, pass a tool with an `input_schema`, then run the call when Claude returns a `tool_use` block. The client tool example shows that round trip end to end. Learn more about defining tools and handling tool calls.\\n\\n## How tool use works\\n\\nTools differ primarily by where the code runs. Client tools (including user-defined tools and tools with Anthropic-defined schemas, such as `bash` and `text_editor`) run in your application. Claude responds with `stop_reason: \\\"tool_use\\\"` and one or more `tool_use` blocks. Your code runs the operation and sends back a `tool_result`. Server tools (such as `web_search`, `web_fetch`, `code_execution`, and `tool_search`) run on Anthropic’s infrastructure: you see the results directly without handling execution, unless Claude calls the tool in the same group of parallel tool calls as one of your client tools (see Stop reasons and fallback).\\n\\nHere’s that round trip in full for a client tool. The first request defines a `get_weather` tool, and Claude answers the question by calling it: the response carries a `tool_use` block, your code runs the lookup, and a second request sends the result back in a `tool_result` block so Claude can reply with the answer.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\nThis workflow needs more logic than a single shell command. Use the Anthropic SDK to run it.\\n\\n```\\nclient = anthropic.Anthropic()\\n\\ntools = [\\n    {\\n        \\\"name\\\": \\\"get_weather\\\",\\n        \\\"description\\\": \\\"Get the current weather for a given location.\\\",\\n        \\\"input_schema\\\": {\",\"truncated\":false}}",
-          "isError": false
-        },
-        {
-          "callId": "call_131b65408bb84983a770f30307d5c314",
-          "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"Agents can handle sophisticated tasks, but their implementation is often straightforward. They are typically just LLMs using tools based on environmental feedback in a loop. It is therefore crucial to design toolsets and their documentation clearly and thoughtfully. We expand on best practices for tool development in Appendix 2 (\\\"Prompt Engineering your Tools\\\").\",\"where\":\"about 58% into the page\"},{\"passage\":\"Appendix 2: Prompt engineering your tools\",\"where\":\"about 87% into the page\"},{\"passage\":\"While building our agent for SWE-bench, we actually spent more time optimizing our tools than the overall prompt. For example, we found that the model would make mistakes with tools using relative filepaths after the agent had moved out of the root directory. To fix this, we changed the tool to always require absolute filepaths—and we found that the model used this method flawlessly.\",\"where\":\"about 99% into the page\"},{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"}]}}",
           "isError": false
         }
       ]
@@ -2358,18 +2255,18 @@
       "text": "",
       "calls": [
         {
-          "id": "call_fd9c7748d71c4d90b38146ebaeca1bb6",
+          "id": "call_b9c0d4a5811748f3ab8acdc89fd78466",
           "name": "give_answer",
           "args": {
             "title": "Tool-related links",
             "sections": [
               {
                 "heading": "Links on the page",
-                "body": "The tool-related links I found are **Tool use** (Anthropic’s tool-use topic page), **Tools** (the tool-use GA announcement), **tool use block** (tool-use documentation), and **Model Context Protocol** (MCP announcement)."
+                "body": "I found three tool-related links: **“Tool use”** (Anthropic’s tool-use topic page), **“Tools”** (a tool-use announcement), and **“tool use block”** (the Claude Platform documentation)."
               },
               {
-                "heading": "What the docs add",
-                "body": "I read the **tool use block** documentation. It explains the tool-call cycle: Claude returns a structured tool request; for client tools, your application runs it and sends back a result, while server tools run on Anthropic’s infrastructure. It also covers defining tools with schemas and handling `tool_use` and `tool_result` blocks."
+                "heading": "What the documentation adds",
+                "body": "I read **“tool use block.”** It explains that Claude can choose a tool based on the user’s request and the tool description. With **client tools**, your application executes Claude’s structured call and sends the result back; **server tools** run on Anthropic’s infrastructure. That adds practical implementation detail to this page’s broader point that tools are an augmentation for agentic systems."
               }
             ],
             "sources": [
@@ -2379,7 +2276,11 @@
               }
             ],
             "from_page": true,
-            "follow_ups": []
+            "follow_ups": [
+              "How does this page distinguish workflows from agents?",
+              "What does the page say about the Model Context Protocol?",
+              "When should an agent use a tool versus retrieval or memory?"
+            ]
           }
         }
       ]
@@ -2388,7 +2289,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "call_fd9c7748d71c4d90b38146ebaeca1bb6",
+          "callId": "call_b9c0d4a5811748f3ab8acdc89fd78466",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false
