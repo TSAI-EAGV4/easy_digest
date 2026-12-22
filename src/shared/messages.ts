@@ -80,6 +80,7 @@ export type AskPortOut =
 /** Message sent from the background worker to the page. */
 export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'ask'; selected: string };
 
-export function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {
+/** Async, so that a lost connection to the extension is always a rejection: Chrome itself throws at once. */
+export async function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {
   return chrome.runtime.sendMessage(msg) as Promise<ResponseMap[T['type']]>;
 }

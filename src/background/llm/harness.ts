@@ -51,20 +51,39 @@ export function missingKey(model: string): Fail {
   return fail('no_key', `Paste a key in settings, or set ${name} in .env and rebuild the extension.`);
 }
 
-/** One request to whichever provider serves the model, with a timeout. */
-export async function sendTurn(req: Omit<TurnRequest, 'signal'>, timeoutMs = TIMEOUT_MS): Promise<TurnResult> {
+/** Both APIs start to reply within a few seconds, even when the model thinks for long. */
+const START_MS = 25_000;
+
+/**
+ * One request to whichever provider serves the model, with a timeout. A request that gets no reply
+ * at all is sent once more: it is usually a connection that died while the browser was idle.
+ */
+export async function sendTurn(req: Omit<TurnRequest, 'signal' | 'onStart'>, timeoutMs = TIMEOUT_MS): Promise<TurnResult> {
+  return (await attempt(req, timeoutMs, START_MS)) ?? (await attempt(req, timeoutMs, timeoutMs))!;
+}
+
+/** Null if the reply had not started after `startMs` (and there was time left). */
+async function attempt(req: Omit<TurnRequest, 'signal' | 'onStart'>, timeoutMs: number, startMs: number): Promise<TurnResult | null> {
   const controller = new AbortController();
+  let silent = false;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startTimer = setTimeout(() => {
+    silent = startMs < timeoutMs;
+    controller.abort();
+  }, startMs);
   // Belt and braces: touching an extension API resets the worker's idle timer.
   const keepAlive = setInterval(() => globalThis.chrome?.runtime?.getPlatformInfo?.().catch(() => {}), 20_000);
   stats.calls++;
   try {
-    const full = { ...req, signal: controller.signal };
-    return await (isClaude(req.model) ? anthropicTurn(full) : openaiTurn(full));
+    const full = { ...req, signal: controller.signal, onStart: () => clearTimeout(startTimer) };
+    const r = await (isClaude(req.model) ? anthropicTurn(full) : openaiTurn(full));
+    return silent ? null : r;
   } catch (e) {
+    if (silent) return null;
     return (e as Error).name === 'AbortError' ? { kind: 'timeout' } : { kind: 'network' };
   } finally {
     clearTimeout(timer);
+    clearTimeout(startTimer);
     clearInterval(keepAlive);
   }
 }

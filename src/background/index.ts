@@ -120,13 +120,13 @@ function answerOnPort(port: chrome.runtime.Port) {
     }
   };
   port.onMessage.addListener(async (msg: AskPortIn) => {
-    const settings = await getSettings();
     const ctx = {
       page: msg.page,
       links: msg.links,
       exaKey: __EXA_API_KEY__,
     };
     try {
+      const settings = await getSettings();
       const r = await runAgent(
         { question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
         ctx,

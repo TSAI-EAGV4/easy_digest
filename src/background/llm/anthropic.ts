@@ -71,6 +71,7 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     const stream: MessageStream = req.keep
       ? (api.beta.messages.stream({ ...payload, betas: [THREADS_BETA] } as Parameters<typeof api.beta.messages.stream>[0], options) as unknown as MessageStream)
       : api.messages.stream(payload as Parameters<typeof api.messages.stream>[0], options);
+    stream.on('connect', () => req.onStart?.());
     stream.on('text', (_delta, snapshot) => req.onText?.(snapshot));
     const msg = await stream.finalMessage();
     if (req.trace) req.trace.response = msg;

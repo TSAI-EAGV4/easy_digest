@@ -383,7 +383,7 @@ replies are replayed only to that provider) and is saved as `askModel`.
   restored after a reload continue too.
 - If the provider can't continue (`previous_response_not_found`, or any Claude `thread_*` error), the full
   conversation is sent as a new start. The second time that happens in one question, the rest of it runs without
-  provider-side keeping. A Claude thread can't change its effort, so a new level starts a new thread.
+  provider-side keeping. A request whose reply hasn't started after 25 s is sent once more (`sendTurn`). A Claude thread can't change its effort, so a new level starts a new thread.
 - **Prompt caching.** OpenAI: a cache breakpoint after the system prompt (with the tools it must exceed 1,024
   tokens), and automatic caching of the conversation. Claude: `cache_control` on the system prompt and at the top
   level. Deepen calls keep the page and outline in a `shared` first part with one schema for all points and levels,
@@ -412,7 +412,10 @@ so that a full resend includes the reasoning) and the Messages API (`tool_use` /
 thinking blocks unchanged in a full resend). `harness.ts` holds everything shared: timeout, keep-alive, retries
 without options a model rejects, error messages, and the validated JSON call the digest uses.
 
-**UI.** Model switch, reasoning slider, Previous chats (a list; opening one continues it, `Chat.open`), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
+**After an extension reload or update**, a panel that is still open can't reach the worker: a question ends with a
+message to refresh. The next toolbar or menu click injects a new copy of the content script, which removes the old panel.
+
+**UI.** Ask turns into Stop while a question runs. Model switch, reasoning slider, Previous chats (a list; opening one continues it, `Chat.open`), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
 Shift+Enter new line). Each answer shows a collapsible reasoning list (one line per tool call, click for the
 JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while the browser tab is open (below).
 

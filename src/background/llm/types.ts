@@ -84,6 +84,8 @@ export interface TurnRequest {
    */
   keep?: 'continue' | 'restart';
   signal: AbortSignal;
+  /** Called when the API starts to reply. */
+  onStart?: () => void;
   /** Called with all text of this turn received so far, as the model writes it. */
   onText?: (soFar: string) => void;
   /** When passed, filled in with the exact request body and the raw reply. */

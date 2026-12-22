@@ -119,6 +119,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
   /** The selection popover: the selected text and where to show it (panel coordinates). */
   const [popover, setPopover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [popoverDraft, setPopoverDraft] = useState('');
+  const selectTimer = useRef(0);
   const [peek, setPeek] = useState(false);
   const [closing, setClosing] = useState(false);
   const [found, setFound] = useState<Record<string, boolean>>({});
@@ -384,7 +385,8 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
   /** Text selected in the digest opens a small "ask about this" popover next to it. */
   function onSelectText() {
-    window.setTimeout(() => {
+    window.clearTimeout(selectTimer.current);
+    selectTimer.current = window.setTimeout(() => {
       const root = rootRef.current?.getRootNode() as (ShadowRoot & { getSelection?: () => Selection | null }) | undefined;
       const sel = root?.getSelection?.() ?? document.getSelection();
       const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
@@ -402,6 +404,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
   function askFromPopover() {
     if (!popover || !popoverDraft.trim()) return;
+    if (chat.running) setSelection(popover.text);
     setIncoming({ id: Date.now(), question: popoverDraft.trim(), selected: popover.text });
     setPopover(null);
     setView('ask');
@@ -655,6 +658,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
           onPointerMove={onResizeMove}
           onPointerUp={onResizeEnd}
           onPointerCancel={onResizeEnd}
+          onLostPointerCapture={onResizeEnd}
           onDblClick={resetWidth}
           onKeyDown={onResizeKey}
         >

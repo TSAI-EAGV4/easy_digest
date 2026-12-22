@@ -216,6 +216,24 @@ function claudeToolUse(id: string, name: string, input: unknown) {
 describe('agent loop (Claude)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('sends a request again when the API does not start to reply', async () => {
+    vi.useFakeTimers();
+    try {
+      for (const model of ['claude-haiku-5-5', 'gpt-6-luna']) {
+        let calls = 0;
+        const hang = (init: any) => new Promise((_, no) => init.signal.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))));
+        vi.stubGlobal('fetch', vi.fn((_u: any, init: any) => (++calls === 1 ? hang(init) : Promise.resolve(Response.json({ error: { message: 'second' } }, { status: 401 })))));
+        const run = runAgent({ question: 'q', selected: '', page, apiKey: 'k', model, history: [] }, ctx(), () => {});
+        await vi.advanceTimersByTimeAsync(26_000);
+        const r = await run;
+        expect(calls).toBe(2);
+        expect(!r.ok && r.error.code).toBe('bad_key');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('continues a message thread with only what is new, and starts a new one when it expired', async () => {
     const bodies: any[] = [];
     const urls: string[] = [];

@@ -154,7 +154,12 @@ export const backgroundApi: Api = {
       if (!done) s.onError(lostConnection(chrome.runtime.lastError?.message));
       done = true;
     });
-    port.postMessage({ type: 'ask', ...req } satisfies AskPortIn);
+    try {
+      port.postMessage({ type: 'ask', ...req } satisfies AskPortIn);
+    } catch (e) {
+      done = true;
+      s.onError(lostConnection(e));
+    }
     return () => {
       if (!done) finish();
     };

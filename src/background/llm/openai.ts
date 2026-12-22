@@ -118,6 +118,7 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${req.apiKey}` },
     body: JSON.stringify(payload),
   });
+  req.onStart?.();
 
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => ({}));

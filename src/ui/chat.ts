@@ -98,6 +98,12 @@ export class Chat {
     if (!this.state.turns.length) this.set({ ...this.state, model }, false);
   }
 
+  /** The Stop button. The question stays, marked as stopped. */
+  cancel() {
+    this.stop();
+    this.set(cutOff(this.state, 'Stopped'));
+  }
+
   /** Reasoning for the next questions. */
   setEffort(effort: AskEffort) {
     this.set({ ...this.state, effort }, this.state.turns.length > 0);

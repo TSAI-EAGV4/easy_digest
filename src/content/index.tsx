@@ -14,12 +14,6 @@ import { readPage } from './read';
 import { squeezePage } from './squeeze';
 import { detectPageTheme } from './theme';
 
-declare global {
-  interface Window {
-    __easyDigestLoaded?: boolean;
-  }
-}
-
 const TAG = 'easydigest-root';
 
 let hostEl: HTMLElement | null = null;
@@ -74,7 +68,11 @@ const host: PageHost = {
   panelWidth: 0,
   savePanelWidth(w) {
     host.panelWidth = w;
-    chrome.storage.local.set({ [WIDTH_KEY]: w }).catch(() => {});
+    try {
+      chrome.storage.local.set({ [WIDTH_KEY]: w }).catch(() => {});
+    } catch {
+      // The extension was reloaded; the width still applies to this panel.
+    }
   },
   read: readPage,
   links: () => extractLinks(document),
@@ -89,7 +87,11 @@ const host: PageHost = {
 function unmount() {
   if (!hostEl) return;
   const container = hostEl.shadowRoot!.lastElementChild;
-  if (container) render(null, container);
+  try {
+    if (container) render(null, container);
+  } catch {
+    // The extension was reloaded: its ports are gone, but the panel still has to go.
+  }
   hostEl.remove();
   hostEl = null;
   requestClose = null;
@@ -157,21 +159,33 @@ function toggle() {
   }
 }
 
-if (!window.__easyDigestLoaded) {
-  window.__easyDigestLoaded = true;
-  chrome.runtime.onMessage.addListener((msg: ContentMessage, _sender, sendResponse) => {
-    if (msg.type === 'toggle') {
-      toggle();
-      sendResponse({ ok: true, open: !!hostEl });
-    } else if (msg.type === 'ask') {
-      if (askAbout) askAbout(msg.selected);
-      else {
-        firstSelection = msg.selected;
-        if (!hostEl) mount();
-      }
-      sendResponse({ ok: true });
-    } else if (msg.type === 'ping') {
-      sendResponse({ ok: true });
+/** The worker injects this script only when no copy of it answers: the first time, and after the
+ * extension was reloaded or updated. An older copy can't reach the extension any more, so it leaves. */
+const REPLACED = 'easydigest-replaced';
+document.dispatchEvent(new Event(REPLACED));
+
+function onMessage(msg: ContentMessage, _sender: unknown, sendResponse: (r: unknown) => void) {
+  if (msg.type === 'toggle') {
+    toggle();
+    sendResponse({ ok: true, open: !!hostEl });
+  } else if (msg.type === 'ask') {
+    if (askAbout) askAbout(msg.selected);
+    else {
+      firstSelection = msg.selected;
+      if (!hostEl) mount();
     }
-  });
+    sendResponse({ ok: true });
+  } else if (msg.type === 'ping') {
+    sendResponse({ ok: true });
+  }
 }
+chrome.runtime.onMessage.addListener(onMessage);
+
+document.addEventListener(
+  REPLACED,
+  () => {
+    unmount();
+    chrome.runtime?.onMessage?.removeListener(onMessage);
+  },
+  { once: true },
+);

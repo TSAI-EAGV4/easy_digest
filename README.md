@@ -85,6 +85,8 @@ An agent then researches the answer while you watch:
 - switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5); switching starts a new chat
 - drag the **Reasoning** slider next to it: low, medium, high, extra high or max. Every new chat starts at medium;
   higher is more thorough but slower and costs more
+- mix these freely in one chat: ask from the page, then from the digest, then type. A question asked while an answer
+  is still being written waits in the text box; **Stop** ends the running one
 - **New chat** starts fresh; **Previous chats** lists the earlier ones on this page. Open one to read it or continue it
 - **Download log** saves the chat as JSON: every exact request and response, every tool call and result, and
   the answers

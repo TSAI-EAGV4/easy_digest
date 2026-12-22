@@ -43,6 +43,17 @@ describe('Chat', () => {
     expect(chat.state.model).toBe('claude-haiku-5-5');
   });
 
+  it('Stop ends a question that is running, and the next one can be asked', () => {
+    const { chat, stop, api } = setup();
+    chat.ask('q', '', page, []);
+    chat.cancel();
+    expect(stop).toHaveBeenCalled();
+    expect(chat.running).toBe(false);
+    expect(chat.state.turns[0].error?.message).toMatch(/^Stopped/);
+    chat.ask('next', '', page, []);
+    expect(api.ask).toHaveBeenCalledTimes(2);
+  });
+
   it('New chat keeps the old one, which can be opened and continued', () => {
     const { chat, api, save, stop, stream } = setup();
     chat.ask('first', '', page, []);

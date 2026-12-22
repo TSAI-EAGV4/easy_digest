@@ -197,7 +197,10 @@ export function Ask(props: {
 
   // A question from the selection popover is sent at once.
   useEffect(() => {
-    if (props.incoming) ask(props.incoming.question, props.incoming.selected);
+    if (!props.incoming) return;
+    if (!running) ask(props.incoming.question, props.incoming.selected);
+    // An answer is still being written: keep the question in the text box (its quote is in `selection`).
+    else setDraft(props.incoming.question);
   }, [props.incoming?.id]);
 
   // Text from the page: ready to type as soon as the page has been read.
@@ -438,9 +441,15 @@ export function Ask(props: {
             }
           }}
         />
-        <button class="ed-btn is-primary" data-testid="ask-send" type="submit" disabled={!draft.trim() || running || !props.page}>
-          {running ? 'Working…' : 'Ask'}
-        </button>
+        {running ? (
+          <button key="stop" class="ed-btn" data-testid="ask-stop" type="button" onClick={() => props.chat.cancel()}>
+            Stop
+          </button>
+        ) : (
+          <button key="ask" class="ed-btn is-primary" data-testid="ask-send" type="submit" disabled={!draft.trim() || !props.page}>
+            Ask
+          </button>
+        )}
       </form>
     </div>
   );
