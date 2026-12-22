@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
-  DEFAULT_SETTINGS,
   MAX_LEVEL,
   MIN_LEVEL,
   POINT_MIN_LEVEL,
@@ -25,9 +24,11 @@ import {
 import { clampLevel, locatePart } from '../shared/util';
 import { send } from '../shared/messages';
 import type { Api } from './api';
-import { Ask, type AskState, type Incoming } from './Ask';
+import { Ask, type Incoming } from './Ask';
+import type { Chat } from './chat';
 import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
 import { Point } from './Point';
+import { canScroll } from './scroll';
 import { Settings } from './Settings';
 import { levelLabel, ZoomControl } from './Zoom';
 
@@ -75,6 +76,8 @@ interface Loaded {
 export interface AppProps {
   api: Api;
   host: PageHost;
+  /** This page's Ask chat; it outlives the panel. */
+  chat: Chat;
   hostEl: HTMLElement;
   onClose: () => void;
   registerClose: (fn: () => void) => void;
@@ -88,8 +91,10 @@ export function resolveTheme(choice: ThemeChoice, pageTheme: 'light' | 'dark'): 
   return choice === 'auto' ? pageTheme : choice;
 }
 
-export function App({ api, host, hostEl, onClose, registerClose, initialSelection = '', registerAsk }: AppProps) {
-  const [status, setStatus] = useState<Status>(initialSelection ? 'idle' : 'loading');
+export function App({ api, host, chat, hostEl, onClose, registerClose, initialSelection = '', registerAsk }: AppProps) {
+  // Reopen where the user left: on Ask if this page has a chat there.
+  const openOnAsk = !!initialSelection || (chat.view === 'ask' && chat.state.turns.length > 0);
+  const [status, setStatus] = useState<Status>(openOnAsk ? 'idle' : 'loading');
   const [stage, setStage] = useState(0);
   const [page, setPage] = useState<PageInput | null>(null);
   const [partial, setPartial] = useState<Digest | null>(null);
@@ -102,8 +107,8 @@ export function App({ api, host, hostEl, onClose, registerClose, initialSelectio
   const [pending, setPending] = useState<Record<string, true>>({});
   const [deepErrors, setDeepErrors] = useState<Record<string, AppError>>({});
   const [error, setError] = useState<AppError | null>(null);
-  const [view, setView] = useState<'digest' | 'settings' | 'ask'>(initialSelection ? 'ask' : 'digest');
-  const [askState, setAskState] = useState<AskState>({ model: DEFAULT_SETTINGS.askModel, turns: [], history: [] });
+  const [view, setView] = useState<'digest' | 'settings' | 'ask'>(openOnAsk ? 'ask' : 'digest');
+  const [askState, setAskState] = useState(chat.state);
   const [incoming, setIncoming] = useState<Incoming | null>(null);
   /** Text from the page, waiting in the Ask tab for a question. */
   const [selection, setSelection] = useState(initialSelection);
@@ -225,13 +230,18 @@ export function App({ api, host, hostEl, onClose, registerClose, initialSelectio
     }
   }
 
+  useEffect(() => chat.subscribe(setAskState), []);
+  useEffect(() => {
+    if (view !== 'settings') chat.setView(view);
+  }, [view]);
+
   // Opened on Ask: the digest waits until its tab is shown.
   useEffect(() => {
     if (status === 'idle' && view === 'digest') run(false);
   }, [status, view]);
 
   useEffect(() => {
-    if (initialSelection) loadPage(++runId.current);
+    if (openOnAsk) loadPage(++runId.current);
     else run(false);
     registerAsk?.((text) => {
       setSelection(text);
@@ -243,7 +253,7 @@ export function App({ api, host, hostEl, onClose, registerClose, initialSelectio
     send({ type: 'getSettings' })
       .then((v) => {
         setThemeChoice(v.settings.theme ?? 'auto');
-        setAskState((s) => ({ ...s, model: v.settings.askModel ?? s.model }));
+        if (v.settings.askModel) chat.setDefaultModel(v.settings.askModel);
       })
       .catch(() => {});
     return () => {
@@ -358,7 +368,7 @@ export function App({ api, host, hostEl, onClose, registerClose, initialSelectio
 
   /** Switching model starts a new chat: each provider's replies only replay on that provider. */
   async function changeAskModel(model: string) {
-    setAskState({ model, turns: [], history: [] });
+    chat.reset(model);
     try {
       const v = await send({ type: 'getSettings' });
       await send({ type: 'saveSettings', settings: { ...v.settings, askModel: model } });
@@ -437,17 +447,8 @@ export function App({ api, host, hostEl, onClose, registerClose, initialSelectio
       const zoomGesture = e.ctrlKey || e.metaKey;
 
       if (!zoomGesture) {
-        // Scroll the digest, never the page underneath.
-        const body = bodyRef.current;
-        if (body && path.includes(body)) {
-          const down = e.deltaY > 0;
-          const canScroll = down
-            ? body.scrollTop + body.clientHeight < body.scrollHeight - 1
-            : body.scrollTop > 0;
-          if (!canScroll && e.deltaX === 0) e.preventDefault();
-        } else {
-          e.preventDefault();
-        }
+        // Scroll whatever is under the pointer, never the page underneath.
+        if (!canScroll(path, root, e.deltaX, e.deltaY)) e.preventDefault();
         return;
       }
 
@@ -858,16 +859,14 @@ export function App({ api, host, hostEl, onClose, registerClose, initialSelectio
 
         <div class="ed-ask-wrap" hidden={view !== 'ask'}>
           <Ask
-            api={api}
+            chat={chat}
             page={page}
             links={() => host.links()}
             state={askState}
-            setState={setAskState}
             incoming={incoming}
             selection={selection}
             onSelectionDone={() => setSelection('')}
             visible={view === 'ask' && !peek}
-            highlight={(q) => host.jump(q)}
             showOnPage={showOnPage}
             onModelChange={changeAskModel}
             copy={async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard")}

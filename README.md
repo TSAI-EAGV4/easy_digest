@@ -88,16 +88,21 @@ An agent then researches the answer while you watch:
 - **Download log** saves the chat as JSON: every exact request and response, every tool call and result, and
   the answers
 
+**The chat stays while the tab is open.** Close the panel with ✕ or the toolbar icon, or reload the page, and the
+chat is still there; a question that is running finishes while the panel is closed. Each tab and page has its own
+chat. It is kept in memory only and goes away when you close the tab, or with **New chat**.
+
 ### Behind the scenes
 
 The **Answer | Behind the scenes** switch at the top of the Ask tab changes the whole chat between the normal
-answers and what really happened, at any time, even while the agent is working. Each LLM call is one card:
+answers and what really happened, at any time, even while the agent is working. It is one numbered timeline from
+the first LLM call to the final answer, with a separate card for every step:
 
-| Row | What it shows when opened |
+| Card | What it shows when opened |
 |---|---|
-| **Request** | The endpoint, settings, system prompt, tool schemas and the conversation so far. Messages added since the previous call are marked **new**, so you can see the full history being sent again each time |
-| **Response** | What the model decided: its text and the tool calls with their arguments |
-| **Tool run** | The input from the model and the output that goes back to it, with the time it took |
+| **LLM call** (blue) | **Request**: endpoint, settings, system prompt, tool schemas and the conversation so far, with messages added since the previous call marked **new**. **Response**: what the model decided, with its tool calls |
+| **Tool call** (amber) | Which LLM call asked for it, the **Input** the model gave and the **Output** sent back in the next LLM call |
+| **Final answer** (green) | The accepted `give_answer` call that ends the run |
 
 Request and Response each switch between **Readable** and **Exact JSON** (the body sent to or received from OpenAI
 or Anthropic), with a **Copy JSON** button. API keys travel in a header, so they are never in this JSON. The

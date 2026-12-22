@@ -75,8 +75,13 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await expect(calls.nth(1).locator('.ed-json')).toContainText('"search_page"');
   await calls.nth(0).getByTestId('call-response').locator('button').first().click();
   await expect(calls.nth(0).getByTestId('entry').last()).toContainText('query');
-  await calls.nth(0).getByTestId('call-tool').first().locator('button').first().click();
-  await expect(calls.nth(0).getByTestId('call-tool').first()).toContainText('"matches"');
+  // Tool calls are cards of their own, after the LLM call that asked for them; the answer is last.
+  const search = turn.getByTestId('tool-call').first();
+  await search.getByRole('button', { name: /Output/ }).click();
+  await expect(search).toContainText('"matches"');
+  const cards = await turn.locator('.ed-tl').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid));
+  expect(cards.slice(0, 2)).toEqual(['llm-call', 'tool-call']);
+  expect(cards[cards.length - 1]).toBe('final-answer');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${process.env.SHOT_NAME ?? 'behind'}.png` });
   await page.getByTestId('view-answer').click();
   await expect(turn.getByTestId('ask-answer')).toBeVisible();

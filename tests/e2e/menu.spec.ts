@@ -63,12 +63,12 @@ test('right-click a selection: opens on Ask, waits for a question, digest only o
   await page.getByTestId('tab-ask').click();
   await expect(turn).toHaveCount(1);
 
-  // Closed and opened from the toolbar, it starts on the digest as always.
+  // Closed and opened from the toolbar, it reopens where it was left, on Ask, with the chat.
   await page.getByTestId('close').click();
   await expect(overlay(page)).toHaveCount(0);
   await toggle(sw, page);
-  await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('overview')).toBeVisible({ timeout: READY });
+  await expect(page.getByTestId('tab-ask')).toHaveAttribute('aria-selected', 'true');
+  await expect(turn).toHaveCount(1);
   await context.close();
 });
 

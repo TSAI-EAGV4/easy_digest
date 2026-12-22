@@ -1,5 +1,6 @@
-// "Behind the scenes": every model call of an Ask answer as a timeline of
-// request → response → tool runs, readable first, with the exact JSON one click away.
+// "Behind the scenes": everything that led to an Ask answer, as one timeline from the first
+// LLM call to the final answer. LLM calls (request, response) and tool calls (input, output)
+// are separate cards; readable first, with the exact JSON one click away.
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
@@ -9,20 +10,23 @@ import type { AskStep } from '../shared/types';
 type ModelStep = Extract<AskStep, { type: 'model' }>;
 type ToolStep = Extract<AskStep, { type: 'tool' }>;
 
-interface Call {
-  model: ModelStep;
-  tools: ToolStep[];
+/** One card of the timeline: a model call, or a tool run with the model call that asked for it. */
+type Card = { kind: 'llm'; n: number; step: ModelStep } | { kind: 'tool'; n: number; from: number; step: ToolStep };
+
+/** The steps in the order they happened, LLM calls and tool calls counted separately. */
+export function timeline(steps: AskStep[]): Card[] {
+  const cards: Card[] = [];
+  let llm = 0;
+  let tool = 0;
+  for (const step of steps) {
+    if (step.type === 'model') cards.push({ kind: 'llm', n: ++llm, step });
+    else if (step.type === 'tool') cards.push({ kind: 'tool', n: ++tool, from: llm, step });
+  }
+  return cards;
 }
 
-/** Each model call with the tools it led to. */
-export function groupCalls(steps: AskStep[]): Call[] {
-  const calls: Call[] = [];
-  for (const s of steps) {
-    if (s.type === 'model') calls.push({ model: s, tools: [] });
-    else if (s.type === 'tool') calls[calls.length - 1]?.tools.push(s);
-  }
-  return calls;
-}
+/** The accepted give_answer call: the end of the run. */
+const isFinal = (c: Card) => c.kind === 'tool' && c.step.name === 'give_answer' && c.step.result.ok;
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 const secs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -113,7 +117,7 @@ function decision(step: ModelStep): ComponentChildren {
   if (!step.calls.length) return 'Replied in plain text';
   return (
     <>
-      {step.calls.some((c) => c.name !== 'give_answer') ? 'Wants to run ' : 'Ready to answer: '}
+      {step.calls.some((c) => c.name !== 'give_answer') ? 'Asks to run ' : 'Ready to answer with '}
       {step.calls.map((c, i) => (
         <span key={c.id}>
           {i > 0 && ', '}
@@ -124,34 +128,55 @@ function decision(step: ModelStep): ComponentChildren {
   );
 }
 
-// ---------- One model call ----------
+// ---------- Cards ----------
 
-function CallCard(props: { call: Call; n: number; before: number; copy: (text: string) => void; toolLine: (t: ToolStep) => string }) {
-  const { model, tools } = props.call;
-  const req = readRequest(model.exchange.request ?? {});
-  const fresh = req.count - props.before;
+/** A numbered step on the timeline. */
+function StepCard(props: { step: number; kind: string; testId: string; label: string; name?: string; note: ComponentChildren; stats?: string; children?: ComponentChildren }) {
   return (
-    <section class="ed-call" data-testid="llm-call">
-      <header class="ed-call-head">
-        <span class="ed-call-n">{props.n}</span>
-        <b>LLM call {props.n}</b>
-        <span class="ed-call-stats">
-          {plural(model.usage.input, 'token')} in · {model.usage.output.toLocaleString()} out · {secs(model.ms)}
-        </span>
-      </header>
+    <li class={`ed-tl is-${props.kind}`} data-testid={props.testId}>
+      <span class="ed-tl-dot">{props.step}</span>
+      <section class="ed-call">
+        <header class="ed-call-head">
+          <span class="ed-tl-label">{props.label}</span>
+          {props.name && <code>{props.name}</code>}
+          {props.stats && <span class="ed-call-stats">{props.stats}</span>}
+          <p class="ed-tl-note">{props.note}</p>
+        </header>
+        {props.children}
+      </section>
+    </li>
+  );
+}
 
+const row = (stage: string, text: ComponentChildren) => (
+  <>
+    <span class="ed-stage">{stage}</span>
+    <span class="ed-fold-text">{text}</span>
+  </>
+);
+
+function LlmCard(props: { step: number; n: number; model: ModelStep; before: number; copy: (text: string) => void }) {
+  const { model, before } = props;
+  const req = readRequest(model.exchange.request ?? {});
+  const fresh = req.count - before;
+  return (
+    <StepCard
+      step={props.step}
+      kind="llm"
+      testId="llm-call"
+      label={`LLM call ${props.n}`}
+      note={props.n === 1 ? 'Your question goes to the model.' : 'The whole conversation goes to the model again, with what is new since its last call.'}
+      stats={`${plural(model.usage.input, 'token')} in · ${model.usage.output.toLocaleString()} out · ${secs(model.ms)}`}
+    >
       <Fold
-        class="is-request"
         testId="call-request"
-        summary={
+        summary={row(
+          'Request',
           <>
-            <span class="ed-stage">Request</span>
-            <span class="ed-fold-text">
-              System prompt + {plural(req.tools.length, 'tool')} + {plural(req.count, 'message')}
-              {props.before > 0 && fresh > 0 && <span class="ed-new">{fresh} new</span>}
-            </span>
-          </>
-        }
+            System prompt + {plural(req.tools.length, 'tool')} + {plural(req.count, 'message')}
+            {before > 0 && fresh > 0 && <span class="ed-new">{fresh} new</span>}
+          </>,
+        )}
       >
         {() => (
           <ReadableOrRaw raw={model.exchange.request} copy={props.copy}>
@@ -178,57 +203,37 @@ function CallCard(props: { call: Call; n: number; before: number; copy: (text: s
             </Fold>
             <h5>
               Conversation so far
-              {props.before > 0 && <span> · everything is sent again, plus what is marked new</span>}
+              {before > 0 && <span> · everything is sent again, plus what is marked new</span>}
             </h5>
             {req.entries.map((e, i) => (
-              <EntryRow key={i} entry={e} isNew={props.before > 0 && e.index >= props.before} />
+              <EntryRow key={i} entry={e} isNew={before > 0 && e.index >= before} />
             ))}
           </ReadableOrRaw>
         )}
       </Fold>
-
-      <Fold
-        class="is-response"
-        testId="call-response"
-        summary={
-          <>
-            <span class="ed-stage">Response</span>
-            <span class="ed-fold-text">{decision(model)}</span>
-          </>
-        }
-      >
+      <Fold testId="call-response" summary={row('Response', decision(model))}>
         {() => (
           <ReadableOrRaw raw={model.exchange.response} copy={props.copy}>
             {model.error ? <Body value={model.exchange.response ?? model.error} /> : readResponse(model.exchange.response).map((e, i) => <EntryRow key={i} entry={e} />)}
           </ReadableOrRaw>
         )}
       </Fold>
+    </StepCard>
+  );
+}
 
-      {tools.map((t) => (
-        <Fold
-          key={t.id}
-          class={`is-tool${t.result.ok ? '' : ' is-error'}`}
-          testId="call-tool"
-          summary={
-            <>
-              <span class="ed-stage">Tool run</span>
-              <span class="ed-fold-text">
-                <code>{t.name}</code> {t.result.ok ? '✓' : '✗'} {props.toolLine(t)} · {secs(t.ms)}
-              </span>
-            </>
-          }
-        >
-          {() => (
-            <>
-              <h5>Input: arguments from the model</h5>
-              <Json value={t.args} />
-              <h5>Output: sent back to the model in the next request</h5>
-              <Json value={t.result} />
-            </>
-          )}
-        </Fold>
-      ))}
-    </section>
+function JsonFold(props: { stage: string; text: ComponentChildren; value: unknown; copy: (text: string) => void }) {
+  return (
+    <Fold summary={row(props.stage, props.text)}>
+      {() => (
+        <>
+          <Json value={props.value} />
+          <button class="ed-link-btn" onClick={() => props.copy(JSON.stringify(props.value, null, 2))}>
+            Copy JSON
+          </button>
+        </>
+      )}
+    </Fold>
   );
 }
 
@@ -238,27 +243,66 @@ export function Inspector(props: {
   before: number;
   running: boolean;
   copy: (text: string) => void;
-  toolLine: (t: ToolStep) => string;
+  /** One line about a tool call's arguments, and about its result. */
+  toolInput: (t: ToolStep) => string;
+  toolOutput: (t: ToolStep) => string;
+  answerTitle?: string;
+  onShowAnswer: () => void;
 }) {
-  const calls = groupCalls(props.steps);
-  const sum = (f: (m: ModelStep) => number) => calls.reduce((n, c) => n + f(c.model), 0);
+  const cards = timeline(props.steps);
+  const models = cards.flatMap((c) => (c.kind === 'llm' ? [c.step] : []));
+  const toolCount = cards.filter((c) => c.kind === 'tool' && !isFinal(c)).length;
+  const sum = (f: (m: ModelStep) => number) => models.reduce((n, m) => n + f(m), 0);
   let before = props.before;
   return (
     <div class="ed-inspector" data-testid="inspector">
       <p class="ed-inspector-sum" data-testid="inspector-sum">
-        <b>{plural(calls.length, 'LLM call')}</b> · <b>{plural(sum((m) => m.calls.length), 'tool call')}</b> ·{' '}
-        {sum((m) => m.usage.input).toLocaleString()} tokens in · {sum((m) => m.usage.output).toLocaleString()} out
+        <b>{plural(models.length, 'LLM call')}</b> · <b>{plural(toolCount, 'tool call')}</b>
+        {cards.some(isFinal) && ' · final answer'} · {sum((m) => m.usage.input).toLocaleString()} tokens in · {sum((m) => m.usage.output).toLocaleString()} out
       </p>
-      {calls.map((c, i) => {
-        const sentBefore = before;
-        before = messageCount(c.model);
-        return <CallCard key={i} call={c} n={i + 1} before={sentBefore} copy={props.copy} toolLine={props.toolLine} />;
-      })}
-      {props.running && (
-        <p class="ed-inspector-wait">
-          <span class="ed-spinner" /> Working…
-        </p>
-      )}
+      <ol class="ed-timeline">
+        {cards.map((c, i) => {
+          if (c.kind === 'llm') {
+            const sentBefore = before;
+            before = messageCount(c.step);
+            return <LlmCard key={i} step={i + 1} n={c.n} model={c.step} before={sentBefore} copy={props.copy} />;
+          }
+          const t = c.step;
+          if (isFinal(c)) {
+            return (
+              <StepCard key={i} step={i + 1} kind="final" testId="final-answer" label="Final answer" name={t.name} note={`LLM call ${c.from} had enough to answer. The answer passed the format check, so the run ends here.`}>
+                <JsonFold stage="Answer" text={props.answerTitle ?? props.toolInput(t)} value={t.args} copy={props.copy} />
+                <button class="ed-link-btn ed-tl-link" onClick={props.onShowAnswer}>
+                  See the answer
+                </button>
+              </StepCard>
+            );
+          }
+          return (
+            <StepCard
+              key={i}
+              step={i + 1}
+              kind={t.result.ok ? 'tool' : 'tool is-error'}
+              testId="tool-call"
+              label={`Tool call ${c.n}`}
+              name={t.name}
+              note={`Asked for by LLM call ${c.from}. EasyDigest runs it and sends the output with the next LLM call.`}
+              stats={secs(t.ms)}
+            >
+              <JsonFold stage="Input" text={props.toolInput(t)} value={t.args} copy={props.copy} />
+              <JsonFold stage="Output" text={`${t.result.ok ? '✓' : '✗'} ${props.toolOutput(t)}`} value={t.result} copy={props.copy} />
+            </StepCard>
+          );
+        })}
+        {props.running && (
+          <li class="ed-tl is-wait">
+            <span class="ed-tl-dot">
+              <span class="ed-spinner" />
+            </span>
+            <p class="ed-inspector-wait">Working…</p>
+          </li>
+        )}
+      </ol>
     </div>
   );
 }
@@ -267,6 +311,6 @@ const messageCount = (m: ModelStep) => readRequest(m.exchange.request ?? {}).cou
 
 /** Messages sent by the last model call among these steps; 0 if there was none. */
 export function lastMessageCount(steps: AskStep[]): number {
-  const last = groupCalls(steps).pop();
-  return last ? messageCount(last.model) : 0;
+  const last = steps.findLast((s) => s.type === 'model');
+  return last ? messageCount(last) : 0;
 }

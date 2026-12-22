@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readRequest, readResponse, shortenHidden } from '../../src/shared/exchange';
-import { groupCalls, lastMessageCount } from '../../src/ui/Inspector';
+import { lastMessageCount, timeline } from '../../src/ui/Inspector';
 
 const openai = {
   model: 'gpt-6-luna',
@@ -51,10 +51,16 @@ describe('reading exchanges', () => {
     expect(openai.input[2].encrypted_content).toHaveLength(500);
   });
 
-  it('groups tool runs under the call that asked for them', () => {
+  it('lists LLM calls and tool calls separately, in order', () => {
     const model: any = { type: 'model', step: 1, text: '', calls: [], ms: 1, usage: { input: 1, cached: 0, output: 1 }, exchange: { endpoint: '', request: claude, response: null } };
     const tool: any = { type: 'tool', step: 1, id: 'c', name: 'search_page', args: {}, result: { ok: true, data: {} }, ms: 1 };
-    expect(groupCalls([model, tool, tool, model]).map((c) => c.tools.length)).toEqual([2, 0]);
+    expect(timeline([model, tool, tool, model, tool]).map((c) => (c.kind === 'llm' ? `llm ${c.n}` : `tool ${c.n} from ${c.from}`))).toEqual([
+      'llm 1',
+      'tool 1 from 1',
+      'tool 2 from 1',
+      'llm 2',
+      'tool 3 from 2',
+    ]);
     expect(lastMessageCount([model, tool])).toBe(3);
     expect(lastMessageCount([])).toBe(0);
   });

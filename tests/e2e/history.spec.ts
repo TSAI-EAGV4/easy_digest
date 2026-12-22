@@ -1,0 +1,100 @@
+// End-to-end: the Ask chat stays while the tab is open, and the wheel scrolls every part
+// of the Ask tab. Real model. SHOTS=<dir> also saves screenshots.
+
+import { expect, test, type Locator } from '@playwright/test';
+import { FIXTURES, launch, overlay, toggle } from './helpers';
+
+const READY = 120_000;
+const top = (l: Locator) => l.evaluate((e) => e.scrollTop);
+
+test('chat survives closing (even mid-answer) and reloading, per tab; gone when the tab closes', async () => {
+  const { context, sw } = await launch();
+  const page = await context.newPage();
+  await page.goto(`${FIXTURES}/article.html`);
+  await toggle(sw, page);
+  await page.getByTestId('tab-ask').click();
+  await page.getByTestId('ask-input').fill('How hot should the oven be?');
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('ask-turn')).toHaveCount(1);
+
+  // Close with ✕ while the agent works: the answer is there after reopening.
+  await page.getByTestId('close').click();
+  await expect(overlay(page)).toHaveCount(0);
+  await toggle(sw, page);
+  await expect(page.getByTestId('tab-ask')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+
+  // Close with the toolbar icon, reload the page: still there, and the chat goes on.
+  await toggle(sw, page);
+  await expect(overlay(page)).toHaveCount(0);
+  await page.reload();
+  await toggle(sw, page);
+  await expect(page.getByTestId('ask-answer')).toBeVisible();
+  await page.getByTestId('ask-input').fill('And for how long? Reply in one sentence.');
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('ask-answer')).toHaveCount(2, { timeout: READY });
+  await page.getByTestId('view-behind').click();
+  await page.getByTestId('ask-turn').last().getByTestId('call-request').first().locator('button').first().click();
+  await expect(page.getByTestId('ask-turn').last().getByTestId('entry').first()).toContainText('How hot should the oven be?');
+
+  // The same page in another tab has its own chat.
+  const other = await context.newPage();
+  await other.goto(`${FIXTURES}/article.html`);
+  await toggle(sw, other);
+  await other.getByTestId('tab-ask').click();
+  await expect(other.getByTestId('ask-turn')).toHaveCount(0);
+
+  const saved = () => sw.evaluate(async () => Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('chat:')).length);
+  expect(await saved()).toBe(1);
+  await page.close();
+  await expect.poll(saved).toBe(0);
+  await context.close();
+});
+
+test('the wheel scrolls the chat, the cards and the boxes inside them, not the page', async () => {
+  const { context, sw } = await launch();
+  const page = await context.newPage();
+  await page.goto(`${FIXTURES}/article.html`);
+  await toggle(sw, page);
+  await page.getByTestId('tab-ask').click();
+  await page.getByTestId('ask-input').fill('How hot should the oven be? Show me the key line.');
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+  await page.getByTestId('view-behind').click();
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${process.env.SHOTS}/timeline.png` });
+  }
+  const request = page.getByTestId('call-request').last();
+  await request.locator('button').first().click();
+  const list = page.locator('.ed-ask-list');
+  const pageTop = await page.evaluate(() => scrollY);
+
+  // The timeline, down and up.
+  await list.evaluate((e) => (e.scrollTop = 0));
+  await page.getByTestId('inspector-sum').hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => top(list)).toBeGreaterThan(300);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(() => top(list)).toBeLessThan(250);
+
+  // A long box inside a card scrolls by itself.
+  await request.getByTestId('raw-json').click();
+  const box = request.locator('.ed-json');
+  await box.scrollIntoViewIfNeeded();
+  await box.hover();
+  const before = await top(list);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => top(box)).toBeGreaterThan(200);
+  expect(Math.abs((await top(list)) - before)).toBeLessThan(5);
+  await page.mouse.wheel(0, -150);
+  await expect.poll(() => top(box)).toBeLessThan(200);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/timeline-json.png` });
+
+  // The page underneath never moves.
+  await page.locator('.ed-header').hover();
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(pageTop);
+  await context.close();
+});

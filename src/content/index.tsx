@@ -5,7 +5,9 @@ import { render } from 'preact';
 import css from '../ui/styles.css';
 import { App, type PageHost } from '../ui/App';
 import { backgroundApi } from '../ui/api';
-import type { ContentMessage } from '../shared/messages';
+import { Chat } from '../ui/chat';
+import { send, type ContentMessage } from '../shared/messages';
+import { normalizeUrl } from '../shared/util';
 import { extractLinks } from './extract';
 import { canLocate, clearHighlight, jumpTo } from './locate';
 import { readPage } from './read';
@@ -42,6 +44,28 @@ async function copy(text: string): Promise<boolean> {
     ta.remove();
     return ok;
   }
+}
+
+/** The Ask chat of each page shown in this document (sites like YouTube change page without a reload). */
+const chats = new Map<string, Chat>();
+
+async function chatForPage(): Promise<Chat> {
+  const url = normalizeUrl(location.href);
+  const saved = chats.has(url) ? null : await send({ type: 'loadChat', url }).catch(() => null);
+  let chat = chats.get(url);
+  if (!chat) {
+    chat = new Chat(
+      {
+        api: backgroundApi,
+        save: (c) => void send({ type: 'saveChat', url, chat: c }).catch(() => {}),
+        // While the panel is closed, only check the quote: don't mark up the page.
+        highlight: (quote) => (hostEl ? jumpTo(quote) : canLocate(quote)),
+      },
+      saved,
+    );
+    chats.set(url, chat);
+  }
+  return chat;
 }
 
 const WIDTH_KEY = 'panelWidth';
@@ -104,12 +128,13 @@ function mount() {
     .get(WIDTH_KEY)
     .then((v) => (host.panelWidth = Number(v[WIDTH_KEY]) || 0))
     .catch(() => 0);
-  width.then(() => {
+  Promise.all([chatForPage(), width]).then(([chat]) => {
     if (hostEl !== el) return; // closed meanwhile
     render(
     <App
       api={backgroundApi}
       host={host}
+      chat={chat}
       hostEl={el}
       onClose={unmount}
       registerClose={(fn) => (requestClose = fn)}

@@ -399,7 +399,7 @@ without options a model rejects, error messages, and the validated JSON call the
 
 **UI.** Model switch, Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
 Shift+Enter new line). Each answer shows a collapsible reasoning list (one line per tool call, click for the
-JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while switching tabs.
+JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while the browser tab is open (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
 writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–11 s, model cost $0.0004–$0.0024 per
@@ -412,9 +412,20 @@ and an answer → step JSON → follow-up with history → log download → tabs
 
 **Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
 it as `exchange` (keys are in headers, so never included; encrypted reasoning is shortened). `src/shared/exchange.ts`
-reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it: one card per LLM call with Request,
-Response and Tool run rows, and messages added since the previous call marked "new". Failed calls are shown too.
+reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it as a numbered timeline with separate
+cards: LLM call (Request, Response; messages added since the previous call marked "new"), Tool call (Input, Output,
+and which LLM call asked for it) and Final answer (the accepted `give_answer`). Failed calls are shown too.
 Tests: `tests/unit/exchange.test.ts`, `tests/e2e/ask.spec.ts` (OpenAI) and `tests/e2e/behind.spec.ts` (Claude).
+
+**Keeping the chat.** `src/ui/chat.ts` holds a page's chat in the content script, outside the panel, so closing the
+panel neither loses it nor stops a running question; the panel reopens on the tab it was left on. A copy goes to
+`chrome.storage.session` (`src/background/chats.ts`, key = tab id + normalised URL) when a question starts and ends, so
+it survives a reload; a question cut off by the reload says so. `tabs.onRemoved` deletes a closed tab's chats. If
+Chrome's 10 MB limit is reached, the oldest other chat is dropped. Tests: `tests/unit/chat.test.ts`,
+`tests/e2e/history.spec.ts`.
+
+**Mouse wheel.** The overlay blocks the wheel only when nothing under the pointer can scroll that way
+(`src/ui/scroll.ts`), so every list and box scrolls and the page underneath never does.
 
 **Right-click on the page.** `src/background/menu.ts` adds "Ask EasyDigest about “…”" for selected text and sends
 `{type: 'ask', selected}` (at most 4,000 characters) to the content script, injecting it first if needed; using the

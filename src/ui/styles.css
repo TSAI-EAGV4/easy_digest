@@ -1550,13 +1550,7 @@
 .ed-inspector-sum b {
   color: var(--text);
 }
-.ed-inspector-wait {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .ed-call {
-  margin-bottom: 14px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--surface);
@@ -1569,17 +1563,6 @@
   gap: 4px 8px;
   padding: 10px 12px;
   background: var(--hover);
-}
-.ed-call-n {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--accent-strong);
-  color: var(--bg);
-  font-size: 12px;
-  font-weight: 700;
 }
 .ed-call-stats {
   margin-left: auto;
@@ -1631,16 +1614,6 @@
   width: 66px;
   font-weight: 700;
 }
-.is-request > .ed-fold-head .ed-stage {
-  color: var(--io-request);
-}
-.is-response > .ed-fold-head .ed-stage {
-  color: var(--accent-strong);
-}
-.is-tool > .ed-fold-head .ed-stage {
-  color: var(--io-tool);
-}
-.is-tool.is-error > .ed-fold-head .ed-stage,
 .ed-bad {
   color: var(--danger);
 }
@@ -1781,4 +1754,80 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* Behind the scenes: a numbered line of cards, blue = LLM, amber = tool, green = answer */
+.ed-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ed-tl {
+  --tl: var(--io-request);
+  position: relative;
+  padding: 0 0 14px 38px;
+}
+.ed-tl.is-tool {
+  --tl: var(--io-tool);
+}
+.ed-tl.is-final {
+  --tl: var(--accent-strong);
+}
+.ed-tl.is-error {
+  --tl: var(--danger);
+}
+.ed-tl.is-wait {
+  --tl: var(--line-strong);
+}
+.ed-tl:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  bottom: -12px;
+  width: 2px;
+  background: var(--line-strong);
+}
+.ed-tl-dot {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tl);
+  color: var(--bg);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.ed-tl.is-wait .ed-tl-dot {
+  background: var(--bg);
+}
+.ed-tl.is-wait .ed-inspector-wait {
+  margin: 0;
+  padding-top: 12px;
+}
+.ed-tl .ed-call {
+  border-left: 3px solid var(--tl);
+}
+.ed-tl-label {
+  font-weight: 700;
+  color: var(--tl);
+}
+.ed-tl-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ed-tl .ed-link-btn {
+  margin-top: 8px;
+}
+.ed-tl .ed-raw-bar .ed-link-btn {
+  margin-top: 0;
+}
+.ed-tl .ed-tl-link {
+  margin: 4px 12px 12px;
 }

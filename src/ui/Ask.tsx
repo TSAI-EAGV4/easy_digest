@@ -2,28 +2,10 @@
 // agent's reasoning chain (every model step, tool call and tool result) above it.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Msg } from '../background/llm/types';
-import { MODELS, type AppError, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
-import type { Api } from './api';
+import { MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
+import type { AskState, Chat, Turn } from './chat';
 import { IconClose } from './icons';
 import { Inspector, lastMessageCount } from './Inspector';
-
-export interface Turn {
-  question: string;
-  selected: string;
-  steps: AskStep[];
-  answer?: AskAnswer;
-  error?: AppError;
-  running: boolean;
-  /** Seconds the whole run took. */
-  seconds?: number;
-}
-
-export interface AskState {
-  model: string;
-  turns: Turn[];
-  history: Msg[];
-}
 
 /** A question sent from the selection popover in the digest. */
 export interface Incoming {
@@ -196,34 +178,28 @@ function Answer({ answer, onAsk }: { answer: AskAnswer; onAsk: (q: string) => vo
 }
 
 export function Ask(props: {
-  api: Api;
+  chat: Chat;
   page: PageInput | null;
   links: () => PageLink[];
   state: AskState;
-  setState: (fn: (s: AskState) => AskState) => void;
   incoming: Incoming | null;
   /** Text selected on the page, waiting for a question ('' = none). */
   selection: string;
   /** The selection was asked about or removed. */
   onSelectionDone: () => void;
   visible: boolean;
-  /** Scroll the page behind the panel to a quote and highlight it (no peek). */
-  highlight: (quote: string) => boolean;
   /** Show a highlighted quote: hide the panel and jump to it. */
   showOnPage: (quote: string) => void;
   onModelChange: (model: string) => void;
   copy: (text: string) => void;
 }) {
-  const { state, setState } = props;
+  const { state } = props;
   const [draft, setDraft] = useState('');
   /** "Behind the scenes": show the model calls instead of the answers. */
   const [behind, setBehind] = useState(false);
-  const stop = useRef<() => void>(() => {});
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const running = state.turns.some((t) => t.running);
-
-  useEffect(() => () => stop.current(), []);
 
   // A question from the selection popover is sent at once.
   useEffect(() => {
@@ -242,42 +218,27 @@ export function Ask(props: {
     props.onSelectionDone();
   }
 
+  // Follow new steps and answers, unless the user has scrolled up to read.
+  const following = useRef(true);
   useEffect(() => {
-    listRef.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
-  }, [state.turns]);
+    if (following.current && props.visible) listRef.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [state.turns, props.visible]);
 
   // Switching view starts at the top of the latest question.
   useEffect(() => {
     listRef.current?.lastElementChild?.scrollIntoView({ block: 'start' });
   }, [behind]);
 
-  const updateLast = (fn: (t: Turn) => Turn) =>
-    setState((s) => ({ ...s, turns: s.turns.map((t, i) => (i === s.turns.length - 1 ? fn(t) : t)) }));
-
   function ask(question: string, sel = '') {
     const q = question.trim();
     if (!q || !props.page || running) return;
     setDraft('');
-    const started = Date.now();
-    const seconds = () => (Date.now() - started) / 1000;
-    setState((s) => ({ ...s, turns: [...s.turns, { question: q, selected: sel, steps: [], running: true }] }));
-    stop.current = props.api.ask(
-      { question: q, selected: sel, page: props.page, links: props.links(), model: state.model, history: state.history },
-      {
-        onStep: (step) => step.type !== 'thinking' && updateLast((t) => ({ ...t, steps: [...t.steps, step] })),
-        onHighlight: props.highlight,
-        onAnswer: (answer, history) => {
-          updateLast((t) => ({ ...t, answer, running: false, seconds: seconds() }));
-          setState((s) => ({ ...s, history }));
-        },
-        onError: (error) => updateLast((t) => ({ ...t, error, running: false, seconds: seconds() })),
-      },
-    );
+    following.current = true;
+    props.chat.ask(q, sel, props.page, props.links());
   }
 
   function newChat() {
-    stop.current();
-    setState((s) => ({ ...s, turns: [], history: [] }));
+    props.chat.reset();
     inputRef.current?.focus();
   }
 
@@ -336,7 +297,14 @@ export function Ask(props: {
         <span class="ed-ask-effort">{behind ? 'Every request, response and tool run' : 'Medium reasoning'}</span>
       </div>
 
-      <div class="ed-ask-list" ref={listRef}>
+      <div
+        class="ed-ask-list"
+        ref={listRef}
+        onWheel={(e) => {
+          const el = listRef.current!;
+          following.current = e.deltaY > 0 && el.scrollTop + el.clientHeight + e.deltaY >= el.scrollHeight - 40;
+        }}
+      >
         {!state.turns.length && props.selection && (
           <div class="ed-ask-empty">
             <h3>Ask about your selection</h3>
@@ -369,7 +337,10 @@ export function Ask(props: {
                 before={i > 0 ? lastMessageCount(state.turns[i - 1].steps) : 0}
                 running={t.running}
                 copy={props.copy}
-                toolLine={resultSummary}
+                toolInput={(t) => argSummary(t.name, t.args)}
+                toolOutput={resultSummary}
+                answerTitle={t.answer?.title}
+                onShowAnswer={() => setBehind(false)}
               />
             ) : (
               (t.steps.length > 0 || t.running) && <Steps turn={t} onShow={props.showOnPage} />

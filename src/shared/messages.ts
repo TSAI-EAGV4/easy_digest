@@ -1,6 +1,7 @@
 // Typed messages between the content script / options page and the background worker.
 
 import type { Msg } from '../background/llm/types';
+import type { SavedChat } from '../ui/chat';
 import type {
   AppError,
   AskAnswer,
@@ -25,7 +26,10 @@ export type Request =
   /** Inject pdf-reader.js into the sender's tab. */
   | { type: 'loadPdfReader' }
   /** Read the local PDF open in the sender's tab; returns base64. */
-  | { type: 'readLocalPdf' };
+  | { type: 'readLocalPdf' }
+  /** The Ask chat of a page in the sender's tab, kept until the tab closes. */
+  | { type: 'loadChat'; url: string }
+  | { type: 'saveChat'; url: string; chat: SavedChat };
 
 export interface SettingsView {
   settings: Settings;
@@ -41,6 +45,8 @@ export interface ResponseMap {
   openOptions: { ok: true };
   loadPdfReader: { ok: true };
   readLocalPdf: Result<string>;
+  loadChat: SavedChat | null;
+  saveChat: { ok: true };
 }
 
 /**

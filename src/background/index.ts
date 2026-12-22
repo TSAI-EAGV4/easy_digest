@@ -23,6 +23,7 @@ import {
   runPointDetails,
 } from './digest';
 import { runAgent } from './agent';
+import { forgetTab, loadChat, saveChat } from './chats';
 import { createMenu, onMenuClick } from './menu';
 import { stats } from './llm/harness';
 import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
@@ -33,6 +34,7 @@ chrome.action.onClicked.addListener((tab) => {
 });
 chrome.runtime.onInstalled.addListener(createMenu);
 chrome.contextMenus.onClicked.addListener(onMenuClick);
+chrome.tabs.onRemoved.addListener(forgetTab);
 
 // ---------- Digest stream (port) ----------
 
@@ -211,6 +213,11 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
       return { ok: true };
     case 'loadPdfReader':
       await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, files: ['pdf-reader.js'] });
+      return { ok: true };
+    case 'loadChat':
+      return loadChat(tab!.id!, msg.url);
+    case 'saveChat':
+      await saveChat(tab!.id!, msg.url, msg.chat);
       return { ok: true };
     case 'readLocalPdf': {
       // Only the file open in the tab that asks, never a path from the message.
