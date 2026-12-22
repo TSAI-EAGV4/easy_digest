@@ -59,7 +59,8 @@ function lostConnection(e: unknown): AppError {
   const msg = String((e as Error)?.message ?? e ?? '');
   return {
     code: 'unknown',
-    message: /context invalidated|Receiving end|disconnected/i.test(msg) || !msg
+    // In a panel left over from before a reload, Chrome removes chrome.runtime or its id.
+    message: !chrome.runtime?.id || /context invalidated|Receiving end|disconnected/i.test(msg) || !msg
       ? 'EasyDigest was updated or reloaded. Refresh this page and try again.'
       : msg,
   };
@@ -111,7 +112,7 @@ export const backgroundApi: Api = {
       }
     });
     port.onDisconnect.addListener(() => {
-      const err = lostConnection(chrome.runtime.lastError?.message);
+      const err = lostConnection(chrome.runtime?.lastError?.message);
       if (stage === 'core') s.onError(err);
       else if (stage === 'levels') s.onLevelsError(err);
       stage = 'done';
@@ -151,7 +152,7 @@ export const backgroundApi: Api = {
       }
     });
     port.onDisconnect.addListener(() => {
-      if (!done) s.onError(lostConnection(chrome.runtime.lastError?.message));
+      if (!done) s.onError(lostConnection(chrome.runtime?.lastError?.message));
       done = true;
     });
     try {

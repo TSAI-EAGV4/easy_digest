@@ -21,13 +21,32 @@ it('a message from an older worker ends the question with a reason, not silently
   expect(onError.mock.calls[0][0].message).toContain('chrome://extensions');
 });
 
-it('a question asked after the extension was reloaded ends with a reason, not stuck', () => {
-  const gone = () => {
-    throw new Error('Extension context invalidated.');
-  };
-  vi.stubGlobal('chrome', { runtime: { connect: gone, sendMessage: gone } });
-  const chat = new Chat({ api: backgroundApi, save: (c) => void send({ type: 'saveChat', url: 'u', chat: c }).catch(() => {}) });
+const newChat = () => new Chat({ api: backgroundApi, save: (c) => void send({ type: 'saveChat', url: 'u', chat: c }).catch(() => {}) });
+const invalidated = () => {
+  throw new Error('Extension context invalidated.');
+};
+
+// What Chrome leaves in a panel that was open while the extension was reloaded: either of these.
+it.each([
+  ['calls throw', { runtime: { connect: invalidated, sendMessage: invalidated } }],
+  ['chrome.runtime is gone', {}],
+])('a question asked after the extension was reloaded ends with a reason, not stuck (%s)', (_name, chrome) => {
+  vi.stubGlobal('chrome', chrome);
+  const chat = newChat();
   chat.ask('meaning?', 'text', {} as any, []);
+  expect(chat.running).toBe(false);
+  expect(chat.state.turns[0].error?.message).toMatch(/Refresh this page/);
+});
+
+it('a question that is running when the extension is reloaded ends with a reason too', () => {
+  let disconnect = () => {};
+  const port = { onMessage: { addListener: () => {} }, onDisconnect: { addListener: (fn: () => void) => (disconnect = fn) }, postMessage: () => {}, disconnect: () => {} };
+  vi.stubGlobal('chrome', { runtime: { id: 'x', connect: () => port, sendMessage: async () => {} } });
+  const chat = newChat();
+  chat.ask('meaning?', 'text', {} as any, []);
+  expect(chat.running).toBe(true);
+  vi.stubGlobal('chrome', {});
+  disconnect();
   expect(chat.running).toBe(false);
   expect(chat.state.turns[0].error?.message).toMatch(/Refresh this page/);
 });

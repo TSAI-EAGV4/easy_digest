@@ -9,6 +9,8 @@ const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'dark', label: 'Dark' },
 ];
 
+const LOST = 'EasyDigest was updated or reloaded. Refresh this page and try again.';
+
 export function Settings(props: {
   onDone?: () => void;
   /** Called when the theme choice changes, before saving, for a live preview. */
@@ -23,10 +25,10 @@ export function Settings(props: {
     send({ type: 'getSettings' }).then((v) => {
       setSettings({ ...DEFAULT_SETTINGS, ...v.settings });
       setHasEnvKey(v.hasEnvKey);
-    });
+    }, () => setStatus(LOST));
   }, []);
 
-  if (!settings) return <div class="ed-settings">Loading…</div>;
+  if (!settings) return <div class="ed-settings">{status || 'Loading…'}</div>;
 
   const update = (patch: Partial<SettingsT>) => {
     setSettings({ ...settings, ...patch });
@@ -35,14 +37,22 @@ export function Settings(props: {
 
   const save = async () => {
     const next = { ...settings };
-    await send({ type: 'saveSettings', settings: next });
-    setStatus('Saved');
-    props.onSaved?.(next);
+    try {
+      await send({ type: 'saveSettings', settings: next });
+      setStatus('Saved');
+      props.onSaved?.(next);
+    } catch {
+      setStatus(LOST);
+    }
   };
 
   const clear = async () => {
-    const r = await send({ type: 'clearCache' });
-    setStatus(`Cleared ${r.removed} cached digest${r.removed === 1 ? '' : 's'}`);
+    try {
+      const r = await send({ type: 'clearCache' });
+      setStatus(`Cleared ${r.removed} cached digest${r.removed === 1 ? '' : 's'}`);
+    } catch {
+      setStatus(LOST);
+    }
   };
 
   return (

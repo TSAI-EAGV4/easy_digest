@@ -92,3 +92,35 @@ test('a new copy of the script (after an extension reload) replaces the old pane
   await expect(page.getByTestId('ask-selection')).toContainText('other text');
   await context.close();
 });
+
+test('a panel cut off by an extension reload says so everywhere, and still resizes and closes', async () => {
+  const { context, sw } = await launch();
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${FIXTURES}/article.html`);
+  await rightClick(sw, page, 'some text');
+  await expect(page.getByTestId('ask-input')).toBeFocused();
+  // The test browser can't bring back a reloaded extension, so take away what Chrome takes away.
+  await sw.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id! }, func: () => void ((globalThis as any).chrome = {}) });
+  });
+  await page.keyboard.type('meaning?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ask-error')).toContainText('Refresh this page');
+  await expect(page.getByTestId('ask-send')).toBeVisible();
+
+  await page.getByTestId('tab-digest').click();
+  await expect(overlay(page)).toContainText('Refresh this page');
+  const box = (await page.getByTestId('resize').boundingBox())!;
+  await page.mouse.move(box.x + 7, 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 100, 300, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByTestId('resize-label')).toHaveCount(0);
+  await page.getByTestId('close').click();
+  await expect(overlay(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await context.close();
+});
