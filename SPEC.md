@@ -128,7 +128,8 @@ Opened from the ⚙ icon (inside the overlay) and also available as the extensio
 
 | Setting | Control | Default |
 |---|---|---|
-| Model | Dropdown of available OpenAI and Claude models, plus a "Custom…" text entry | GPT-6 Luna (`gpt-6-luna`, configurable through `EASYDIGEST_MODEL`) |
+| Model | GPT-6 Luna or Claude Haiku 5.5 | GPT-6 Luna (`gpt-6-luna`, configurable through `EASYDIGEST_MODEL`) |
+| Ask model | Switch in the Ask tab: GPT-6 Luna or Claude Haiku 5.5 (always medium reasoning) | GPT-6 Luna |
 | Reasoning effort | Low · medium · high | **low** |
 | Fast first view | Checkbox: write the default view with no reasoning and low verbosity; other levels and +2/+3 keep the effort above | on |
 | Priority processing | Checkbox: OpenAI `service_tier: "priority"` for every call, ~40% faster, billed at a higher rate | off |
@@ -155,15 +156,15 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 
 | Part | Responsibility |
 |---|---|
-| `background` (service worker) | Toolbar click / command → inject content script (`chrome.scripting`) or toggle the overlay. **All OpenAI calls.** Cache read/write. |
+| `background` (service worker) | Toolbar click / command → inject content script (`chrome.scripting`) or toggle the overlay. **All model and web-search calls** (digest and the Ask agent with its tools). Cache read/write. |
 | `content` script | Extraction, overlay UI in Shadow DOM, zoom gestures, jump-to-source highlighting. Talks to background via `chrome.runtime` messages. |
 | `options` page | Settings (same component as the in-overlay settings). |
 
-**API key:** read from `.env` (`OPENAI_API_KEY`) and injected into the background bundle at build time.
-The settings override, if set, takes precedence. `.env` and `dist/` are git-ignored. The key never reaches
-the content script or the page.
+**API keys:** read from `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `EXA_API_KEY`) and injected into the
+background bundle only, at build time. The settings override, if set, takes precedence for its provider.
+`.env` and `dist/` are git-ignored. No key reaches the content script or the page.
 
-**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*` and `https://api.anthropic.com/*` only.
+**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `https://api.exa.ai/*` only.
 No "read and change all your data on all websites" warning.
 
 ## 10. Model calls
@@ -328,10 +329,10 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 **Tests (all passing)**
 - Unit (Vitest): 25 tests — URL/text helpers, level views, per-point overrides, deepen planning, schema shape,
   core/levels merging, partial JSON parsing.
-- End-to-end (Playwright, real `gpt-6-luna`, medium effort): 7 tests covering acceptance criteria 1–14 —
+- End-to-end (Playwright, real `gpt-6-luna`, default settings): tests covering acceptance criteria 1–14 —
   default format, levels −3…+1 with no extra calls, plain scroll vs zoom, per-point zoom without browser zoom,
   one level per gesture, +2/+3 deepening per point and for all points, jump to source, cache hits with zero calls,
-  Esc / ✕ / toolbar toggle, invalid key, unknown model, short page, `chrome://` badge, settings; plus streaming,
+  Esc / ✕ / toolbar toggle, invalid key, short page, `chrome://` badge, settings; plus streaming,
   the point and whole-article zoom boxes, the point toolbar, theme (dark page, light page, setting override),
   and panel resizing (drag, saved width, limits, keyboard, double-click reset).
 - Real sites (`scripts/sites-check.mjs`): Wikipedia, Paul Graham, Martin Fowler, MDN, Anthropic engineering blog,
@@ -346,8 +347,65 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
   JSON on the first reply; cost per page $0.0046 / $0.0233 / $0.0083.
 
 **Claude models**
-- `.env` holds `EASYDIGEST_MODEL` (default `gpt-6-luna`), `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
-  A model whose name starts with `claude` goes to the Anthropic Messages API (`src/background/anthropic.ts`,
+- `.env` holds `EASYDIGEST_MODEL` (default `gpt-6-luna`), `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `EXA_API_KEY`.
+  A model whose name starts with `claude` goes to the Anthropic Messages API (`src/background/llm/anthropic.ts`,
   official `@anthropic-ai/sdk`: streamed, JSON schema as `output_config.format`, thinking off for the fast
   first view, `output_config.effort` otherwise); every other model goes to OpenAI.
 - Both providers share one call path: the same schemas, validation, one-retry repair and error messages.
+
+## 17. Ask: the research agent (assignment 3)
+
+**What.** A second tab in the overlay where an agent answers questions about the page, researching with
+its own tools and showing every step. Questions come from the Ask tab's input, from suggestion chips, from
+follow-up chips under an answer, or from the **selection popover**: selecting text in the digest shows a
+box next to it ("About “…”" + a question input; Enter asks and switches to Ask; Esc closes the popover
+first, then the overlay).
+
+**Models.** Two only, everywhere: `gpt-6-luna` (default) and `claude-haiku-5-5`. Ask always runs at medium
+reasoning. Switching the Ask model starts a new chat (each provider's replies are replayed only to that
+provider) and is saved as `askModel`.
+
+**Loop** (`src/background/agent.ts`, over the `ask` port):
+- Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`,
+  appended to the earlier turns of the chat. The UI holds the conversation and sends it with each question,
+  so the service worker keeps no state and survives being restarted.
+- Each model call gets the system prompt, the **whole conversation** so far and the tool schemas. Every tool
+  call in a reply is run and its JSON result appended; then the model is called again.
+- The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
+  (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, ≤ 3 `follow_ups`). Validation errors
+  go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 8 model calls;
+  the last one is told to answer with what it has.
+- Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with
+  arguments, result and timing). `highlight_on_page` round-trips to the page through the same port.
+
+**Tools** (`src/background/tools.ts`). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `search_page` | `query`, `max_results` 1–8 | Best-matching passages (paragraph-sized, as written) with their position in the page |
+| `list_page_links` | `filter` | Up to 25 links `{text, url}` whose text or URL contains the filter |
+| `highlight_on_page` | `quote` (≥ 5 words) | Highlights it on the page (CSS Custom Highlight API) or says it wasn't found |
+| `web_search` | `query`, `num_results` 1–8 | Exa search: title, URL, date, 900-character extract per result |
+| `read_url` | `url` | Exa contents: up to 6,000 characters of the page's main text |
+| `give_answer` | the answer | Ends the loop |
+
+**Shared harness** (`src/background/llm/`). `types.ts` defines provider-neutral messages (user, assistant
+with text + tool calls + the provider's own copy of its output, tool results). `openai.ts` and `anthropic.ts`
+translate them to the Responses API (`function_call` / `function_call_output`, reasoning replayed with
+`reasoning.encrypted_content` since nothing is stored) and the Messages API (`tool_use` / `tool_result`,
+thinking blocks replayed unchanged). `harness.ts` holds everything shared: timeout, keep-alive, retries
+without options a model rejects, error messages, and the validated JSON call the digest uses.
+
+**UI.** Model switch, "medium reasoning", Download log (JSON: steps, answers and the conversation without
+encrypted reasoning) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
+Shift+Enter new line). Each answer shows a collapsible reasoning list (one line per tool call, click for the
+JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while switching tabs.
+
+**Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
+writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–17 s, model cost $0.0004–$0.0024 per
+question, plus Exa ($0.007 per search, $0.001 per page read).
+
+**Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
+(full history each turn, reasoning replay, invalid answer retried, nudge, step limit) and on Claude
+(`tool_use` / `tool_result`). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
+and an answer → step JSON → follow-up with history → log download → tabs keep the chat → New chat.
