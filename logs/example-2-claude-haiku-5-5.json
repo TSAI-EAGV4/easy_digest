@@ -1,0 +1,302 @@
+{
+  "model": "claude-haiku-5-5",
+  "example": {
+    "url": "https://paulgraham.com/greatwork.html",
+    "selected": "",
+    "question": "What does the essay say about curiosity? Show me the key line on the page."
+  },
+  "page": {
+    "title": "How to Do Great Work",
+    "url": "https://paulgraham.com/greatwork.html",
+    "words": 10536,
+    "links": 1
+  },
+  "ms": 3810,
+  "usage": {
+    "input": 5078,
+    "cached": 0,
+    "output": 672
+  },
+  "cost_usd": 0.0008437999999999999,
+  "steps": [
+    {
+      "type": "model",
+      "step": 1,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01FerCZeUyZb8quDNdaFSUF9",
+          "name": "search_page",
+          "args": {
+            "query": "curiosity",
+            "max_results": 5
+          }
+        }
+      ],
+      "ms": 814,
+      "usage": {
+        "input": 2212,
+        "cached": 0,
+        "output": 73
+      }
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "toolu_01FerCZeUyZb8quDNdaFSUF9",
+      "name": "search_page",
+      "args": {
+        "query": "curiosity",
+        "max_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "page_title": "How to Do Great Work",
+          "matches": [
+            {
+              "passage": "There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.",
+              "where": "about 4% into the page"
+            },
+            {
+              "passage": "The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.",
+              "where": "about 7% into the page"
+            },
+            {
+              "passage": "Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.",
+              "where": "about 41% into the page"
+            },
+            {
+              "passage": "But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \"important\" problems.",
+              "where": "about 50% into the page"
+            },
+            {
+              "passage": "The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.",
+              "where": "about 61% into the page"
+            }
+          ]
+        }
+      },
+      "ms": 3
+    },
+    {
+      "type": "model",
+      "step": 2,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01AP2LN4RNkfA9PYUy6Mw1nY",
+          "name": "highlight_on_page",
+          "args": {
+            "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
+          }
+        },
+        {
+          "id": "toolu_01S7wLnABUTX3y9ZRTQfxaz5",
+          "name": "give_answer",
+          "args": {
+            "title": "What the essay says about curiosity",
+            "sections": [
+              {
+                "heading": "Key line",
+                "body": "\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (near the start of the essay)"
+              },
+              {
+                "heading": "Main points",
+                "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: curiosity gives originality new things to work on, and is itself \"a kind of originality\" — roughly what originality is to answers, curiosity is to questions.\n- To find overlooked problems, Graham says you should let your curiosity have its way and tune out the voice saying you should only work on \"important\" problems.\n- The young can use their abundant time on slightly frivolous curiosity-driven pursuits, like learning something just because they want to know."
+              }
+            ],
+            "sources": [
+              {
+                "title": "How to Do Great Work",
+                "url": "https://paulgraham.com/greatwork.html"
+              }
+            ],
+            "from_page": true,
+            "follow_ups": [
+              "How does curiosity relate to finding overlooked problems?",
+              "What does the essay say about the advantages of being young?",
+              "What are the three most powerful motives Graham lists?"
+            ]
+          }
+        }
+      ],
+      "ms": 2989,
+      "usage": {
+        "input": 2866,
+        "cached": 0,
+        "output": 599
+      }
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "toolu_01AP2LN4RNkfA9PYUy6Mw1nY",
+      "name": "highlight_on_page",
+      "args": {
+        "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "highlighted": true
+        }
+      },
+      "ms": 4
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "toolu_01S7wLnABUTX3y9ZRTQfxaz5",
+      "name": "give_answer",
+      "args": {
+        "title": "What the essay says about curiosity",
+        "sections": [
+          {
+            "heading": "Key line",
+            "body": "\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (near the start of the essay)"
+          },
+          {
+            "heading": "Main points",
+            "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: curiosity gives originality new things to work on, and is itself \"a kind of originality\" — roughly what originality is to answers, curiosity is to questions.\n- To find overlooked problems, Graham says you should let your curiosity have its way and tune out the voice saying you should only work on \"important\" problems.\n- The young can use their abundant time on slightly frivolous curiosity-driven pursuits, like learning something just because they want to know."
+          }
+        ],
+        "sources": [
+          {
+            "title": "How to Do Great Work",
+            "url": "https://paulgraham.com/greatwork.html"
+          }
+        ],
+        "from_page": true,
+        "follow_ups": [
+          "How does curiosity relate to finding overlooked problems?",
+          "What does the essay say about the advantages of being young?",
+          "What are the three most powerful motives Graham lists?"
+        ]
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "shown_to_user": true
+        }
+      },
+      "ms": 0
+    }
+  ],
+  "answer": {
+    "title": "What the essay says about curiosity",
+    "sections": [
+      {
+        "heading": "Key line",
+        "body": "\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (near the start of the essay)"
+      },
+      {
+        "heading": "Main points",
+        "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: curiosity gives originality new things to work on, and is itself \"a kind of originality\" — roughly what originality is to answers, curiosity is to questions.\n- To find overlooked problems, Graham says you should let your curiosity have its way and tune out the voice saying you should only work on \"important\" problems.\n- The young can use their abundant time on slightly frivolous curiosity-driven pursuits, like learning something just because they want to know."
+      }
+    ],
+    "sources": [
+      {
+        "title": "How to Do Great Work",
+        "url": "https://paulgraham.com/greatwork.html"
+      }
+    ],
+    "from_page": true,
+    "follow_ups": [
+      "How does curiosity relate to finding overlooked problems?",
+      "What does the essay say about the advantages of being young?",
+      "What are the three most powerful motives Graham lists?"
+    ]
+  },
+  "error": null,
+  "conversation": [
+    {
+      "role": "user",
+      "content": "{\"question\":\"What does the essay say about curiosity? Show me the key line on the page.\",\"selected_text\":\"\",\"page\":{\"title\":\"How to Do Great Work\",\"url\":\"https://paulgraham.com/greatwork.html\",\"site\":\"paulgraham.com\",\"words\":10536}}"
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01FerCZeUyZb8quDNdaFSUF9",
+          "name": "search_page",
+          "args": {
+            "query": "curiosity",
+            "max_results": 5
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_01FerCZeUyZb8quDNdaFSUF9",
+          "name": "search_page",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"}]}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01AP2LN4RNkfA9PYUy6Mw1nY",
+          "name": "highlight_on_page",
+          "args": {
+            "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
+          }
+        },
+        {
+          "id": "toolu_01S7wLnABUTX3y9ZRTQfxaz5",
+          "name": "give_answer",
+          "args": {
+            "title": "What the essay says about curiosity",
+            "sections": [
+              {
+                "heading": "Key line",
+                "body": "\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (near the start of the essay)"
+              },
+              {
+                "heading": "Main points",
+                "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: curiosity gives originality new things to work on, and is itself \"a kind of originality\" — roughly what originality is to answers, curiosity is to questions.\n- To find overlooked problems, Graham says you should let your curiosity have its way and tune out the voice saying you should only work on \"important\" problems.\n- The young can use their abundant time on slightly frivolous curiosity-driven pursuits, like learning something just because they want to know."
+              }
+            ],
+            "sources": [
+              {
+                "title": "How to Do Great Work",
+                "url": "https://paulgraham.com/greatwork.html"
+              }
+            ],
+            "from_page": true,
+            "follow_ups": [
+              "How does curiosity relate to finding overlooked problems?",
+              "What does the essay say about the advantages of being young?",
+              "What are the three most powerful motives Graham lists?"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_01AP2LN4RNkfA9PYUy6Mw1nY",
+          "name": "highlight_on_page",
+          "output": "{\"ok\":true,\"data\":{\"highlighted\":true}}",
+          "isError": false
+        },
+        {
+          "callId": "toolu_01S7wLnABUTX3y9ZRTQfxaz5",
+          "name": "give_answer",
+          "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
+          "isError": false
+        }
+      ]
+    }
+  ]
+}

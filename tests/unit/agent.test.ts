@@ -1,0 +1,178 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { runAgent } from '../../src/background/agent';
+import { runTool, searchPage, type ToolContext } from '../../src/background/tools';
+import type { PageInput } from '../../src/shared/types';
+
+const page: PageInput = {
+  url: 'https://example.com/sourdough',
+  title: 'Sourdough',
+  siteName: 'example.com',
+  text: '## Starter\nA starter is a culture of lactic acid bacteria and wild yeast in flour and water.\n\n## Baking\nBake the loaf in a hot oven until the crust is deep brown.',
+  wordCount: 30,
+  coveragePct: 100,
+};
+
+const ctx = (over: Partial<ToolContext> = {}): ToolContext => ({
+  page,
+  links: [
+    { text: 'Lactic acid bacteria', url: 'https://en.wikipedia.org/wiki/Lactic_acid_bacteria' },
+    { text: 'Home', url: 'https://example.com/' },
+  ],
+  exaKey: '',
+  highlight: async () => true,
+  ...over,
+});
+
+const answer = {
+  title: 'Bacteria and yeast',
+  sections: [{ heading: 'Answer', body: 'A starter holds both.' }],
+  sources: [],
+  from_page: true,
+  follow_ups: [],
+};
+
+describe('tools', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('search_page returns the best-matching passages as written', () => {
+    const m = searchPage(page.text, 'lactic acid bacteria', 3);
+    expect(m[0].passage).toContain('A starter is a culture of lactic acid bacteria');
+    expect(m.some((x) => x.passage.includes('oven'))).toBe(false);
+  });
+
+  it('every failure says what went wrong and how to fix the call', async () => {
+    const cases: Array<[string, unknown]> = [
+      ['search_page', { query: 'chocolate', max_results: 3 }],
+      ['list_page_links', { filter: 'zzz' }],
+      ['highlight_on_page', { quote: 'too short' }],
+      ['read_url', { url: 'not a url' }],
+      ['web_search', { query: 'x', num_results: 3 }], // no EXA key
+      ['no_such_tool', {}],
+    ];
+    for (const [name, args] of cases) {
+      const r = await runTool(name, args, ctx());
+      expect(r.ok, name).toBe(false);
+      if (!r.ok) {
+        expect(r.error.length, name).toBeGreaterThan(5);
+        expect(r.hint.length, name).toBeGreaterThan(5);
+      }
+    }
+  });
+
+  it('list_page_links filters by text or URL', async () => {
+    const r = await runTool('list_page_links', { filter: 'bacteria' }, ctx());
+    expect(r).toEqual({ ok: true, data: { total: 1, links: [ctx().links[0]] } });
+  });
+
+  it('web_search calls Exa and returns title, url, date and extract', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({ results: [{ title: 'Study', url: 'https://s.org/1', publishedDate: '2026-03-04T00:00:00Z', text: 'Bacteria  outnumber\nyeast.' }] }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const r = await runTool('web_search', { query: 'starter ratio', num_results: 2 }, ctx({ exaKey: 'exa-test' }));
+    expect(r).toEqual({ ok: true, data: { query: 'starter ratio', results: [{ title: 'Study', url: 'https://s.org/1', published: '2026-03-04', extract: 'Bacteria outnumber yeast.' }] } });
+    const [url, init] = fetch.mock.calls[0] as any;
+    expect(url).toBe('https://api.exa.ai/search');
+    expect(init.headers['x-api-key']).toBe('exa-test');
+    expect(JSON.parse(init.body)).toMatchObject({ query: 'starter ratio', numResults: 2 });
+  });
+
+  it('read_url turns a crawl failure into a hint', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ results: [], statuses: [{ status: 'error', error: { tag: 'CRAWL_NOT_FOUND' } }] })));
+    const r = await runTool('read_url', { url: 'https://gone.example/x' }, ctx({ exaKey: 'k' }));
+    expect(r).toMatchObject({ ok: false, error: "Couldn't read that page (CRAWL_NOT_FOUND)." });
+  });
+});
+
+/** A fake streamed Responses API reply whose output is the given items. */
+function openaiReply(output: unknown[]) {
+  const ev = { type: 'response.completed', response: { output, usage: { input_tokens: 50, output_tokens: 5 } } };
+  return new Response(`data: ${JSON.stringify(ev)}\n\n`, { status: 200 });
+}
+const call = (id: string, name: string, args: unknown) => ({ type: 'function_call', call_id: id, name, arguments: JSON.stringify(args) });
+
+describe('agent loop (OpenAI)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends the full history each turn, runs tools, and retries an invalid answer', async () => {
+    const bodies: any[] = [];
+    const replies = [
+      [{ type: 'reasoning', id: 'rs_1', encrypted_content: 'xyz' }, call('c1', 'search_page', { query: 'bacteria', max_results: 3 })],
+      [call('c2', 'give_answer', { ...answer, sources: undefined })], // invalid: no sources
+      [call('c3', 'give_answer', answer)],
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), openaiReply(replies.shift()!))));
+    const steps: any[] = [];
+    const r = await runAgent({ question: 'What is in a starter?', selected: 'starter', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
+
+    expect(r.ok && r.data.answer.title).toBe('Bacteria and yeast');
+    expect(bodies).toHaveLength(3);
+    // The question goes in as JSON.
+    const q = JSON.parse(bodies[0].input[1].content);
+    expect(q).toMatchObject({ question: 'What is in a starter?', selected_text: 'starter', page: { title: 'Sourdough' } });
+    expect(bodies[0].reasoning).toEqual({ effort: 'medium' });
+    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'highlight_on_page', 'web_search', 'read_url', 'give_answer']);
+    // Turn 2 carries everything so far: the reasoning item replayed, the call and its JSON result.
+    const t2 = bodies[1].input;
+    expect(t2.find((i: any) => i.type === 'reasoning')).toMatchObject({ encrypted_content: 'xyz' });
+    const out = t2.find((i: any) => i.type === 'function_call_output');
+    expect(out.call_id).toBe('c1');
+    expect(JSON.parse(out.output).data.matches[0].passage).toContain('lactic acid bacteria');
+    // The invalid answer comes back as an error with the schema problem and a hint.
+    const err = JSON.parse(bodies[2].input.at(-1).output);
+    expect(err).toMatchObject({ ok: false });
+    expect(err.error).toContain('sources');
+    // Steps for the UI: model turns and tool results, in order.
+    expect(steps.filter((s) => s.type === 'tool').map((s) => s.name)).toEqual(['search_page', 'give_answer', 'give_answer']);
+    // The returned history ends with the accepted give_answer result, ready for a follow-up.
+    expect(r.ok && r.data.history.at(-1)).toMatchObject({ role: 'tool' });
+  });
+
+  it('nudges once when the model answers in plain text', async () => {
+    const replies = [[{ type: 'message', content: [{ type: 'output_text', text: 'It has yeast.' }] }], [call('c1', 'give_answer', answer)]];
+    const bodies: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), openaiReply(replies.shift()!))));
+    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    expect(r.ok).toBe(true);
+    expect(bodies[1].input.at(-1).content).toContain('give_answer');
+  });
+
+  it('stops with a clear error after the step limit', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => openaiReply([call(`c${Math.random()}`, 'search_page', { query: 'nothing here', max_results: 2 })])));
+    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.message).toMatch(/No answer after 8 steps.*No passage/);
+  });
+});
+
+/** A fake streamed Messages API reply with one tool_use block. */
+function claudeToolUse(id: string, name: string, input: unknown) {
+  const events: Array<[string, unknown]> = [
+    ['message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [], stop_reason: null, usage: { input_tokens: 80, output_tokens: 1 } } }],
+    ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name, input: {} } }],
+    ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }],
+    ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+    ['message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 20 } }],
+    ['message_stop', { type: 'message_stop' }],
+  ];
+  const body = events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
+describe('agent loop (Claude)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('uses tool_use / tool_result blocks with the same loop', async () => {
+    const bodies: any[] = [];
+    const replies = [claudeToolUse('tu_1', 'list_page_links', { filter: '' }), claudeToolUse('tu_2', 'give_answer', answer)];
+    vi.stubGlobal('fetch', vi.fn(async (_u: any, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!)));
+    const r = await runAgent({ question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
+    expect(r.ok && r.data.answer.title).toBe('Bacteria and yeast');
+    expect(bodies[0].tools.find((t: any) => t.name === 'web_search').input_schema.required).toEqual(['query', 'num_results']);
+    expect(bodies[0].output_config).toEqual({ effort: 'medium' });
+    const [, assistant, results] = bodies[1].messages;
+    expect(assistant.content[0]).toMatchObject({ type: 'tool_use', id: 'tu_1', name: 'list_page_links' });
+    expect(results.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1', is_error: false });
+    expect(JSON.parse(results.content[0].content).data.total).toBe(2);
+  });
+});

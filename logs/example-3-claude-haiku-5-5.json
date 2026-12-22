@@ -1,0 +1,431 @@
+{
+  "model": "claude-haiku-5-5",
+  "example": {
+    "url": "https://www.anthropic.com/engineering/building-effective-agents",
+    "selected": "",
+    "question": "Which links on this page are about tools or tool use? Read one and summarize what it adds."
+  },
+  "page": {
+    "title": "Building effective agents",
+    "url": "https://www.anthropic.com/research/building-effective-agents",
+    "words": 2698,
+    "links": 25
+  },
+  "ms": 8442,
+  "usage": {
+    "input": 10354,
+    "cached": 0,
+    "output": 1107
+  },
+  "cost_usd": 0.0015889,
+  "steps": [
+    {
+      "type": "model",
+      "step": 1,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_016TrqFRNcWBjZJDLHCyXhuc",
+          "name": "list_page_links",
+          "args": {
+            "filter": "tool"
+          }
+        },
+        {
+          "id": "toolu_015ABJ2Dcd5hsSDX6wgytnwG",
+          "name": "search_page",
+          "args": {
+            "query": "tools",
+            "max_results": 5
+          }
+        }
+      ],
+      "ms": 1217,
+      "usage": {
+        "input": 2218,
+        "cached": 0,
+        "output": 141
+      }
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "toolu_016TrqFRNcWBjZJDLHCyXhuc",
+      "name": "list_page_links",
+      "args": {
+        "filter": "tool"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "total": 3,
+          "links": [
+            {
+              "text": "Tool use",
+              "url": "https://www.anthropic.com/search?topic=tool-use"
+            },
+            {
+              "text": "Tools",
+              "url": "https://www.anthropic.com/news/tool-use-ga"
+            },
+            {
+              "text": "tool use block",
+              "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use"
+            }
+          ]
+        }
+      },
+      "ms": 0
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "toolu_015ABJ2Dcd5hsSDX6wgytnwG",
+      "name": "search_page",
+      "args": {
+        "query": "tools",
+        "max_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "page_title": "Building effective agents",
+          "matches": [
+            {
+              "passage": "\"Agent\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:",
+              "where": "about 4% into the page"
+            },
+            {
+              "passage": "- Workflows are systems where LLMs and tools are orchestrated through predefined code paths.",
+              "where": "about 5% into the page"
+            },
+            {
+              "passage": "These frameworks make it easy to get started by simplifying standard low-level tasks like calling LLMs, defining and parsing tools, and chaining calls together. However, they often create extra layers of abstraction that can obscure the underlying prompts ​​and responses, making them harder to debug. They can also make it tempting to add complexity when a simpler setup would suffice.",
+              "where": "about 16% into the page"
+            },
+            {
+              "passage": "The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.",
+              "where": "about 21% into the page"
+            },
+            {
+              "passage": "We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.",
+              "where": "about 22% into the page"
+            }
+          ]
+        }
+      },
+      "ms": 1
+    },
+    {
+      "type": "model",
+      "step": 2,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01CKTiT7VgwEf3bDwNNSMowp",
+          "name": "read_url",
+          "args": {
+            "url": "https://www.anthropic.com/news/tool-use-ga"
+          }
+        }
+      ],
+      "ms": 973,
+      "usage": {
+        "input": 3154,
+        "cached": 0,
+        "output": 100
+      }
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "toolu_01CKTiT7VgwEf3bDwNNSMowp",
+      "name": "read_url",
+      "args": {
+        "url": "https://www.anthropic.com/news/tool-use-ga"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "title": "Claude can now use tools | Claude by Anthropic",
+          "url": "https://www.anthropic.com/news/tool-use-ga",
+          "text": "Claude can now use tools | Claude by Anthropic\n\n# Claude can now use tools\n\nClaude now connects with external tools and APIs to perform tasks, manipulate data, and deliver more accurate responses.\n\nTool use, which enables Claude to interact with external tools and APIs, is now generally available across the entire Claude 3 model family on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. With tool use, Claude can perform tasks, manipulate data, and provide more dynamic—and accurate—responses.\n\n## Tool use\n\nDefine a toolset for Claude and specify your request in natural language. Claude will then select the appropriate tool to fulfill the task and, when appropriate, execute the corresponding action:\n\n- Extract structured data from unstructured text: Pull names, dates, and amounts from invoices to reduce manual data entry.\n- Convert natural language requests into structured API calls: Enable teams to self-serve common actions (e.g., \"cancel subscription\") with simple commands.\n- Answer questions by searching databases or using web APIs: Provide instant, accurate responses to customer inquiries in support chatbots.\n- Automate simple tasks through software APIs: Save time and minimize errors in data entry or file management.\n- Orchestrate multiple fast Claude subagents for granular tasks: Automatically find the optimal meeting time based on attendee availability.\n\n## Improved developer experience\n\nTo make it easier to leverage the intelligence of the Claude 3 models with tools, we’ve also built in features that help developers further customize the end-user experience.\n\n- Tool use with streaming reduces wait times to create more engaging interactions: Streaming enables real-time responses in applications like customer support chatbots for smoother, more natural conversations.\n- Forced tool use allows developers to instruct Claude on tool selection: Developers can specify which tools Claude should use or leave the choice with Claude, helping create more targeted and efficient applications.\n- Tools also work with images: Claude can incorporate image inputs in live applications.\n\nDuring our beta many developers used Opus to build sophisticated user-facing assistants. To further enhance this experience, Opus will now include tags in its outputs, clarifying Claude’s reasoning and simplifying the debugging process for developers. Our Claude 3 models are currently unable to support parallel tool calls.\n\n## Customer spotlight: StudyFetch\n\nAI-native learning platform StudyFetch uses Claude's tool use capabilities to power its personalized AI tutor, Spark.E. By integrating tools to track student progress, navigate course materials and lectures, and create interactive user interfaces, StudyFetch has created a more engaging educational environment for students globally.\n\n\"Claude with tool use is accurate and cost-effective, and now powers our live voice-enabled AI tutoring sessions. Within just a few days, we integrated tools into our platform,” said Ryan Trattner, CTO and Co-Founder at StudyFetch. “As a result, our AI tutor, Spark.E, acts agentically—displaying interactive UIs, tracking student progress in context, and navigating through lectures and materials. Since implementing Claude with tool use, we've observed a 42% increase in positive human feedback.\"\n\n## Customer spotlight: Intuned\n\nIntuned, the browser automation platform, uses Claude to power data extraction within their cloud platform. With AI-powered data extraction, Intuned is able to drastically improve the developer experience in building and executing more reliable browser automations.\n\n\"Claude 3 Haiku with tool use has been a game changer for us. After accessing the model and running our benchmarks on it, we realized the quality, speed, and price combination is unmatched,” said Faisal Ilaiwi, Co-Founder at Intuned. “Haiku is helping us scale our customers' data extraction tasks to a completely new level.\"\n\n## Customer spotlight: Hebbia\n\nHebbia is building the AI knowledge worker for leading financial and legal services firms. They use Claude 3 Haiku to help power several complex, multi-step customer workflows.\n\n\"We leverage Claude 3 Haiku for generating live suggestions, automating prompt writing, and extracting key metadata from long documents,” shared Divya Mehta, Product Manager at Hebbia. “Claude 3 Haiku's tool use feature has unlocked capabilities and speed for our platform to generate reliable suggestions and prompts in real-time.\"\n\n## Get started\n\nYou can get started with tool use today on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. To learn more, explore our documentation, tool use tutorial, and Anthropic Cookbooks on tool use.\n\n© 2026 Anthropic PBC",
+          "truncated": false
+        }
+      },
+      "ms": 1546
+    },
+    {
+      "type": "model",
+      "step": 3,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_014L6LNoWG9mgWfLYpAgAAuy",
+          "name": "highlight_on_page",
+          "args": {
+            "quote": "The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory."
+          }
+        },
+        {
+          "id": "toolu_01RXvatZPvHnwHUo6Lt5tEkE",
+          "name": "give_answer",
+          "args": {
+            "title": "Tool-related links on this page",
+            "sections": [
+              {
+                "heading": "Three links are about tools",
+                "body": "- **\"Tool use\"** → anthropic.com/search?topic=tool-use: a topic search page listing Anthropic's tool-use content.\n- **\"Tools\"** → anthropic.com/news/tool-use-ga: the announcement that tool use is generally available.\n- **\"tool use block\"** → docs.anthropic.com tool-use docs: the developer documentation. I did not open this one or the search page."
+              },
+              {
+                "heading": "What the \"Tools\" announcement adds",
+                "body": "The post says Claude can connect to external tools and APIs. You define a toolset and describe the request in natural language, and Claude picks the right tool and, when appropriate, runs the action. It is generally available on the Claude 3 model family via the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI.\n- Example uses include extracting data from invoices, turning requests like \"cancel subscription\" into API calls, and answering questions by querying databases or web APIs.\n- Developer features include streaming tool use, forced tool use (you can require a specific tool or let Claude choose), and tools working with image inputs.\n- Limitation noted: the Claude 3 models could not make parallel tool calls at the time."
+              },
+              {
+                "heading": "How it relates to this page",
+                "body": "This essay mentions tools as one of three building blocks of an agentic system, alongside retrieval and memory. It says models can select appropriate tools and recommends the Model Context Protocol for connecting to third-party tools. The announcement covers the product-level API side of that same idea."
+              }
+            ],
+            "sources": [
+              {
+                "title": "Claude can now use tools | Claude by Anthropic",
+                "url": "https://www.anthropic.com/news/tool-use-ga"
+              }
+            ],
+            "from_page": true,
+            "follow_ups": [
+              "What is the Model Context Protocol mentioned on this page?",
+              "How do workflows differ from agents in this essay?",
+              "Which Claude models support parallel tool calls now?"
+            ]
+          }
+        }
+      ],
+      "ms": 4704,
+      "usage": {
+        "input": 4982,
+        "cached": 0,
+        "output": 866
+      }
+    },
+    {
+      "type": "tool",
+      "step": 3,
+      "id": "toolu_014L6LNoWG9mgWfLYpAgAAuy",
+      "name": "highlight_on_page",
+      "args": {
+        "quote": "The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory."
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "highlighted": true
+        }
+      },
+      "ms": 1
+    },
+    {
+      "type": "tool",
+      "step": 3,
+      "id": "toolu_01RXvatZPvHnwHUo6Lt5tEkE",
+      "name": "give_answer",
+      "args": {
+        "title": "Tool-related links on this page",
+        "sections": [
+          {
+            "heading": "Three links are about tools",
+            "body": "- **\"Tool use\"** → anthropic.com/search?topic=tool-use: a topic search page listing Anthropic's tool-use content.\n- **\"Tools\"** → anthropic.com/news/tool-use-ga: the announcement that tool use is generally available.\n- **\"tool use block\"** → docs.anthropic.com tool-use docs: the developer documentation. I did not open this one or the search page."
+          },
+          {
+            "heading": "What the \"Tools\" announcement adds",
+            "body": "The post says Claude can connect to external tools and APIs. You define a toolset and describe the request in natural language, and Claude picks the right tool and, when appropriate, runs the action. It is generally available on the Claude 3 model family via the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI.\n- Example uses include extracting data from invoices, turning requests like \"cancel subscription\" into API calls, and answering questions by querying databases or web APIs.\n- Developer features include streaming tool use, forced tool use (you can require a specific tool or let Claude choose), and tools working with image inputs.\n- Limitation noted: the Claude 3 models could not make parallel tool calls at the time."
+          },
+          {
+            "heading": "How it relates to this page",
+            "body": "This essay mentions tools as one of three building blocks of an agentic system, alongside retrieval and memory. It says models can select appropriate tools and recommends the Model Context Protocol for connecting to third-party tools. The announcement covers the product-level API side of that same idea."
+          }
+        ],
+        "sources": [
+          {
+            "title": "Claude can now use tools | Claude by Anthropic",
+            "url": "https://www.anthropic.com/news/tool-use-ga"
+          }
+        ],
+        "from_page": true,
+        "follow_ups": [
+          "What is the Model Context Protocol mentioned on this page?",
+          "How do workflows differ from agents in this essay?",
+          "Which Claude models support parallel tool calls now?"
+        ]
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "shown_to_user": true
+        }
+      },
+      "ms": 0
+    }
+  ],
+  "answer": {
+    "title": "Tool-related links on this page",
+    "sections": [
+      {
+        "heading": "Three links are about tools",
+        "body": "- **\"Tool use\"** → anthropic.com/search?topic=tool-use: a topic search page listing Anthropic's tool-use content.\n- **\"Tools\"** → anthropic.com/news/tool-use-ga: the announcement that tool use is generally available.\n- **\"tool use block\"** → docs.anthropic.com tool-use docs: the developer documentation. I did not open this one or the search page."
+      },
+      {
+        "heading": "What the \"Tools\" announcement adds",
+        "body": "The post says Claude can connect to external tools and APIs. You define a toolset and describe the request in natural language, and Claude picks the right tool and, when appropriate, runs the action. It is generally available on the Claude 3 model family via the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI.\n- Example uses include extracting data from invoices, turning requests like \"cancel subscription\" into API calls, and answering questions by querying databases or web APIs.\n- Developer features include streaming tool use, forced tool use (you can require a specific tool or let Claude choose), and tools working with image inputs.\n- Limitation noted: the Claude 3 models could not make parallel tool calls at the time."
+      },
+      {
+        "heading": "How it relates to this page",
+        "body": "This essay mentions tools as one of three building blocks of an agentic system, alongside retrieval and memory. It says models can select appropriate tools and recommends the Model Context Protocol for connecting to third-party tools. The announcement covers the product-level API side of that same idea."
+      }
+    ],
+    "sources": [
+      {
+        "title": "Claude can now use tools | Claude by Anthropic",
+        "url": "https://www.anthropic.com/news/tool-use-ga"
+      }
+    ],
+    "from_page": true,
+    "follow_ups": [
+      "What is the Model Context Protocol mentioned on this page?",
+      "How do workflows differ from agents in this essay?",
+      "Which Claude models support parallel tool calls now?"
+    ]
+  },
+  "error": null,
+  "conversation": [
+    {
+      "role": "user",
+      "content": "{\"question\":\"Which links on this page are about tools or tool use? Read one and summarize what it adds.\",\"selected_text\":\"\",\"page\":{\"title\":\"Building effective agents\",\"url\":\"https://www.anthropic.com/research/building-effective-agents\",\"site\":\"anthropic.com\",\"words\":2698}}"
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_016TrqFRNcWBjZJDLHCyXhuc",
+          "name": "list_page_links",
+          "args": {
+            "filter": "tool"
+          }
+        },
+        {
+          "id": "toolu_015ABJ2Dcd5hsSDX6wgytnwG",
+          "name": "search_page",
+          "args": {
+            "query": "tools",
+            "max_results": 5
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_016TrqFRNcWBjZJDLHCyXhuc",
+          "name": "list_page_links",
+          "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}",
+          "isError": false
+        },
+        {
+          "callId": "toolu_015ABJ2Dcd5hsSDX6wgytnwG",
+          "name": "search_page",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"- Workflows are systems where LLMs and tools are orchestrated through predefined code paths.\",\"where\":\"about 5% into the page\"},{\"passage\":\"These frameworks make it easy to get started by simplifying standard low-level tasks like calling LLMs, defining and parsing tools, and chaining calls together. However, they often create extra layers of abstraction that can obscure the underlying prompts ​​and responses, making them harder to debug. They can also make it tempting to add complexity when a simpler setup would suffice.\",\"where\":\"about 16% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"}]}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01CKTiT7VgwEf3bDwNNSMowp",
+          "name": "read_url",
+          "args": {
+            "url": "https://www.anthropic.com/news/tool-use-ga"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_01CKTiT7VgwEf3bDwNNSMowp",
+          "name": "read_url",
+          "output": "{\"ok\":true,\"data\":{\"title\":\"Claude can now use tools | Claude by Anthropic\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\",\"text\":\"Claude can now use tools | Claude by Anthropic\\n\\n# Claude can now use tools\\n\\nClaude now connects with external tools and APIs to perform tasks, manipulate data, and deliver more accurate responses.\\n\\nTool use, which enables Claude to interact with external tools and APIs, is now generally available across the entire Claude 3 model family on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. With tool use, Claude can perform tasks, manipulate data, and provide more dynamic—and accurate—responses.\\n\\n## Tool use\\n\\nDefine a toolset for Claude and specify your request in natural language. Claude will then select the appropriate tool to fulfill the task and, when appropriate, execute the corresponding action:\\n\\n- Extract structured data from unstructured text: Pull names, dates, and amounts from invoices to reduce manual data entry.\\n- Convert natural language requests into structured API calls: Enable teams to self-serve common actions (e.g., \\\"cancel subscription\\\") with simple commands.\\n- Answer questions by searching databases or using web APIs: Provide instant, accurate responses to customer inquiries in support chatbots.\\n- Automate simple tasks through software APIs: Save time and minimize errors in data entry or file management.\\n- Orchestrate multiple fast Claude subagents for granular tasks: Automatically find the optimal meeting time based on attendee availability.\\n\\n## Improved developer experience\\n\\nTo make it easier to leverage the intelligence of the Claude 3 models with tools, we’ve also built in features that help developers further customize the end-user experience.\\n\\n- Tool use with streaming reduces wait times to create more engaging interactions: Streaming enables real-time responses in applications like customer support chatbots for smoother, more natural conversations.\\n- Forced tool use allows developers to instruct Claude on tool selection: Developers can specify which tools Claude should use or leave the choice with Claude, helping create more targeted and efficient applications.\\n- Tools also work with images: Claude can incorporate image inputs in live applications.\\n\\nDuring our beta many developers used Opus to build sophisticated user-facing assistants. To further enhance this experience, Opus will now include tags in its outputs, clarifying Claude’s reasoning and simplifying the debugging process for developers. Our Claude 3 models are currently unable to support parallel tool calls.\\n\\n## Customer spotlight: StudyFetch\\n\\nAI-native learning platform StudyFetch uses Claude's tool use capabilities to power its personalized AI tutor, Spark.E. By integrating tools to track student progress, navigate course materials and lectures, and create interactive user interfaces, StudyFetch has created a more engaging educational environment for students globally.\\n\\n\\\"Claude with tool use is accurate and cost-effective, and now powers our live voice-enabled AI tutoring sessions. Within just a few days, we integrated tools into our platform,” said Ryan Trattner, CTO and Co-Founder at StudyFetch. “As a result, our AI tutor, Spark.E, acts agentically—displaying interactive UIs, tracking student progress in context, and navigating through lectures and materials. Since implementing Claude with tool use, we've observed a 42% increase in positive human feedback.\\\"\\n\\n## Customer spotlight: Intuned\\n\\nIntuned, the browser automation platform, uses Claude to power data extraction within their cloud platform. With AI-powered data extraction, Intuned is able to drastically improve the developer experience in building and executing more reliable browser automations.\\n\\n\\\"Claude 3 Haiku with tool use has been a game changer for us. After accessing the model and running our benchmarks on it, we realized the quality, speed, and price combination is unmatched,” said Faisal Ilaiwi, Co-Founder at Intuned. “Haiku is helping us scale our customers' data extraction tasks to a completely new level.\\\"\\n\\n## Customer spotlight: Hebbia\\n\\nHebbia is building the AI knowledge worker for leading financial and legal services firms. They use Claude 3 Haiku to help power several complex, multi-step customer workflows.\\n\\n\\\"We leverage Claude 3 Haiku for generating live suggestions, automating prompt writing, and extracting key metadata from long documents,” shared Divya Mehta, Product Manager at Hebbia. “Claude 3 Haiku's tool use feature has unlocked capabilities and speed for our platform to generate reliable suggestions and prompts in real-time.\\\"\\n\\n## Get started\\n\\nYou can get started with tool use today on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. To learn more, explore our documentation, tool use tutorial, and Anthropic Cookbooks on tool use.\\n\\n© 2026 Anthropic PBC\",\"truncated\":false}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_014L6LNoWG9mgWfLYpAgAAuy",
+          "name": "highlight_on_page",
+          "args": {
+            "quote": "The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory."
+          }
+        },
+        {
+          "id": "toolu_01RXvatZPvHnwHUo6Lt5tEkE",
+          "name": "give_answer",
+          "args": {
+            "title": "Tool-related links on this page",
+            "sections": [
+              {
+                "heading": "Three links are about tools",
+                "body": "- **\"Tool use\"** → anthropic.com/search?topic=tool-use: a topic search page listing Anthropic's tool-use content.\n- **\"Tools\"** → anthropic.com/news/tool-use-ga: the announcement that tool use is generally available.\n- **\"tool use block\"** → docs.anthropic.com tool-use docs: the developer documentation. I did not open this one or the search page."
+              },
+              {
+                "heading": "What the \"Tools\" announcement adds",
+                "body": "The post says Claude can connect to external tools and APIs. You define a toolset and describe the request in natural language, and Claude picks the right tool and, when appropriate, runs the action. It is generally available on the Claude 3 model family via the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI.\n- Example uses include extracting data from invoices, turning requests like \"cancel subscription\" into API calls, and answering questions by querying databases or web APIs.\n- Developer features include streaming tool use, forced tool use (you can require a specific tool or let Claude choose), and tools working with image inputs.\n- Limitation noted: the Claude 3 models could not make parallel tool calls at the time."
+              },
+              {
+                "heading": "How it relates to this page",
+                "body": "This essay mentions tools as one of three building blocks of an agentic system, alongside retrieval and memory. It says models can select appropriate tools and recommends the Model Context Protocol for connecting to third-party tools. The announcement covers the product-level API side of that same idea."
+              }
+            ],
+            "sources": [
+              {
+                "title": "Claude can now use tools | Claude by Anthropic",
+                "url": "https://www.anthropic.com/news/tool-use-ga"
+              }
+            ],
+            "from_page": true,
+            "follow_ups": [
+              "What is the Model Context Protocol mentioned on this page?",
+              "How do workflows differ from agents in this essay?",
+              "Which Claude models support parallel tool calls now?"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_014L6LNoWG9mgWfLYpAgAAuy",
+          "name": "highlight_on_page",
+          "output": "{\"ok\":true,\"data\":{\"highlighted\":true}}",
+          "isError": false
+        },
+        {
+          "callId": "toolu_01RXvatZPvHnwHUo6Lt5tEkE",
+          "name": "give_answer",
+          "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
+          "isError": false
+        }
+      ]
+    }
+  ]
+}

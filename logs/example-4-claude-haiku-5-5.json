@@ -1,0 +1,417 @@
+{
+  "model": "claude-haiku-5-5",
+  "example": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "selected": "stale-while-revalidate",
+    "question": "Is this supported in all major browsers today?"
+  },
+  "page": {
+    "title": "HTTP caching - HTTP | MDN",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "words": 4546,
+    "links": 300
+  },
+  "ms": 8707,
+  "usage": {
+    "input": 7554,
+    "cached": 0,
+    "output": 1678
+  },
+  "cost_usd": 0.0015944000000000002,
+  "steps": [
+    {
+      "type": "model",
+      "step": 1,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01CynXeR12BvMhYSPY1UdMDf",
+          "name": "search_page",
+          "args": {
+            "query": "stale-while-revalidate",
+            "max_results": 5
+          }
+        },
+        {
+          "id": "toolu_01GLbmRt8su3YoNYhbzj4Aep",
+          "name": "web_search",
+          "args": {
+            "query": "stale-while-revalidate Cache-Control browser support caniuse MDN",
+            "num_results": 5
+          }
+        }
+      ],
+      "ms": 1487,
+      "usage": {
+        "input": 2239,
+        "cached": 0,
+        "output": 206
+      }
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "toolu_01CynXeR12BvMhYSPY1UdMDf",
+      "name": "search_page",
+      "args": {
+        "query": "stale-while-revalidate",
+        "max_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "page_title": "HTTP caching - HTTP | MDN",
+          "matches": [
+            {
+              "passage": "Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.",
+              "where": "about 14% into the page"
+            },
+            {
+              "passage": "max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.",
+              "where": "about 46% into the page"
+            },
+            {
+              "passage": "It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.",
+              "where": "about 9% into the page"
+            },
+            {
+              "passage": "For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.",
+              "where": "about 9% into the page"
+            },
+            {
+              "passage": "It is heuristically known that content which has not been updated for a full year will not be updated for some time after that. Therefore, the client stores this response (despite the lack of max-age) and reuses it for a while. How long to reuse is up to the implementation, but the specification recommends about 10% (in this case 0.1 year) of the time after storing.",
+              "where": "about 12% into the page"
+            }
+          ]
+        }
+      },
+      "ms": 1
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "toolu_01GLbmRt8su3YoNYhbzj4Aep",
+      "name": "web_search",
+      "args": {
+        "query": "stale-while-revalidate Cache-Control browser support caniuse MDN",
+        "num_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "query": "stale-while-revalidate Cache-Control browser support caniuse MDN",
+          "results": [
+            {
+              "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
+              "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
+              "published": null,
+              "extract": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S"
+            },
+            {
+              "title": "Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev",
+              "url": "https://web.dev/articles/stale-while-revalidate",
+              "published": "2019-07-18",
+              "extract": "Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B"
+            },
+            {
+              "title": "stale-while-revalidate - Chrome Platform Status",
+              "url": "https://chromestatus.com/feature/5050913014153216",
+              "published": null,
+              "extract": "stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat"
+            },
+            {
+              "title": "HTTP Cache-Control stale-while-revalidate is standard",
+              "url": "https://github.com/mdn/browser-compat-data/pull/26895",
+              "published": null,
+              "extract": "# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \"data:http\" - github-actions[bot] added label \"size:xs\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review"
+            },
+            {
+              "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+              "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate",
+              "published": null,
+              "extract": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2"
+            }
+          ]
+        }
+      },
+      "ms": 714
+    },
+    {
+      "type": "model",
+      "step": 2,
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01D5c7HHfUqZKQpi8sAYCMZN",
+          "name": "give_answer",
+          "args": {
+            "title": "stale-while-revalidate browser support today",
+            "sections": [
+              {
+                "heading": "Short answer",
+                "body": "Mostly yes. Chrome, Edge, Firefox, Safari and iOS Safari all support the `Cache-Control: stale-while-revalidate` directive in current versions. Opera is the one open question, because one data source lists it as unsupported. This page (MDN's HTTP caching guide) does not discuss browser support, so this comes from other sources."
+              },
+              {
+                "heading": "Support by browser",
+                "body": "- **Chrome:** from 75\n- **Edge:** from 79 (Chromium-based Edge)\n- **Firefox:** from 68\n- **Safari and iOS Safari:** from 14\n- **Opera:** Caniuse lists it as unsupported through version 142, while BaseWatch says \"no support yet.\" Opera is Chromium-based, so it may be a data lag rather than a real gap, but I could not confirm this. Check Opera directly if you need to rely on it.\n- Caniuse reports about 95% global usage coverage."
+              },
+              {
+                "heading": "Caveat",
+                "body": "Browser support here means the browser's own HTTP cache honors the directive. The directive is also widely supported by CDNs and proxies, which is a separate matter. The spec is RFC 5861, and MDN's data notes it is standard, though it is not formally tracked by Baseline."
+              }
+            ],
+            "sources": [
+              {
+                "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use",
+                "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+              },
+              {
+                "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+                "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
+              },
+              {
+                "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+                "url": "https://web.dev/articles/stale-while-revalidate"
+              },
+              {
+                "title": "stale-while-revalidate - Chrome Platform Status",
+                "url": "https://chromestatus.com/feature/5050913014153216"
+              },
+              {
+                "title": "HTTP Cache-Control stale-while-revalidate is standard | mdn/browser-compat-data PR #26895",
+                "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+              }
+            ],
+            "from_page": false,
+            "follow_ups": [
+              "What does stale-while-revalidate actually do in a Cache-Control header?",
+              "How do I combine stale-while-revalidate with max-age?",
+              "Does stale-if-error have the same browser support?"
+            ]
+          }
+        }
+      ],
+      "ms": 6505,
+      "usage": {
+        "input": 5315,
+        "cached": 0,
+        "output": 1472
+      }
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "toolu_01D5c7HHfUqZKQpi8sAYCMZN",
+      "name": "give_answer",
+      "args": {
+        "title": "stale-while-revalidate browser support today",
+        "sections": [
+          {
+            "heading": "Short answer",
+            "body": "Mostly yes. Chrome, Edge, Firefox, Safari and iOS Safari all support the `Cache-Control: stale-while-revalidate` directive in current versions. Opera is the one open question, because one data source lists it as unsupported. This page (MDN's HTTP caching guide) does not discuss browser support, so this comes from other sources."
+          },
+          {
+            "heading": "Support by browser",
+            "body": "- **Chrome:** from 75\n- **Edge:** from 79 (Chromium-based Edge)\n- **Firefox:** from 68\n- **Safari and iOS Safari:** from 14\n- **Opera:** Caniuse lists it as unsupported through version 142, while BaseWatch says \"no support yet.\" Opera is Chromium-based, so it may be a data lag rather than a real gap, but I could not confirm this. Check Opera directly if you need to rely on it.\n- Caniuse reports about 95% global usage coverage."
+          },
+          {
+            "heading": "Caveat",
+            "body": "Browser support here means the browser's own HTTP cache honors the directive. The directive is also widely supported by CDNs and proxies, which is a separate matter. The spec is RFC 5861, and MDN's data notes it is standard, though it is not formally tracked by Baseline."
+          }
+        ],
+        "sources": [
+          {
+            "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use",
+            "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+          },
+          {
+            "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+            "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
+          },
+          {
+            "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+            "url": "https://web.dev/articles/stale-while-revalidate"
+          },
+          {
+            "title": "stale-while-revalidate - Chrome Platform Status",
+            "url": "https://chromestatus.com/feature/5050913014153216"
+          },
+          {
+            "title": "HTTP Cache-Control stale-while-revalidate is standard | mdn/browser-compat-data PR #26895",
+            "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+          }
+        ],
+        "from_page": false,
+        "follow_ups": [
+          "What does stale-while-revalidate actually do in a Cache-Control header?",
+          "How do I combine stale-while-revalidate with max-age?",
+          "Does stale-if-error have the same browser support?"
+        ]
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "shown_to_user": true
+        }
+      },
+      "ms": 0
+    }
+  ],
+  "answer": {
+    "title": "stale-while-revalidate browser support today",
+    "sections": [
+      {
+        "heading": "Short answer",
+        "body": "Mostly yes. Chrome, Edge, Firefox, Safari and iOS Safari all support the `Cache-Control: stale-while-revalidate` directive in current versions. Opera is the one open question, because one data source lists it as unsupported. This page (MDN's HTTP caching guide) does not discuss browser support, so this comes from other sources."
+      },
+      {
+        "heading": "Support by browser",
+        "body": "- **Chrome:** from 75\n- **Edge:** from 79 (Chromium-based Edge)\n- **Firefox:** from 68\n- **Safari and iOS Safari:** from 14\n- **Opera:** Caniuse lists it as unsupported through version 142, while BaseWatch says \"no support yet.\" Opera is Chromium-based, so it may be a data lag rather than a real gap, but I could not confirm this. Check Opera directly if you need to rely on it.\n- Caniuse reports about 95% global usage coverage."
+      },
+      {
+        "heading": "Caveat",
+        "body": "Browser support here means the browser's own HTTP cache honors the directive. The directive is also widely supported by CDNs and proxies, which is a separate matter. The spec is RFC 5861, and MDN's data notes it is standard, though it is not formally tracked by Baseline."
+      }
+    ],
+    "sources": [
+      {
+        "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use",
+        "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+      },
+      {
+        "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+        "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
+      },
+      {
+        "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+        "url": "https://web.dev/articles/stale-while-revalidate"
+      },
+      {
+        "title": "stale-while-revalidate - Chrome Platform Status",
+        "url": "https://chromestatus.com/feature/5050913014153216"
+      },
+      {
+        "title": "HTTP Cache-Control stale-while-revalidate is standard | mdn/browser-compat-data PR #26895",
+        "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+      }
+    ],
+    "from_page": false,
+    "follow_ups": [
+      "What does stale-while-revalidate actually do in a Cache-Control header?",
+      "How do I combine stale-while-revalidate with max-age?",
+      "Does stale-if-error have the same browser support?"
+    ]
+  },
+  "error": null,
+  "conversation": [
+    {
+      "role": "user",
+      "content": "{\"question\":\"Is this supported in all major browsers today?\",\"selected_text\":\"stale-while-revalidate\",\"page\":{\"title\":\"HTTP caching - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching\",\"site\":\"developer.mozilla.org\",\"words\":4546}}"
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01CynXeR12BvMhYSPY1UdMDf",
+          "name": "search_page",
+          "args": {
+            "query": "stale-while-revalidate",
+            "max_results": 5
+          }
+        },
+        {
+          "id": "toolu_01GLbmRt8su3YoNYhbzj4Aep",
+          "name": "web_search",
+          "args": {
+            "query": "stale-while-revalidate Cache-Control browser support caniuse MDN",
+            "num_results": 5
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_01CynXeR12BvMhYSPY1UdMDf",
+          "name": "search_page",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"It is also possible to ignore the standard HTTP Caching spec protocols in favor of explicit manipulation. For example, the following can be specified to opt-out of a private cache or proxy cache, while using your own strategy to cache only in a managed cache.\",\"where\":\"about 9% into the page\"},{\"passage\":\"For example, Varnish Cache uses VCL (Varnish Configuration Language, a type of DSL) logic to handle cache storage, while service workers in combination with the Cache API allow you to create that logic in JavaScript.\",\"where\":\"about 9% into the page\"},{\"passage\":\"It is heuristically known that content which has not been updated for a full year will not be updated for some time after that. Therefore, the client stores this response (despite the lack of max-age) and reuses it for a while. How long to reuse is up to the implementation, but the specification recommends about 10% (in this case 0.1 year) of the time after storing.\",\"where\":\"about 12% into the page\"}]}}",
+          "isError": false
+        },
+        {
+          "callId": "toolu_01GLbmRt8su3YoNYhbzj4Aep",
+          "name": "web_search",
+          "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser support caniuse MDN\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"},{\"title\":\"stale-while-revalidate - Chrome Platform Status\",\"url\":\"https://chromestatus.com/feature/5050913014153216\",\"published\":null,\"extract\":\"stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat\"},{\"title\":\"HTTP Cache-Control stale-while-revalidate is standard\",\"url\":\"https://github.com/mdn/browser-compat-data/pull/26895\",\"published\":null,\"extract\":\"# HTTP Cache-Control stale-while-revalidate is standard - State: merged - Author: hamishwillee - Created: 2025-05-26T01:03:15Z - Updated: 2025-06-05T23:48:28Z - Repository: mdn/browser-compat-data - Number: #26895 - +2 -1 in 1 files - Merged: 2025-06-04T21:45:27Z - Merge commit: 99915a40e06be4887f6a6b28279daa145fb7eeb4 ## Labels - data:http - size:xs --- The stale-while-revalidate indicates non standard, but it is in the linked standard. Note that this standard also has `stale-if-error`. As far as I can tell that isn't supported in any browsers, but the CDNs etc widely support it. Fell out of looking at https://github.com/mdn/content/issues/39674#issuecomment-2907943249 ## Timeline - someone committed - github-actions[bot] added label \\\"data:http\\\" - github-actions[bot] added label \\\"size:xs\\\" **github-actions[bot]** commented on 2025-05-26T01:04:14Z: > > > _Tip_: Review\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"}]}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "toolu_01D5c7HHfUqZKQpi8sAYCMZN",
+          "name": "give_answer",
+          "args": {
+            "title": "stale-while-revalidate browser support today",
+            "sections": [
+              {
+                "heading": "Short answer",
+                "body": "Mostly yes. Chrome, Edge, Firefox, Safari and iOS Safari all support the `Cache-Control: stale-while-revalidate` directive in current versions. Opera is the one open question, because one data source lists it as unsupported. This page (MDN's HTTP caching guide) does not discuss browser support, so this comes from other sources."
+              },
+              {
+                "heading": "Support by browser",
+                "body": "- **Chrome:** from 75\n- **Edge:** from 79 (Chromium-based Edge)\n- **Firefox:** from 68\n- **Safari and iOS Safari:** from 14\n- **Opera:** Caniuse lists it as unsupported through version 142, while BaseWatch says \"no support yet.\" Opera is Chromium-based, so it may be a data lag rather than a real gap, but I could not confirm this. Check Opera directly if you need to rely on it.\n- Caniuse reports about 95% global usage coverage."
+              },
+              {
+                "heading": "Caveat",
+                "body": "Browser support here means the browser's own HTTP cache honors the directive. The directive is also widely supported by CDNs and proxies, which is a separate matter. The spec is RFC 5861, and MDN's data notes it is standard, though it is not formally tracked by Baseline."
+              }
+            ],
+            "sources": [
+              {
+                "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use",
+                "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+              },
+              {
+                "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+                "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate"
+              },
+              {
+                "title": "Keeping things fresh with stale-while-revalidate | web.dev",
+                "url": "https://web.dev/articles/stale-while-revalidate"
+              },
+              {
+                "title": "stale-while-revalidate - Chrome Platform Status",
+                "url": "https://chromestatus.com/feature/5050913014153216"
+              },
+              {
+                "title": "HTTP Cache-Control stale-while-revalidate is standard | mdn/browser-compat-data PR #26895",
+                "url": "https://github.com/mdn/browser-compat-data/pull/26895"
+              }
+            ],
+            "from_page": false,
+            "follow_ups": [
+              "What does stale-while-revalidate actually do in a Cache-Control header?",
+              "How do I combine stale-while-revalidate with max-age?",
+              "Does stale-if-error have the same browser support?"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "toolu_01D5c7HHfUqZKQpi8sAYCMZN",
+          "name": "give_answer",
+          "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
+          "isError": false
+        }
+      ]
+    }
+  ]
+}

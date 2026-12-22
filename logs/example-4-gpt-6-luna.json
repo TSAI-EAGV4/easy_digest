@@ -1,0 +1,548 @@
+{
+  "model": "gpt-6-luna",
+  "example": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "selected": "stale-while-revalidate",
+    "question": "Is this supported in all major browsers today?"
+  },
+  "page": {
+    "title": "HTTP caching - HTTP | MDN",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "words": 4546,
+    "links": 300
+  },
+  "ms": 9632,
+  "usage": {
+    "input": 16515,
+    "cached": 9708,
+    "output": 938
+  },
+  "cost_usd": 0.0012467800000000003,
+  "steps": [
+    {
+      "type": "model",
+      "step": 1,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_de5cf74cdfdd494caf2e2c995717ea30",
+          "name": "search_page",
+          "args": {
+            "query": "stale-while-revalidate browser support browsers major",
+            "max_results": 5
+          }
+        }
+      ],
+      "ms": 693,
+      "usage": {
+        "input": 1006,
+        "cached": 0,
+        "output": 32
+      }
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "call_de5cf74cdfdd494caf2e2c995717ea30",
+      "name": "search_page",
+      "args": {
+        "query": "stale-while-revalidate browser support browsers major",
+        "max_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "page_title": "HTTP caching - HTTP | MDN",
+          "matches": [
+            {
+              "passage": "However, since CT (certificate transparency) has become widespread in recent years, and some browsers only allow certificates issued with an SCT (signed certificate timestamp), this method requires the application of an enterprise policy. In such a controlled environment, there is no need to worry about the proxy cache being \"out of date and not updated\".",
+              "where": "about 7% into the page"
+            },
+            {
+              "passage": "Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.",
+              "where": "about 14% into the page"
+            },
+            {
+              "passage": "Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.",
+              "where": "about 45% into the page"
+            },
+            {
+              "passage": "max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.",
+              "where": "about 46% into the page"
+            },
+            {
+              "passage": "However, it's not recommended to grant no-store liberally, because you lose many advantages that HTTP and browsers have, including the browser's back/forward cache.",
+              "where": "about 58% into the page"
+            }
+          ]
+        }
+      },
+      "ms": 2
+    },
+    {
+      "type": "model",
+      "step": 2,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_71c8d30a9e7d4a72856cd64296105ea5",
+          "name": "search_page",
+          "args": {
+            "query": "stale-while-revalidate directive browser cache",
+            "max_results": 5
+          }
+        },
+        {
+          "id": "call_48d138c0803d403dbc14893bfe4466ab",
+          "name": "web_search",
+          "args": {
+            "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari major browsers compatibility",
+            "num_results": 5
+          }
+        }
+      ],
+      "ms": 1291,
+      "usage": {
+        "input": 1443,
+        "cached": 0,
+        "output": 121
+      }
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "call_71c8d30a9e7d4a72856cd64296105ea5",
+      "name": "search_page",
+      "args": {
+        "query": "stale-while-revalidate directive browser cache",
+        "max_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "page_title": "HTTP caching - HTTP | MDN",
+          "matches": [
+            {
+              "passage": "Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.",
+              "where": "about 45% into the page"
+            },
+            {
+              "passage": "Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.",
+              "where": "about 14% into the page"
+            },
+            {
+              "passage": "max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.",
+              "where": "about 46% into the page"
+            },
+            {
+              "passage": "The Clear-Site-Data: cache header and directive value can be used to clear browser caches — but has no effect on intermediate caches. Otherwise responses will remain in the browser cache until max-age expires, unless the user manually performs a reload, force-reload, or clear-history action.",
+              "where": "about 72% into the page"
+            },
+            {
+              "passage": "A private cache is a cache tied to a specific client — typically a browser cache. Since the stored response is not shared with other clients, a private cache can store a personalized response for that user.",
+              "where": "about 1% into the page"
+            }
+          ]
+        }
+      },
+      "ms": 1
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "call_48d138c0803d403dbc14893bfe4466ab",
+      "name": "web_search",
+      "args": {
+        "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari major browsers compatibility",
+        "num_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari major browsers compatibility",
+          "results": [
+            {
+              "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
+              "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
+              "published": null,
+              "extract": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S"
+            },
+            {
+              "title": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch",
+              "url": "https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate",
+              "published": null,
+              "extract": "Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2"
+            },
+            {
+              "title": "Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev",
+              "url": "https://web.dev/articles/stale-while-revalidate",
+              "published": "2019-07-18",
+              "extract": "Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B"
+            },
+            {
+              "title": "stale-while-revalidate - Chrome Platform Status",
+              "url": "https://chromestatus.com/feature/5050913014153216",
+              "published": null,
+              "extract": "stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat"
+            },
+            {
+              "title": "Cache-Control header - HTTP | MDN",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control",
+              "published": "2026-12-16",
+              "extract": "Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e"
+            }
+          ]
+        }
+      },
+      "ms": 503
+    },
+    {
+      "type": "model",
+      "step": 3,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_5e0a0836fd47460c8325a540d68e7b85",
+          "name": "read_url",
+          "args": {
+            "url": "https://web.dev/articles/stale-while-revalidate"
+          }
+        }
+      ],
+      "ms": 1722,
+      "usage": {
+        "input": 3347,
+        "cached": 1440,
+        "output": 195
+      }
+    },
+    {
+      "type": "tool",
+      "step": 3,
+      "id": "call_5e0a0836fd47460c8325a540d68e7b85",
+      "name": "read_url",
+      "args": {
+        "url": "https://web.dev/articles/stale-while-revalidate"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "title": "Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev",
+          "url": "https://web.dev/articles/stale-while-revalidate",
+          "text": "Keeping things fresh with stale-while-revalidate | Articles | web.dev\n\n Keeping things fresh with stale-while-revalidate\n\nAn additional tool to help you balance immediacy and freshness when serving your web app.\n\n Jeff Posnick \n\nCaution: One or more demos on this page no longer work, as Glitch has ended hosting.\n\n## What shipped?\n\n`stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies.\n\nSupport for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68.\n\nBrowsers that don't support `stale-while-revalidate` will silently ignore that configuration value, and use `max-age`, as I'll explain shortly…\n\n## What's it mean?\n\nLet's break down `stale-while-revalidate` into two parts: the idea that a cached response might be stale, and the process of revalidation.\n\nFirst, how does the browser know whether a cached response is \"stale\"? A `Cache-Control` response header that contains `stale-while-revalidate` should also contain `max-age`, and the number of seconds specified via `max-age` is what determines staleness. Any cached response newer than `max-age` is considered fresh, and older cached responses are stale.\n\nIf the locally cached response is still fresh, then it can be used as-is to fulfill a browser's request. From the perspective of `stale-while-revalidate`, there's nothing to do in this scenario.\n\nBut if the cached response is stale, then another age-based check is performed: is the age of the cached response within the additional time window provided by the `stale-while-revalidate` setting?\n\nIf the age of a stale response falls into this window, then it will be used to fulfill the browser's request. At the same time, a \"revalidation\" request will be made against the network in a way that doesn't delay the use of the cached response. The returned response might contain the same information as the previously cached response, or it might be different. Either way, the network response is stored locally, replacing whatever was previously cache, and resetting the \"freshness\" timer used during any future `max-age` comparisons.\n\nHowever, if the stale cached response is old enough that it falls outside the `stale-while-revalidate` window of time, then it will not fulfill the browser's request. The browser will instead retrieve a response from the network, and use that for both fulfilling the initial request and also populating the local cache with a fresh response.\n\n## Live example\n\nBelow is a simple example of an HTTP API for returning the current time—more specifically, the current number of minutes past the hour.\n\nIn this scenario, the web server uses this `Cache-Control` header in its HTTP response:\n\n```\nCache-Control: max-age=1, stale-while-revalidate=59\n\n```\n\nThis setting means that, if a request for the time is repeated within the next 1 second, the previously cached value will still be fresh, and used as-is, without any revalidation.\n\nIf a request is repeated between 1 and 60 seconds later, then the cached value will be stale, but will be used to fulfill the API request. At the same time, \"in the background,\" a revalidation request will be made to populate the cache with a fresh value for future use.\n\nIf a request is repeated after more than 60 seconds, then the stale response isn't used at all, and both fulfilling the browser's request and the cache revalidation will depend on getting a response back from the network.\n\nHere's a breakdown of those three distinct states, along with the window of time in which each of them apply for our example:\n\n## What are the common use cases?\n\nWhile the above example for a \"minutes after the hour\" API service is contrived, it illustrates the expected use case—services that provide information which needs to be refreshed, but where some degree of staleness is acceptable.\n\nLess contrived examples might be an API for the current weather conditions, or the top news headlines that were written in the past hour.\n\nGenerally, any response that updates at a known interval, is likely to be requested multiple times, and is static within that interval is a good candidate for short-term caching via `max-age`. Using `stale-while-revalidate` in addition to `max-age` increases the likelihood that future requests can be fulfilled from the cache with fresher content, without blocking on a network response.\n\n## How does it interact with service workers?\n\nIf you've heard of `stale-while-revalidate` chances are that it was in the context of recipes used within a service worker.\n\nUsing stale-while-revalidate via a `Cache-Control` header shares some similarities with its use in a service worker, and many of the same considerations around freshness trade-offs and maximum lifetimes apply. However, there are a few considerations that you should take into account when deciding whether to implement a service worker-based approach, or just rely on the `Cache-Control` header configuration.\n\n### Use a service worker approach if…\n\n- You're already using a service worker in your web app.\n- You need fine-grained control over the contents of your caches, and want to implement something like a least-recently used expiration policy. Workbox's Cache Expiration module can help with this.\n- You want to be notified when a stale response changes in the background during the revalidation step. Workbox's Broadcast Cache Update module can help with this.\n- You need this `stale-while-revalidate` behavior in all modern browsers.\n\n### Use a Cache-Control approach if…\n\n- You would rather not deal with the overhead of deploying and maintaining a service worker for your web",
+          "truncated": true
+        }
+      },
+      "ms": 286
+    },
+    {
+      "type": "model",
+      "step": 4,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_468086bb05e34e47963453a8c5a5ce31",
+          "name": "read_url",
+          "args": {
+            "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+          }
+        }
+      ],
+      "ms": 1553,
+      "usage": {
+        "input": 4927,
+        "cached": 3344,
+        "output": 156
+      }
+    },
+    {
+      "type": "tool",
+      "step": 4,
+      "id": "call_468086bb05e34e47963453a8c5a5ce31",
+      "name": "read_url",
+      "args": {
+        "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
+          "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate",
+          "text": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\n\n### headers HTTP header: Cache-Control: stale-while-revalidate \n\n- #### Global usage\n\n95.48% + 0% = 95.48%\n\n#### IE\n\n1. ❌ 6 - 10: Not supported\n2. ❌ 11: Not supported\n\n#### Edge\n\n1. ❌ 12 - 18: Not supported\n2. ✅ 79 - 158: Supported\n3. ✅ 159: Supported\n\n#### Firefox\n\n1. ❌ 2 - 67: Not supported\n2. ✅ 68 - 161: Supported\n3. ✅ 162: Supported\n4. ✅ 163 - 165: Supported\n\n#### Chrome\n\n1. ❌ 4 - 74: Not supported\n2. ✅ 75 - 158: Supported\n3. ✅ 159: Supported\n4. ✅ 160 - 162: Supported\n\n#### Safari\n\n1. ❌ 3.1 - 13.1: Not supported\n2. ✅ 14 - 27.2: Supported\n3. ✅ 27.3: Supported\n4. ✅ 27.4 - TP: Supported\n\n#### Opera\n\n1. ❌ 10 - 141: Not supported\n2. ❌ 142: Not supported\n\n#### Safari on iOS\n\n1. ❌ 3.2 - 13.7: Not supported\n2. ✅ 14 - 27.2: Supported\n3. ✅ 27.3: Supported\n\n#### Opera Mini\n\n1. ﹖ all: Support unknown\n\n#### Android Browser\n\n1. ❌ 2.1 - 4.4.4: Not supported\n2. ✅ 159: Supported\n\n#### Opera Mobile\n\n1. ❌ 12 - 12.1: Not supported\n2. ❌ 80: Not supported\n\n#### Chrome for Android\n\n1. ✅ 159: Supported\n\n#### Firefox for Android\n\n1. ✅ 162: Supported\n\n#### UC Browser for Android\n\n1. ✅ 15.5: Supported\n\n#### Samsung Internet\n\n1. ❌ 4 - 10.1: Not supported\n2. ✅ 11.1 - 30: Supported\n3. ✅ 31: Supported\n\n#### QQ Browser\n\n1. ✅ 14.9: Supported\n\n#### Baidu Browser\n\n1. ﹖ 13.52: Support unknown\n\n#### KaiOS Browser\n\n1. ❌ 2.5: Not supported\n2. ✅ 3: Supported\n\n## Legend\n\n- Green✅ = Supported \n- Red❌ = Not supported \n- Greenish yellow◐ = Partial support \n- Gray﹖ = Support unknown",
+          "truncated": false
+        }
+      },
+      "ms": 263
+    },
+    {
+      "type": "model",
+      "step": 5,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_66efb952f3de427bbc623a20bb92a566",
+          "name": "give_answer",
+          "args": {
+            "title": "Mostly—one caveat",
+            "sections": [
+              {
+                "heading": "Modern browser support",
+                "body": "**Yes for the main browser engines:** current Chrome, Firefox, Safari (including iOS Safari), and Edge support the HTTP `Cache-Control: stale-while-revalidate` directive. Can I Use lists support starting at Chrome 75, Firefox 68, Safari 14, and Edge 79."
+              },
+              {
+                "heading": "Not literally every browser",
+                "body": "Can I Use currently lists Opera and Internet Explorer as unsupported, and older versions of the supported browsers lack it. Unsupported browsers ignore this directive and still apply other cache settings such as `max-age`, so provide sensible freshness rules without relying on stale-while-revalidate alone."
+              }
+            ],
+            "sources": [
+              {
+                "title": "Can I Use: Cache-Control stale-while-revalidate",
+                "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+              },
+              {
+                "title": "Keeping things fresh with stale-while-revalidate — web.dev",
+                "url": "https://web.dev/articles/stale-while-revalidate"
+              }
+            ],
+            "from_page": false,
+            "follow_ups": []
+          }
+        }
+      ],
+      "ms": 3318,
+      "usage": {
+        "input": 5792,
+        "cached": 4924,
+        "output": 434
+      }
+    },
+    {
+      "type": "tool",
+      "step": 5,
+      "id": "call_66efb952f3de427bbc623a20bb92a566",
+      "name": "give_answer",
+      "args": {
+        "title": "Mostly—one caveat",
+        "sections": [
+          {
+            "heading": "Modern browser support",
+            "body": "**Yes for the main browser engines:** current Chrome, Firefox, Safari (including iOS Safari), and Edge support the HTTP `Cache-Control: stale-while-revalidate` directive. Can I Use lists support starting at Chrome 75, Firefox 68, Safari 14, and Edge 79."
+          },
+          {
+            "heading": "Not literally every browser",
+            "body": "Can I Use currently lists Opera and Internet Explorer as unsupported, and older versions of the supported browsers lack it. Unsupported browsers ignore this directive and still apply other cache settings such as `max-age`, so provide sensible freshness rules without relying on stale-while-revalidate alone."
+          }
+        ],
+        "sources": [
+          {
+            "title": "Can I Use: Cache-Control stale-while-revalidate",
+            "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+          },
+          {
+            "title": "Keeping things fresh with stale-while-revalidate — web.dev",
+            "url": "https://web.dev/articles/stale-while-revalidate"
+          }
+        ],
+        "from_page": false,
+        "follow_ups": []
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "shown_to_user": true
+        }
+      },
+      "ms": 0
+    }
+  ],
+  "answer": {
+    "title": "Mostly—one caveat",
+    "sections": [
+      {
+        "heading": "Modern browser support",
+        "body": "**Yes for the main browser engines:** current Chrome, Firefox, Safari (including iOS Safari), and Edge support the HTTP `Cache-Control: stale-while-revalidate` directive. Can I Use lists support starting at Chrome 75, Firefox 68, Safari 14, and Edge 79."
+      },
+      {
+        "heading": "Not literally every browser",
+        "body": "Can I Use currently lists Opera and Internet Explorer as unsupported, and older versions of the supported browsers lack it. Unsupported browsers ignore this directive and still apply other cache settings such as `max-age`, so provide sensible freshness rules without relying on stale-while-revalidate alone."
+      }
+    ],
+    "sources": [
+      {
+        "title": "Can I Use: Cache-Control stale-while-revalidate",
+        "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+      },
+      {
+        "title": "Keeping things fresh with stale-while-revalidate — web.dev",
+        "url": "https://web.dev/articles/stale-while-revalidate"
+      }
+    ],
+    "from_page": false,
+    "follow_ups": []
+  },
+  "error": null,
+  "conversation": [
+    {
+      "role": "user",
+      "content": "{\"question\":\"Is this supported in all major browsers today?\",\"selected_text\":\"stale-while-revalidate\",\"page\":{\"title\":\"HTTP caching - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching\",\"site\":\"developer.mozilla.org\",\"words\":4546}}"
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_de5cf74cdfdd494caf2e2c995717ea30",
+          "name": "search_page",
+          "args": {
+            "query": "stale-while-revalidate browser support browsers major",
+            "max_results": 5
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_de5cf74cdfdd494caf2e2c995717ea30",
+          "name": "search_page",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"However, since CT (certificate transparency) has become widespread in recent years, and some browsers only allow certificates issued with an SCT (signed certificate timestamp), this method requires the application of an enterprise policy. In such a controlled environment, there is no need to worry about the proxy cache being \\\"out of date and not updated\\\".\",\"where\":\"about 7% into the page\"},{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.\",\"where\":\"about 45% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"However, it's not recommended to grant no-store liberally, because you lose many advantages that HTTP and browsers have, including the browser's back/forward cache.\",\"where\":\"about 58% into the page\"}]}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_71c8d30a9e7d4a72856cd64296105ea5",
+          "name": "search_page",
+          "args": {
+            "query": "stale-while-revalidate directive browser cache",
+            "max_results": 5
+          }
+        },
+        {
+          "id": "call_48d138c0803d403dbc14893bfe4466ab",
+          "name": "web_search",
+          "args": {
+            "query": "stale-while-revalidate Cache-Control browser support Chrome Firefox Safari major browsers compatibility",
+            "num_results": 5
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_71c8d30a9e7d4a72856cd64296105ea5",
+          "name": "search_page",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"HTTP caching - HTTP | MDN\",\"matches\":[{\"passage\":\"Note: The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button. If the back/forward cache (bfcache) is used, the browser restores a snapshot of the page without revalidating. Even when bfcache is not used, the browser may still serve the cached response without revalidating. This is allowed by the specification because history navigations are usually treated as restoring a snapshot of a historical session and not a new request for a previously visited page.\",\"where\":\"about 45% into the page\"},{\"passage\":\"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.\",\"where\":\"about 14% into the page\"},{\"passage\":\"max-age=0 means that the response is immediately stale, and must-revalidate means that it must not be reused without revalidation once it is stale — so, in combination, the semantics seem to be the same as no-cache.\",\"where\":\"about 46% into the page\"},{\"passage\":\"The Clear-Site-Data: cache header and directive value can be used to clear browser caches — but has no effect on intermediate caches. Otherwise responses will remain in the browser cache until max-age expires, unless the user manually performs a reload, force-reload, or clear-history action.\",\"where\":\"about 72% into the page\"},{\"passage\":\"A private cache is a cache tied to a specific client — typically a browser cache. Since the stored response is not shared with other clients, a private cache can store a personalized response for that user.\",\"where\":\"about 1% into the page\"}]}}",
+          "isError": false
+        },
+        {
+          "callId": "call_48d138c0803d403dbc14893bfe4466ab",
+          "name": "web_search",
+          "output": "{\"ok\":true,\"data\":{\"query\":\"stale-while-revalidate Cache-Control browser support Chrome Firefox Safari major browsers compatibility\",\"results\":[{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"published\":null,\"extract\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc ### headers HTTP header: Cache-Control: stale-while-revalidate - #### Global usage 95.48% + 0% = 95.48% #### IE 1. ❌ 6 - 10: Not supported 2. ❌ 11: Not supported #### Edge 1. ❌ 12 - 18: Not supported 2. ✅ 79 - 158: Supported 3. ✅ 159: Supported #### Firefox 1. ❌ 2 - 67: Not supported 2. ✅ 68 - 161: Supported 3. ✅ 162: Supported 4. ✅ 163 - 165: Supported #### Chrome 1. ❌ 4 - 74: Not supported 2. ✅ 75 - 158: Supported 3. ✅ 159: Supported 4. ✅ 160 - 162: Supported #### Safari 1. ❌ 3.1 - 13.1: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported 4. ✅ 27.4 - TP: Supported #### Opera 1. ❌ 10 - 141: Not supported 2. ❌ 142: Not supported #### Safari on iOS 1. ❌ 3.2 - 13.7: Not supported 2. ✅ 14 - 27.2: Supported 3. ✅ 27.3: Supported #### Opera Mini 1. ﹖ all: S\"},{\"title\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch\",\"url\":\"https://basewatch.dev/feature/mdn-http_headers_Cache-Control_stale-while-revalidate\",\"published\":null,\"extract\":\"Cache Control Stale While Revalidate browser support at 94.8% | BaseWatch # Cache Control Stale While Revalidate Full support 94.8% ## Track this feature Create a reminder from this page and BaseWatch will notify you when the feature reaches your chosen support threshold or Baseline milestone. Availability summary Widely supported across major browsers. Full support in Chrome 160, Firefox 161, Safari 27.4, and Edge 158. Conservative support outlook: ~Apr 2027. Baseline track Not officially tracked Can I Use status Other Browser support snapshot 94.8% full 7 full of 8 tracked browsers. Chrome Full support Full from 75 Stable 160 Firefox Full support Full from 68 Stable 161 Safari Full support Full from 14 Stable 27.4 Edge Full support Full from 79 Stable 158 Opera No support yet Stable 140 iOS Safari Full support Full from 14.0-14.4 Stable 27.2\"},{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"published\":\"2019-07-18\",\"extract\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev Keeping things fresh with stale-while-revalidate An additional tool to help you balance immediacy and freshness when serving your web app. Jeff Posnick Caution: One or more demos on this page no longer work, as Glitch has ended hosting. ## What shipped? `stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies. Support for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68. B\"},{\"title\":\"stale-while-revalidate - Chrome Platform Status\",\"url\":\"https://chromestatus.com/feature/5050913014153216\",\"published\":null,\"extract\":\"stale-while-revalidate - Chrome Platform Status Overview The stale-while-revalidate attribute is used by the Cache-Control header and defines an extra window of time during which a cache (proxy, user agents) can use a stale asset while it revalidates it asynchronously. This improves subsequent page load latencies as stale assets are non longer in the critical path. ### Specification https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response https://whatpr.org/fetch/853.html#concept-stale-while-revalidate-response Spec status: Specification currently under development in a Working Group ### Status in Chromium https://code.google.com/p/chromium/issues/detail?id=348877 tracking bug Estimated milestones: - Desktop - Origin Trial: 69 to 71 - Shipping: 75 - Android - Shipping: 75 - iOS - Webview - Shipping: 75 ### Consensus & Standardization After a feat\"},{\"title\":\"Cache-Control header - HTTP | MDN\",\"url\":\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control\",\"published\":\"2026-12-16\",\"extract\":\"Cache-Control header - HTTP | MDN # Cache-Control header Baseline Widely available This feature is well established and works across many devices and browser versions. It’s been available across browsers since July 2015. - See full compatibility - Learn more The HTTP `Cache-Control` header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs). | Header type | Request header, Response header | | --- | --- | | Forbidden request header | No | | CORS-safelisted response header | Yes | ## Syntax http ``` Cache-Control: <directive>, <directive>, ... ``` Cache directives follow these rules: - Caching directives are case-insensitive. However, lowercase is recommended because some implementations do not recognize uppercase directives. - Multiple directives are permitted and must be comma-separated (e\"}]}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_5e0a0836fd47460c8325a540d68e7b85",
+          "name": "read_url",
+          "args": {
+            "url": "https://web.dev/articles/stale-while-revalidate"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_5e0a0836fd47460c8325a540d68e7b85",
+          "name": "read_url",
+          "output": "{\"ok\":true,\"data\":{\"title\":\"Keeping things fresh with stale-while-revalidate  |  Articles  |  web.dev\",\"url\":\"https://web.dev/articles/stale-while-revalidate\",\"text\":\"Keeping things fresh with stale-while-revalidate | Articles | web.dev\\n\\n Keeping things fresh with stale-while-revalidate\\n\\nAn additional tool to help you balance immediacy and freshness when serving your web app.\\n\\n Jeff Posnick \\n\\nCaution: One or more demos on this page no longer work, as Glitch has ended hosting.\\n\\n## What shipped?\\n\\n`stale-while-revalidate` helps developers balance between immediacy— loading cached content right away—and freshness— ensuring updates to the cached content are used in the future. If you maintain a third-party web service or library that updates on a regular schedule, or your first-party assets tend to have short lifetimes, then `stale-while-revalidate` may be a useful addition to your existing caching policies.\\n\\nSupport for setting `stale-while-revalidate` alongside `max-age` in your `Cache-Control` response header is available in Chrome 75 and Firefox 68.\\n\\nBrowsers that don't support `stale-while-revalidate` will silently ignore that configuration value, and use `max-age`, as I'll explain shortly…\\n\\n## What's it mean?\\n\\nLet's break down `stale-while-revalidate` into two parts: the idea that a cached response might be stale, and the process of revalidation.\\n\\nFirst, how does the browser know whether a cached response is \\\"stale\\\"? A `Cache-Control` response header that contains `stale-while-revalidate` should also contain `max-age`, and the number of seconds specified via `max-age` is what determines staleness. Any cached response newer than `max-age` is considered fresh, and older cached responses are stale.\\n\\nIf the locally cached response is still fresh, then it can be used as-is to fulfill a browser's request. From the perspective of `stale-while-revalidate`, there's nothing to do in this scenario.\\n\\nBut if the cached response is stale, then another age-based check is performed: is the age of the cached response within the additional time window provided by the `stale-while-revalidate` setting?\\n\\nIf the age of a stale response falls into this window, then it will be used to fulfill the browser's request. At the same time, a \\\"revalidation\\\" request will be made against the network in a way that doesn't delay the use of the cached response. The returned response might contain the same information as the previously cached response, or it might be different. Either way, the network response is stored locally, replacing whatever was previously cache, and resetting the \\\"freshness\\\" timer used during any future `max-age` comparisons.\\n\\nHowever, if the stale cached response is old enough that it falls outside the `stale-while-revalidate` window of time, then it will not fulfill the browser's request. The browser will instead retrieve a response from the network, and use that for both fulfilling the initial request and also populating the local cache with a fresh response.\\n\\n## Live example\\n\\nBelow is a simple example of an HTTP API for returning the current time—more specifically, the current number of minutes past the hour.\\n\\nIn this scenario, the web server uses this `Cache-Control` header in its HTTP response:\\n\\n```\\nCache-Control: max-age=1, stale-while-revalidate=59\\n\\n```\\n\\nThis setting means that, if a request for the time is repeated within the next 1 second, the previously cached value will still be fresh, and used as-is, without any revalidation.\\n\\nIf a request is repeated between 1 and 60 seconds later, then the cached value will be stale, but will be used to fulfill the API request. At the same time, \\\"in the background,\\\" a revalidation request will be made to populate the cache with a fresh value for future use.\\n\\nIf a request is repeated after more than 60 seconds, then the stale response isn't used at all, and both fulfilling the browser's request and the cache revalidation will depend on getting a response back from the network.\\n\\nHere's a breakdown of those three distinct states, along with the window of time in which each of them apply for our example:\\n\\n## What are the common use cases?\\n\\nWhile the above example for a \\\"minutes after the hour\\\" API service is contrived, it illustrates the expected use case—services that provide information which needs to be refreshed, but where some degree of staleness is acceptable.\\n\\nLess contrived examples might be an API for the current weather conditions, or the top news headlines that were written in the past hour.\\n\\nGenerally, any response that updates at a known interval, is likely to be requested multiple times, and is static within that interval is a good candidate for short-term caching via `max-age`. Using `stale-while-revalidate` in addition to `max-age` increases the likelihood that future requests can be fulfilled from the cache with fresher content, without blocking on a network response.\\n\\n## How does it interact with service workers?\\n\\nIf you've heard of `stale-while-revalidate` chances are that it was in the context of recipes used within a service worker.\\n\\nUsing stale-while-revalidate via a `Cache-Control` header shares some similarities with its use in a service worker, and many of the same considerations around freshness trade-offs and maximum lifetimes apply. However, there are a few considerations that you should take into account when deciding whether to implement a service worker-based approach, or just rely on the `Cache-Control` header configuration.\\n\\n### Use a service worker approach if…\\n\\n- You're already using a service worker in your web app.\\n- You need fine-grained control over the contents of your caches, and want to implement something like a least-recently used expiration policy. Workbox's Cache Expiration module can help with this.\\n- You want to be notified when a stale response changes in the background during the revalidation step. Workbox's Broadcast Cache Update module can help with this.\\n- You need this `stale-while-revalidate` behavior in all modern browsers.\\n\\n### Use a Cache-Control approach if…\\n\\n- You would rather not deal with the overhead of deploying and maintaining a service worker for your web\",\"truncated\":true}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_468086bb05e34e47963453a8c5a5ce31",
+          "name": "read_url",
+          "args": {
+            "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_468086bb05e34e47963453a8c5a5ce31",
+          "name": "read_url",
+          "output": "{\"ok\":true,\"data\":{\"title\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\",\"url\":\"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate\",\"text\":\"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc\\n\\n### headers HTTP header: Cache-Control: stale-while-revalidate \\n\\n- #### Global usage\\n\\n95.48% + 0% = 95.48%\\n\\n#### IE\\n\\n1. ❌ 6 - 10: Not supported\\n2. ❌ 11: Not supported\\n\\n#### Edge\\n\\n1. ❌ 12 - 18: Not supported\\n2. ✅ 79 - 158: Supported\\n3. ✅ 159: Supported\\n\\n#### Firefox\\n\\n1. ❌ 2 - 67: Not supported\\n2. ✅ 68 - 161: Supported\\n3. ✅ 162: Supported\\n4. ✅ 163 - 165: Supported\\n\\n#### Chrome\\n\\n1. ❌ 4 - 74: Not supported\\n2. ✅ 75 - 158: Supported\\n3. ✅ 159: Supported\\n4. ✅ 160 - 162: Supported\\n\\n#### Safari\\n\\n1. ❌ 3.1 - 13.1: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n4. ✅ 27.4 - TP: Supported\\n\\n#### Opera\\n\\n1. ❌ 10 - 141: Not supported\\n2. ❌ 142: Not supported\\n\\n#### Safari on iOS\\n\\n1. ❌ 3.2 - 13.7: Not supported\\n2. ✅ 14 - 27.2: Supported\\n3. ✅ 27.3: Supported\\n\\n#### Opera Mini\\n\\n1. ﹖ all: Support unknown\\n\\n#### Android Browser\\n\\n1. ❌ 2.1 - 4.4.4: Not supported\\n2. ✅ 159: Supported\\n\\n#### Opera Mobile\\n\\n1. ❌ 12 - 12.1: Not supported\\n2. ❌ 80: Not supported\\n\\n#### Chrome for Android\\n\\n1. ✅ 159: Supported\\n\\n#### Firefox for Android\\n\\n1. ✅ 162: Supported\\n\\n#### UC Browser for Android\\n\\n1. ✅ 15.5: Supported\\n\\n#### Samsung Internet\\n\\n1. ❌ 4 - 10.1: Not supported\\n2. ✅ 11.1 - 30: Supported\\n3. ✅ 31: Supported\\n\\n#### QQ Browser\\n\\n1. ✅ 14.9: Supported\\n\\n#### Baidu Browser\\n\\n1. ﹖ 13.52: Support unknown\\n\\n#### KaiOS Browser\\n\\n1. ❌ 2.5: Not supported\\n2. ✅ 3: Supported\\n\\n## Legend\\n\\n- Green✅ = Supported \\n- Red❌ = Not supported \\n- Greenish yellow◐ = Partial support \\n- Gray﹖ = Support unknown\",\"truncated\":false}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_66efb952f3de427bbc623a20bb92a566",
+          "name": "give_answer",
+          "args": {
+            "title": "Mostly—one caveat",
+            "sections": [
+              {
+                "heading": "Modern browser support",
+                "body": "**Yes for the main browser engines:** current Chrome, Firefox, Safari (including iOS Safari), and Edge support the HTTP `Cache-Control: stale-while-revalidate` directive. Can I Use lists support starting at Chrome 75, Firefox 68, Safari 14, and Edge 79."
+              },
+              {
+                "heading": "Not literally every browser",
+                "body": "Can I Use currently lists Opera and Internet Explorer as unsupported, and older versions of the supported browsers lack it. Unsupported browsers ignore this directive and still apply other cache settings such as `max-age`, so provide sensible freshness rules without relying on stale-while-revalidate alone."
+              }
+            ],
+            "sources": [
+              {
+                "title": "Can I Use: Cache-Control stale-while-revalidate",
+                "url": "https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate"
+              },
+              {
+                "title": "Keeping things fresh with stale-while-revalidate — web.dev",
+                "url": "https://web.dev/articles/stale-while-revalidate"
+              }
+            ],
+            "from_page": false,
+            "follow_ups": []
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_66efb952f3de427bbc623a20bb92a566",
+          "name": "give_answer",
+          "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
+          "isError": false
+        }
+      ]
+    }
+  ]
+}

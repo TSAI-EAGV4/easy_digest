@@ -1,0 +1,290 @@
+{
+  "model": "gpt-6-luna",
+  "example": {
+    "url": "https://paulgraham.com/greatwork.html",
+    "selected": "",
+    "question": "What does the essay say about curiosity? Show me the key line on the page."
+  },
+  "page": {
+    "title": "How to Do Great Work",
+    "url": "https://paulgraham.com/greatwork.html",
+    "words": 10536,
+    "links": 1
+  },
+  "ms": 2235,
+  "usage": {
+    "input": 3955,
+    "cached": 1444,
+    "output": 185
+  },
+  "cost_usd": 0.00035804,
+  "steps": [
+    {
+      "type": "model",
+      "step": 1,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_c34c189e46f14563a8f0a3712211844c",
+          "name": "search_page",
+          "args": {
+            "query": "curiosity",
+            "max_results": 5
+          }
+        }
+      ],
+      "ms": 582,
+      "usage": {
+        "input": 1001,
+        "cached": 0,
+        "output": 24
+      }
+    },
+    {
+      "type": "tool",
+      "step": 1,
+      "id": "call_c34c189e46f14563a8f0a3712211844c",
+      "name": "search_page",
+      "args": {
+        "query": "curiosity",
+        "max_results": 5
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "page_title": "How to Do Great Work",
+          "matches": [
+            {
+              "passage": "There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.",
+              "where": "about 4% into the page"
+            },
+            {
+              "passage": "The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.",
+              "where": "about 7% into the page"
+            },
+            {
+              "passage": "Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.",
+              "where": "about 41% into the page"
+            },
+            {
+              "passage": "But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \"important\" problems.",
+              "where": "about 50% into the page"
+            },
+            {
+              "passage": "The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.",
+              "where": "about 61% into the page"
+            }
+          ]
+        }
+      },
+      "ms": 2
+    },
+    {
+      "type": "model",
+      "step": 2,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_64d8c0a2816d40129e0bf19fa9677eff",
+          "name": "highlight_on_page",
+          "args": {
+            "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
+          }
+        }
+      ],
+      "ms": 593,
+      "usage": {
+        "input": 1447,
+        "cached": 0,
+        "output": 36
+      }
+    },
+    {
+      "type": "tool",
+      "step": 2,
+      "id": "call_64d8c0a2816d40129e0bf19fa9677eff",
+      "name": "highlight_on_page",
+      "args": {
+        "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "highlighted": true
+        }
+      },
+      "ms": 1
+    },
+    {
+      "type": "model",
+      "step": 3,
+      "text": "",
+      "calls": [
+        {
+          "id": "call_efc70838606d4217b204613e1a208baa",
+          "name": "give_answer",
+          "args": {
+            "title": "Curiosity in great work",
+            "sections": [
+              {
+                "heading": "Key line",
+                "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+              },
+              {
+                "heading": "What it means",
+                "body": "The essay presents curiosity as both motivation and guidance: it energizes your work and helps point you toward what to pursue."
+              }
+            ],
+            "sources": [],
+            "from_page": true,
+            "follow_ups": []
+          }
+        }
+      ],
+      "ms": 1055,
+      "usage": {
+        "input": 1507,
+        "cached": 1444,
+        "output": 125
+      }
+    },
+    {
+      "type": "tool",
+      "step": 3,
+      "id": "call_efc70838606d4217b204613e1a208baa",
+      "name": "give_answer",
+      "args": {
+        "title": "Curiosity in great work",
+        "sections": [
+          {
+            "heading": "Key line",
+            "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+          },
+          {
+            "heading": "What it means",
+            "body": "The essay presents curiosity as both motivation and guidance: it energizes your work and helps point you toward what to pursue."
+          }
+        ],
+        "sources": [],
+        "from_page": true,
+        "follow_ups": []
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "shown_to_user": true
+        }
+      },
+      "ms": 1
+    }
+  ],
+  "answer": {
+    "title": "Curiosity in great work",
+    "sections": [
+      {
+        "heading": "Key line",
+        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+      },
+      {
+        "heading": "What it means",
+        "body": "The essay presents curiosity as both motivation and guidance: it energizes your work and helps point you toward what to pursue."
+      }
+    ],
+    "sources": [],
+    "from_page": true,
+    "follow_ups": []
+  },
+  "error": null,
+  "conversation": [
+    {
+      "role": "user",
+      "content": "{\"question\":\"What does the essay say about curiosity? Show me the key line on the page.\",\"selected_text\":\"\",\"page\":{\"title\":\"How to Do Great Work\",\"url\":\"https://paulgraham.com/greatwork.html\",\"site\":\"paulgraham.com\",\"words\":10536}}"
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_c34c189e46f14563a8f0a3712211844c",
+          "name": "search_page",
+          "args": {
+            "query": "curiosity",
+            "max_results": 5
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_c34c189e46f14563a8f0a3712211844c",
+          "name": "search_page",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"}]}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_64d8c0a2816d40129e0bf19fa9677eff",
+          "name": "highlight_on_page",
+          "args": {
+            "quote": "There's a kind of excited curiosity that's both the engine and the rudder of great work."
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_64d8c0a2816d40129e0bf19fa9677eff",
+          "name": "highlight_on_page",
+          "output": "{\"ok\":true,\"data\":{\"highlighted\":true}}",
+          "isError": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "calls": [
+        {
+          "id": "call_efc70838606d4217b204613e1a208baa",
+          "name": "give_answer",
+          "args": {
+            "title": "Curiosity in great work",
+            "sections": [
+              {
+                "heading": "Key line",
+                "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+              },
+              {
+                "heading": "What it means",
+                "body": "The essay presents curiosity as both motivation and guidance: it energizes your work and helps point you toward what to pursue."
+              }
+            ],
+            "sources": [],
+            "from_page": true,
+            "follow_ups": []
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "results": [
+        {
+          "callId": "call_efc70838606d4217b204613e1a208baa",
+          "name": "give_answer",
+          "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
+          "isError": false
+        }
+      ]
+    }
+  ]
+}

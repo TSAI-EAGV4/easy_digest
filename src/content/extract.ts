@@ -88,9 +88,15 @@ export function extractPage(doc: Document = document): PageInput {
 export function extractLinks(doc: Document = document, max = 300): PageLink[] {
   const seen = new Set<string>();
   const links: PageLink[] = [];
-  for (const a of Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
+  for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
     if (a.closest('easydigest-root')) continue;
-    const url = a.href.split('#')[0];
+    // Read the attribute: an SVG link's .href is not a string.
+    let url: string;
+    try {
+      url = new URL(a.getAttribute('href') ?? '', doc.baseURI).href.split('#')[0];
+    } catch {
+      continue;
+    }
     const text = (a.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!/^https?:/.test(url) || !text || seen.has(url)) continue;
     seen.add(url);

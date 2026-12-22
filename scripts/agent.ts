@@ -118,7 +118,7 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
   ];
   for (const s of steps) {
     if (s.type === 'model') {
-      lines.push(`**Step ${s.step} · model** (${(s.ms / 1000).toFixed(1)} s)${s.text ? `: ${short(s.text, 300)}` : ''}`);
+      lines.push('', `**Step ${s.step} · model** (${(s.ms / 1000).toFixed(1)} s)${s.text ? `: ${short(s.text, 300)}` : ''}`);
     } else if (s.type === 'tool') {
       lines.push(`- \`${s.name}\` ${short(s.args, 200)}`);
       lines.push(`  → ${s.result.ok ? 'ok' : 'error'}: ${short(s.result.ok ? s.result.data : { error: s.result.error, hint: s.result.hint }, 300)}`);
