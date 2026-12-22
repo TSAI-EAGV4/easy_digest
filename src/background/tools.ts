@@ -70,13 +70,18 @@ export function searchPage(text: string, query: string, max: number) {
     .filter((m) => m.score > 0)
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .slice(0, max)
-    .map((m) => ({ passage: clip(m.passage, 600), where: `about ${Math.round((m.i / Math.max(1, all.length)) * 100)}% into the page` }));
+    .map((m) => ({
+      passage: clip(m.passage, 600),
+      // A heading or one-liner says little by itself: add the text under it.
+      ...(m.passage.length < 100 && all[m.i + 1] ? { followed_by: clip(all.slice(m.i + 1, m.i + 5).join('\n'), 800) } : {}),
+      where: `about ${Math.round((m.i / Math.max(1, all.length)) * 100)}% into the page`,
+    }));
 }
 
 const search_page: Tool = {
   name: 'search_page',
   description:
-    'Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.',
+    'Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. A heading or short line comes with the text after it (followed_by). Use it to find what the page says before answering, and to get exact quotes.',
   schema: {
     type: 'object',
     properties: {

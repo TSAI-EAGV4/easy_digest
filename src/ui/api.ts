@@ -63,6 +63,11 @@ function lostConnection(e: unknown): AppError {
   };
 }
 
+const OUTDATED: AppError = {
+  code: 'unknown',
+  message: 'EasyDigest was updated but is still partly running the old version. Reload it on chrome://extensions, reload this page and ask again.',
+};
+
 export const backgroundApi: Api = {
   digest(page, force, s) {
     let stage: 'core' | 'levels' | 'done' = 'core';
@@ -138,7 +143,9 @@ export const backgroundApi: Api = {
         s.onAnswer(m.answer, m.history, m.usage);
       } else {
         finish();
-        s.onError(m.error);
+        // After an update, Chrome runs the old worker with this new panel until the extension is
+        // reloaded, so a message may be one this panel doesn't know. Never end without a reason.
+        s.onError((m.type === 'error' && m.error) || OUTDATED);
       }
     });
     port.onDisconnect.addListener(() => {

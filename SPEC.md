@@ -390,7 +390,7 @@ provider) and is saved as `askModel`.
 
 | Tool | Arguments | Result |
 |---|---|---|
-| `search_page` | `query`, `max_results` 1–8 | Best-matching passages (paragraph-sized, as written) with their position in the page |
+| `search_page` | `query`, `max_results` 1–8 | Best-matching passages (paragraph-sized, as written) with their position in the page; a heading or one-liner also has the text after it (`followed_by`) |
 | `list_page_links` | `filter` | Up to 25 links `{text, url}` whose text or URL contains the filter |
 | `web_search` | `query`, `num_results` 1–8 | Exa search: title, URL, date, 900-character extract per result |
 | `read_url` | `url` | Exa contents: up to 6,000 characters of the page's main text |

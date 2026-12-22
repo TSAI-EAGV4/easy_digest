@@ -237,7 +237,8 @@ Load it in Chrome:
 3. Click **Load unpacked** and choose the `dist/` folder
 4. Pin EasyDigest from the puzzle-piece menu
 
-After changing code, run `npm run build` again and click the reload icon on the extension card.
+After changing code, run `npm run build` again, click the reload icon on the extension card and reload open pages.
+Until then Chrome runs the new panel with the old background worker.
 `npm run watch` rebuilds on every save.
 
 > The keys are copied into `dist/background.js` at build time, so never share or commit `dist/`

@@ -39,6 +39,13 @@ describe('tools', () => {
     expect(m.some((x) => x.passage.includes('oven'))).toBe(false);
   });
 
+  it('search_page gives the text under a matching heading', () => {
+    const [m] = searchPage(page.text, 'Baking', 1);
+    expect(m.passage).toBe('Baking');
+    expect(m.followed_by).toContain('hot oven');
+    expect(searchPage(page.text, 'crust', 1)[0].passage).toContain('hot oven');
+  });
+
   it('every failure says what went wrong and how to fix the call', async () => {
     const cases: Array<[string, unknown]> = [
       ['search_page', { query: 'chocolate', max_results: 3 }],
