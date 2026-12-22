@@ -6,7 +6,7 @@
 // (EXA_API_KEY in .env), so the extension never needs access to other websites.
 
 import type { PageInput, PageLink } from '../shared/types';
-import { normalizeForMatch } from '../shared/util';
+import { locatePart, normalizeForMatch } from '../shared/util';
 import type { ToolSpec } from './llm/types';
 
 export type ToolOutput = { ok: true; data: unknown } | { ok: false; error: string; hint: string };
@@ -96,7 +96,9 @@ const search_page: Tool = {
     if (!matches.length) {
       return bad(`No passage on the page matches "${query}".`, 'Try fewer or different words (one or two key terms), or use web_search if the page does not cover it.');
     }
-    return { ok: true, data: { page_title: ctx.page.title, matches } };
+    // In a PDF or video, say which page or time each passage is at.
+    const located = matches.map((m) => ({ ...m, where: locatePart(ctx.page, m.passage) ?? m.where }));
+    return { ok: true, data: { page_title: ctx.page.title, matches: located } };
   },
 };
 
@@ -140,6 +142,9 @@ const highlight_on_page: Tool = {
     additionalProperties: false,
   },
   async run(args, ctx) {
+    if (ctx.page.source) {
+      return bad(`Text in a ${ctx.page.source.kind} can't be highlighted.`, 'Give the page number or time from search_page ("where") in your answer instead.');
+    }
     const quote = String(args?.quote ?? '').trim();
     if (quote.split(/\s+/).length < 5) return bad('The quote is too short to find reliably.', 'Pass at least 5 words copied exactly from a search_page result.');
     if (!(await ctx.highlight(quote))) {

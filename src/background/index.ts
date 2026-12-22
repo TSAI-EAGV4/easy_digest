@@ -180,7 +180,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'levels': {
       const settings = await getSettings();
@@ -206,11 +206,22 @@ async function handle(msg: Request): Promise<ResponseMap[Request['type']]> {
     case 'openOptions':
       await chrome.runtime.openOptionsPage();
       return { ok: true };
+    case 'loadPdfReader':
+      await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, files: ['pdf-reader.js'] });
+      return { ok: true };
+    case 'readLocalPdf': {
+      // Only the file open in the tab that asks, never a path from the message.
+      if (!tab?.url?.startsWith('file:')) return { ok: false, error: { code: 'unknown', message: 'Not a local file.' } };
+      const bytes = new Uint8Array(await (await fetch(tab.url)).arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return { ok: true, data: btoa(binary) };
+    }
   }
 }
 
-chrome.runtime.onMessage.addListener((msg: Request, _sender, sendResponse) => {
-  handle(msg).then(sendResponse, (e) =>
+chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
+  handle(msg, sender.tab).then(sendResponse, (e) =>
     sendResponse({ ok: false, error: { code: 'unknown', message: String(e?.message ?? e) } }),
   );
   return true; // async response

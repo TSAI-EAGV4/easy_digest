@@ -82,6 +82,11 @@ const entries = [
     define: { ...common.define, ...noKeys },
   },
   {
+    // Injected only on PDFs, so other pages don't load pdf.js.
+    entryPoints: [path.join(root, 'src/content/pdf-reader.ts')],
+    outfile: path.join(outdir, 'pdf-reader.js'),
+  },
+  {
     entryPoints: [path.join(root, 'src/options/index.tsx')],
     outfile: path.join(outdir, 'options.js'),
     define: { ...common.define, ...noKeys },

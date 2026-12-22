@@ -1511,3 +1511,13 @@
 .ed-ask-input .ed-btn {
   height: 44px;
 }
+
+/* PDF page or video time of a point's source */
+.ed-tool-where {
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 28px;
+  color: var(--muted);
+  white-space: nowrap;
+}

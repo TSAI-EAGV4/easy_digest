@@ -96,6 +96,19 @@ export interface PageInput {
   wordCount: number;
   /** Percent of the page covered after truncation (100 when not truncated). */
   coveragePct: number;
+  /** Set when the text did not come from an ordinary web page. */
+  source?: PageSource;
+}
+
+/** Where the text of a PDF or video came from. Its passages can't be highlighted, only located. */
+export interface PageSource {
+  kind: 'pdf' | 'video';
+  /** What was read, e.g. "PDF, 15 pages" or "Video transcript". */
+  label: string;
+  /** Where each PDF page or stretch of video starts in `text`, e.g. {label: "p. 7", start: 21040}. */
+  parts: Array<{ label: string; start: number }>;
+  /** Why there is no text, in words for the user. */
+  problem?: string;
 }
 
 /** A link on the page, offered to the Ask agent's list_page_links tool. */

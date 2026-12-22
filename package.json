@@ -18,6 +18,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@mozilla/readability": "^0.6.0",
+    "pdfjs-dist": "^6.5.438",
     "preact": "^11.3.0"
   },
   "devDependencies": {

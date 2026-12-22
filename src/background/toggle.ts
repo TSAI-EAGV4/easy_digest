@@ -18,11 +18,11 @@ export function isRestricted(url: string | undefined): boolean {
   return RESTRICTED.some((re) => re.test(url));
 }
 
-async function flagRestricted(tabId: number | undefined) {
+async function flagRestricted(tabId: number | undefined, title = "EasyDigest can't run on this page.") {
   if (tabId === undefined) return;
   await chrome.action.setBadgeBackgroundColor({ tabId, color: '#A4473B' });
   await chrome.action.setBadgeText({ tabId, text: '!' });
-  await chrome.action.setTitle({ tabId, title: "EasyDigest can't run on this page." });
+  await chrome.action.setTitle({ tabId, title });
   setTimeout(() => {
     chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
     chrome.action.setTitle({ tabId, title: 'EasyDigest this page (Alt+Shift+D)' }).catch(() => {});
@@ -48,7 +48,11 @@ export async function toggleOverlay(tab: chrome.tabs.Tab): Promise<'toggled' | '
     await chrome.tabs.sendMessage(tabId, { type: 'toggle' });
     return 'toggled';
   } catch {
-    await flagRestricted(tabId);
+    const blockedFile = tab.url?.startsWith('file:') && !(await chrome.extension.isAllowedFileSchemeAccess());
+    await flagRestricted(
+      tabId,
+      blockedFile ? 'To read local files, turn on "Allow access to file URLs" for EasyDigest in chrome://extensions.' : undefined,
+    );
     return 'restricted';
   }
 }

@@ -21,7 +21,11 @@ export type Request =
   | { type: 'getSettings' }
   | { type: 'saveSettings'; settings: Settings }
   | { type: 'clearCache' }
-  | { type: 'openOptions' };
+  | { type: 'openOptions' }
+  /** Inject pdf-reader.js into the sender's tab. */
+  | { type: 'loadPdfReader' }
+  /** Read the local PDF open in the sender's tab; returns base64. */
+  | { type: 'readLocalPdf' };
 
 export interface SettingsView {
   settings: Settings;
@@ -35,6 +39,8 @@ export interface ResponseMap {
   saveSettings: { ok: true };
   clearCache: { ok: true; removed: number };
   openOptions: { ok: true };
+  loadPdfReader: { ok: true };
+  readLocalPdf: Result<string>;
 }
 
 /**

@@ -10,7 +10,8 @@ about the page with its own tools. Full design: [SPEC.md](SPEC.md).
 
 ## What it does
 
-Click the toolbar icon (or press **Alt+Shift+D**) on any page with text. An overlay slides in with:
+Click the toolbar icon (or press **Alt+Shift+D**) on any page with text, a PDF or a YouTube
+video. An overlay slides in with:
 
 - a 1–3 line **overview**
 - a numbered list of **`Heading: one or two lines`** key points
@@ -44,6 +45,24 @@ Also: estimated reading time per view, Copy as Markdown, Regenerate, a theme tha
 **Speed:** the default view streams in as it is written — first text in about 1 s, full view in about
 6–9 s on real pages (3–7 s with priority processing). The zoomed-out levels are written at the same time,
 and each point's +1 detail right after.
+
+### What it can read
+
+| Open in the tab | What is read | Each point links to |
+|---|---|---|
+| Web page | The article, or the visible text | The passage, highlighted on the page |
+| PDF, online or on your computer | The text of every page (`pdf.js`, inside the extension) | Its page number, e.g. **p. 7** |
+| YouTube video | Title, channel, full description and the transcript when there is one | Its time, e.g. **4:05** |
+
+The header says what was read ("PDF, 15 pages", "Video transcript"). If nothing can be read, the panel says why.
+
+- **PDFs on your computer:** turn on **Allow access to file URLs** for EasyDigest in `chrome://extensions` once.
+- **YouTube:** the transcript panel opens and closes by itself for a moment, because that is the only place
+  YouTube makes the transcript available. If YouTube changes that panel, the digest falls back to the description.
+- **YouTube Shorts:** only the title and description are read, as Shorts pages have no transcript panel.
+- **Not supported yet:** scanned or password-protected PDFs, text inside embedded frames, and apps that draw
+  their text as graphics (Google Docs, Figma). In PDFs with widely spaced letters, words can run apart, which
+  makes Ask's page search less reliable.
 
 ## Ask: a research agent for the page (Assignment 3)
 
@@ -370,7 +389,7 @@ The end-to-end tests call the real OpenAI and Exa APIs with your keys (a few cen
 Other checks:
 
 ```bash
-npm run build:test && node scripts/sites-check.mjs site-check     # digest 6 real websites
+npm run build:test && node scripts/sites-check.mjs site-check     # digest 9 live pages, incl. a PDF and a video
 npm run build:test && node scripts/qa-screens.mjs qa-screens      # screenshot every UI state
 ```
 

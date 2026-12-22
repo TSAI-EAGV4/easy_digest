@@ -69,7 +69,7 @@ const GIVE_ANSWER: ToolSpec = {
 
 const SYSTEM = `You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.
 
-Every user message is a JSON object: {"question", "selected_text" (may be empty), "page": {"title", "url", "site", "words"}}.
+Every user message is a JSON object: {"question", "selected_text" (may be empty), "page": {"title", "url", "site", "words", "type" (only for a PDF or video)}}.
 
 How to work:
 1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).
@@ -101,7 +101,7 @@ export function questionJson(input: Pick<AskInput, 'question' | 'selected' | 'pa
   return JSON.stringify({
     question: input.question.trim(),
     selected_text: input.selected.trim().slice(0, 2000),
-    page: { title: page.title, url: page.url, site: page.siteName, words: page.wordCount },
+    page: { title: page.title, url: page.url, site: page.siteName, words: page.wordCount, ...(page.source ? { type: page.source.label } : {}) },
   });
 }
 

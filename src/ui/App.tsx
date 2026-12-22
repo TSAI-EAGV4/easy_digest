@@ -22,7 +22,7 @@ import {
   viewReadingTime,
   type PointLevels,
 } from '../shared/view';
-import { clampLevel } from '../shared/util';
+import { clampLevel, locatePart } from '../shared/util';
 import { send } from '../shared/messages';
 import type { Api } from './api';
 import { Ask, type AskState, type Incoming } from './Ask';
@@ -33,7 +33,8 @@ import { levelLabel, ZoomControl } from './Zoom';
 
 /** What the overlay needs from the page it is shown on. */
 export interface PageHost {
-  extract(): PageInput;
+  /** Reads the open page, PDF or video. */
+  read(): Promise<PageInput>;
   /** The page's links, for the Ask agent. */
   links(): PageLink[];
   canLocate(quote: string): boolean;
@@ -128,7 +129,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
 
   // ---------- Loading the digest ----------
 
-  function run(force: boolean, allowShort = false) {
+  async function run(force: boolean, allowShort = false) {
     const id = ++runId.current;
     stopStream.current();
     setView('digest');
@@ -138,12 +139,14 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     setStage(0);
     let p: PageInput;
     try {
-      p = host.extract();
+      p = await host.read();
     } catch (e) {
+      if (id !== runId.current) return;
       setError({ code: 'unknown', message: `Couldn't read this page: ${(e as Error).message}` });
       setStatus('error');
       return;
     }
+    if (id !== runId.current) return; // closed or restarted meanwhile
     setPage(p);
     if (p.wordCount === 0) return setStatus('empty');
     if (p.wordCount < MIN_WORDS && !allowShort) return setStatus('short');
@@ -217,7 +220,10 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
         setAskState((s) => ({ ...s, model: v.settings.askModel ?? s.model }));
       })
       .catch(() => {});
-    return () => stopStream.current();
+    return () => {
+      runId.current++;
+      stopStream.current();
+    };
   }, []);
 
   // Staged loading messages + elapsed seconds.
@@ -673,9 +679,15 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
           </h1>
           <div class="ed-meta" hidden={view === 'ask'}>
             {page?.siteName && <span>{page.siteName}</span>}
+            {page?.source && !page.source.problem && (
+              <>
+                {page.siteName && <span class="ed-meta-dot" />}
+                <span data-testid="source-kind">{page.source.label}</span>
+              </>
+            )}
             {status === 'ready' && data && (
               <>
-                {page?.siteName && <span class="ed-meta-dot" />}
+                {(page?.siteName || page?.source) && <span class="ed-meta-dot" />}
                 <span data-testid="reading-time">{viewReadingTime(data.digest, global, pointLevels, deep)}</span>
                 <span class="ed-meta-dot" />
                 <span class="ed-level-label" data-testid="level-label">
@@ -730,8 +742,12 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
             <div class="ed-content">
               <Notice
                 icon={<IconLeaf />}
-                title="This page is already short"
-                text={`It has about ${page?.wordCount ?? 0} words — quick to read as it is.`}
+                title={page?.source ? 'There isn’t much to digest here' : 'This page is already short'}
+                text={
+                  page?.source
+                    ? `${page.source.label}: about ${page.wordCount} words.`
+                    : `It has about ${page?.wordCount ?? 0} words — quick to read as it is.`
+                }
                 actions={
                   <button class="ed-btn is-primary" data-testid="digest-anyway" onClick={() => run(false, true)}>
                     Digest anyway
@@ -744,7 +760,10 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
               <Notice
                 icon={<IconAlert />}
                 title="Couldn't find readable text"
-                text="This page doesn't seem to have text EasyDigest can read."
+                text={
+                  page?.source?.problem ??
+                  "This page doesn't seem to have text EasyDigest can read. It may show its content as images, or inside an embedded frame. You can still use the Ask tab to search the web."
+                }
                 actions={
                   <button class="ed-btn" onClick={() => run(false)}>
                     Try again
@@ -779,6 +798,7 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
                 pending={pending}
                 deepErrors={deepErrors}
                 found={found}
+                page={page}
                 levels={levels}
                 levelsError={levelsError}
                 target={ready ? target : null}
@@ -910,6 +930,7 @@ function DigestBody(props: {
   pending: Record<string, true>;
   deepErrors: Record<string, AppError>;
   found: Record<string, boolean>;
+  page: PageInput | null;
   levels: LevelsStatus;
   levelsError?: AppError;
   target: Target;
@@ -996,6 +1017,7 @@ function DigestBody(props: {
               levelsError={levelsError}
               overridden={pointLevels[p.id] !== undefined}
               sourceFound={found[p.id] !== false}
+              sourceLabel={props.page?.source ? locatePart(props.page, p.source_quote) : null}
               target={props.target === p.id}
               zoomKey={props.zoomKey}
               flash={props.flash === p.id}

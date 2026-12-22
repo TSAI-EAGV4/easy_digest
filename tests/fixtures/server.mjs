@@ -11,7 +11,8 @@ createServer(async (req, res) => {
   const name = path.basename(new URL(req.url, 'http://x').pathname) || 'article.html';
   try {
     const body = await readFile(path.join(dir, name));
-    res.writeHead(200, { 'content-type': name.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/plain' });
+    const types = { '.html': 'text/html; charset=utf-8', '.pdf': 'application/pdf' };
+    res.writeHead(200, { 'content-type': types[path.extname(name)] ?? 'text/plain' });
     res.end(body);
   } catch {
     res.writeHead(404).end('not found');

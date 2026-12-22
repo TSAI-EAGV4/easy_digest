@@ -1,5 +1,7 @@
 // Small pure helpers, unit-tested in tests/unit.
 
+import type { PageInput } from './types';
+
 const TRACKING_PARAM = /^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$|ref_src$|igshid$|si$)/i;
 
 /** Normalise a URL for caching: drop #hash and tracking params, sort the rest. */
@@ -75,4 +77,22 @@ export function normalizeForMatch(s: string): string {
     .replace(/…/g, '...')
     .replace(/[\s ]+/g, ' ')
     .trim();
+}
+
+/** The PDF page ("p. 7") or video time ("4:05") a passage comes from, if it can be found. */
+export function locatePart(page: PageInput, quote: string): string | null {
+  // Spaces are ignored: PDFs often space words differently from how a model copies them.
+  const squash = (s: string) => normalizeForMatch(s).replace(/\s/g, '');
+  const q = squash(quote).slice(0, 60);
+  if (!q) return null;
+  const parts = page.source?.parts ?? [];
+  let text = '';
+  const starts = parts.map((p, i) => {
+    const start = text.length;
+    text += squash(page.text.slice(p.start, parts[i + 1]?.start));
+    return start;
+  });
+  const at = text.indexOf(q);
+  if (at < 0) return null;
+  return parts[starts.findLastIndex((s) => s <= at)].label;
 }

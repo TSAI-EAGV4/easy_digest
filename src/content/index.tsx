@@ -6,8 +6,9 @@ import css from '../ui/styles.css';
 import { App, type PageHost } from '../ui/App';
 import { backgroundApi } from '../ui/api';
 import type { ContentMessage } from '../shared/messages';
-import { extractLinks, extractPage } from './extract';
+import { extractLinks } from './extract';
 import { canLocate, clearHighlight, jumpTo } from './locate';
+import { readPage } from './read';
 import { detectPageTheme } from './theme';
 
 declare global {
@@ -48,7 +49,7 @@ const host: PageHost = {
     host.panelWidth = w;
     chrome.storage.local.set({ [WIDTH_KEY]: w }).catch(() => {});
   },
-  extract: () => extractPage(document),
+  read: readPage,
   links: () => extractLinks(document),
   canLocate,
   jump: jumpTo,

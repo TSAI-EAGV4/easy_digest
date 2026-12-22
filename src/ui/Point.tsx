@@ -14,6 +14,8 @@ export interface PointProps {
   levelsError?: AppError;
   overridden: boolean;
   sourceFound: boolean;
+  /** PDF page or video time of the source; shown instead of the jump button. */
+  sourceLabel: string | null;
   /** The point is the current zoom target (hovered). */
   target: boolean;
   /** Ctrl/⌘ is held: zoom target is emphasised. */
@@ -195,7 +197,11 @@ export function Point(props: PointProps) {
               <IconReset />
             </button>
           )}
-          <button
+          {props.sourceLabel ? (
+            <span class="ed-tool-where" data-testid="source-label" title="Where this comes from">
+              {props.sourceLabel}
+            </span>
+          ) : <button
             class="ed-tool-btn"
             data-testid="jump"
             title={sourceFound ? 'Show this on the page' : "Couldn't locate on page"}
@@ -204,7 +210,7 @@ export function Point(props: PointProps) {
             onClick={props.onJump}
           >
             <IconSource />
-          </button>
+          </button>}
         </div>
       )}
     </li>

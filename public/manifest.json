@@ -20,7 +20,7 @@
     "service_worker": "background.js"
   },
   "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["https://api.openai.com/*", "https://api.anthropic.com/*", "https://api.exa.ai/*"],
+  "host_permissions": ["https://api.openai.com/*", "https://api.anthropic.com/*", "https://api.exa.ai/*", "file:///*"],
   "options_page": "options.html",
   "commands": {
     "_execute_action": {

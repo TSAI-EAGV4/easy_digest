@@ -26,7 +26,7 @@ choice point by point while reading.
 
 **Non-goals (v1)**
 - Languages other than English (the digest is always in English).
-- PDFs opened in Chrome's PDF viewer, video/audio transcripts, canvas-rendered apps.
+- Canvas-rendered apps, scanned PDFs, audio. (PDFs and YouTube transcripts were added later, see §18.)
 - Chrome's own pages (`chrome://`, Chrome Web Store) — Chrome does not allow extensions there.
 - Publishing to the Chrome Web Store.
 - Sync across devices, accounts, history of digests.
@@ -164,7 +164,8 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 background bundle only, at build time. The settings override, if set, takes precedence for its provider.
 `.env` and `dist/` are git-ignored. No key reaches the content script or the page.
 
-**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `https://api.exa.ai/*` only.
+**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `https://api.exa.ai/*`,
+plus `file:///*` for local PDFs, which Chrome ignores until the user turns on "Allow access to file URLs".
 No "read and change all your data on all websites" warning.
 
 ## 10. Model calls
@@ -409,3 +410,24 @@ question, plus Exa ($0.007 per search, $0.001 per page read).
 (full history each turn, reasoning replay, invalid answer retried, nudge, step limit) and on Claude
 (`tool_use` / `tool_result`). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
 and an answer → step JSON → follow-up with history → log download → tabs keep the chat → New chat.
+
+## 18. PDFs and YouTube
+
+`src/content/read.ts` picks a reader for the open tab; all of them return the same `PageInput`, so the digest,
+zoom levels, cache and Ask work unchanged. PDFs and videos also set `source`: a label shown in the header, and
+where each PDF page or stretch of video starts in the text.
+
+- **PDF** (`document.contentType` is `application/pdf`): the content script downloads the file again from the
+  tab's address, and the worker injects `pdf-reader.js` (`pdf.js`, 1.7 MB, loaded only on PDFs). Lines are joined
+  into paragraphs (`pdf-text.ts`) and rotated margin text is dropped. Local files are read by the worker, and
+  only the file open in the asking tab. Under 5 words per page counts as a scan. Scanned, locked, damaged and
+  unreachable files each get their own message.
+- **YouTube** (`/watch`, `/shorts/`, `/live/`): details come from a fresh copy of the watch page, so they are right
+  after in-app navigation. Direct transcript requests are refused by YouTube (tested: empty reply and HTTP 400),
+  so the transcript is read from YouTube's own panel, which is then closed again. Without a transcript, the
+  description is used and the header says so.
+- **Locating a point:** `locatePart` finds the source quote and returns "p. 7" or "4:05", shown in place of the jump
+  button. `search_page` returns the same label, and `highlight_on_page` tells the model to cite it instead.
+
+**Tests.** Unit: `tests/unit/read.test.ts`. End-to-end: `tests/e2e/pdf.spec.ts` (digest, page numbers, Ask, local,
+scanned and locked files). YouTube depends on the live site, so it is in `scripts/sites-check.mjs` instead.

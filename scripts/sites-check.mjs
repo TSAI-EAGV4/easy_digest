@@ -17,6 +17,8 @@ const DEFAULT_SITES = [
   'https://www.anthropic.com/engineering/building-effective-agents',
   'https://lilianweng.github.io/posts/2023-06-23-agent/',
   'https://github.blog/engineering/', // dark page
+  'https://arxiv.org/pdf/1706.03762', // PDF
+  'https://www.youtube.com/watch?v=aircAruvnKk', // video transcript
 ];
 
 const [outDir = 'site-check', ...urls] = process.argv.slice(2);

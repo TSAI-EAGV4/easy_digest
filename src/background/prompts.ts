@@ -19,7 +19,7 @@ function pageBlock(page: PageInput): string {
       ? `\nNOTE: The page was too long and was cut. The text below is the first ${page.coveragePct}% of it.`
       : '';
   return `PAGE TITLE: ${page.title || '(none)'}
-SITE: ${page.siteName || '(unknown)'}
+SITE: ${page.siteName || '(unknown)'}${page.source ? `\nTYPE: ${page.source.label}` : ''}
 URL: ${page.url}
 LENGTH: about ${page.wordCount} words${truncated}
 
