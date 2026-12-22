@@ -2,9 +2,6 @@
 
 import { useState } from 'preact/hooks';
 
-/** Long and the same in every request, so folded until opened. */
-const FOLDED = new Set(['tools']);
-
 const isBranch = (v: unknown): v is object => typeof v === 'object' && v !== null && Object.keys(v).length > 0;
 
 /** What a folded part holds, e.g. `search_page · 5 fields` or `6 items`. */
@@ -16,9 +13,9 @@ function summary(value: object): string {
   return `${label ? `${label} · ` : ''}${n} field${n === 1 ? '' : 's'}`;
 }
 
-function Node(props: { name?: string; value: unknown; last: boolean; /** Overrides what is open at first. */ open?: boolean; root?: boolean }) {
+function Node(props: { name?: string; value: unknown; last: boolean; /** Whether this part and those in it start open. The root always does. */ open: boolean; root?: boolean }) {
   const { name, value, last } = props;
-  const [open, setOpen] = useState(props.root || (props.open ?? !FOLDED.has(name ?? '')));
+  const [open, setOpen] = useState(props.root || props.open);
   const key = name !== undefined && (
     <>
       <span class="is-key">{JSON.stringify(name)}</span>
@@ -69,8 +66,9 @@ function Node(props: { name?: string; value: unknown; last: boolean; /** Overrid
   );
 }
 
-export function Json({ value, controls }: { value: unknown; /** Show "Fold all" and "Unfold all". */ controls?: boolean }) {
-  const [all, setAll] = useState<{ open?: boolean; n: number }>({ n: 0 });
+/** `controls`: for long JSON. Starts with only the top-level keys showing, with "Fold all" and "Unfold all". */
+export function Json({ value, controls = false }: { value: unknown; controls?: boolean }) {
+  const [all, setAll] = useState({ open: !controls, n: 0 });
   return (
     <>
       {controls && (

@@ -106,7 +106,8 @@ the first LLM call to the final answer, with a separate card for every step:
 
 Request and Response each switch between **Readable** and **Exact JSON** (the body sent to or received from OpenAI
 or Anthropic), with a **Copy JSON** button. The JSON is a tree: click any line with an arrow to fold or unfold it,
-or use **Fold all** / **Unfold all**. The long `tools` part starts folded. API keys travel in a header, so they are never in this JSON. The
+or use **Fold all** / **Unfold all**. It starts with
+only the top-level keys showing. API keys travel in a header, so they are never in this JSON. The
 models' private reasoning only comes back encrypted, so those long strings are shortened and labelled.
 
 ### The agent loop

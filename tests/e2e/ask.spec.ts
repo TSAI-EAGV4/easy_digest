@@ -74,23 +74,32 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await request.getByTestId('kept').locator('button').first().click();
   await expect(entries.first()).toContainText('selected_text');
 
-  // Exact JSON: a tree that folds, with the tools folded at first.
+  // Exact JSON: a tree that starts with only its top-level keys showing.
   await request.getByTestId('raw-json').click();
   const json = request.getByTestId('json');
   await expect(json).toContainText('"previous_response_id"');
   const tools5 = json.getByRole('button', { name: /"tools"/ });
   await expect(tools5).toHaveAttribute('aria-expanded', 'false');
   await expect(tools5).toContainText('5 items');
-  await expect(json).not.toContainText('"parameters"');
+  await expect(json.getByRole('button', { expanded: true })).toHaveCount(1); // only the outermost
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/json-folded.png` });
   await tools5.click();
-  await expect(json).toContainText('"parameters"');
+  await expect(json).toContainText('search_page · ');
   await request.getByRole('button', { name: 'Fold all', exact: true }).click();
-  await expect(json.getByRole('button', { expanded: true })).toHaveCount(1); // only the outermost
+  await expect(json.getByRole('button', { expanded: true })).toHaveCount(1);
   await request.getByRole('button', { name: 'Unfold all' }).click();
+  await expect(json).toContainText('"parameters"');
   await expect(json.getByRole('button', { expanded: false })).toHaveCount(0);
   await calls.nth(0).getByTestId('call-response').locator('button').first().click();
   await expect(calls.nth(0).getByTestId('entry').last()).toContainText('query');
+  // The response's exact JSON starts folded too.
+  const response = calls.nth(0).getByTestId('call-response');
+  await response.getByTestId('raw-json').click();
+  await expect(response.getByTestId('json')).toContainText('"created_at"');
+  await expect(response.getByTestId('json').getByRole('button', { name: /"output"/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(response.getByTestId('json').getByRole('button', { expanded: true })).toHaveCount(1);
+  await response.scrollIntoViewIfNeeded();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/json-response.png` });
   // Tool calls are cards of their own, after the LLM call that asked for them; the answer is last.
   const search = turn.getByTestId('tool-call').first();
   await search.getByRole('button', { name: /Output/ }).click();

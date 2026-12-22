@@ -421,7 +421,8 @@ it as `exchange` (keys are in headers, so never included; encrypted reasoning is
 reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it as a numbered timeline with separate
 cards: LLM call (Request, Response; `keptBefore` rebuilds what the provider already had, shown folded), Tool call (Input, Output,
 and which LLM call asked for it) and Final answer (the accepted `give_answer`). Failed calls are shown too.
-JSON is drawn by `src/ui/Json.tsx` as a tree in which every object and list folds; `tools` starts folded.
+JSON is drawn by `src/ui/Json.tsx` as a tree in which every object and list folds. Exact JSON
+starts with only the top-level keys showing.
 Tests: `tests/unit/exchange.test.ts`, `tests/e2e/ask.spec.ts` (OpenAI) and `tests/e2e/behind.spec.ts` (Claude).
 
 **Keeping the chat.** `src/ui/chat.ts` holds a page's chat in the content script, outside the panel, so closing the
