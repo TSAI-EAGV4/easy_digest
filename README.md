@@ -81,7 +81,7 @@ An agent then researches the answer while you watch:
   exact JSON arguments and JSON result
 - the **answer** follows as short titled sections with bullets, the **sources** it used (this page and
   web pages) and up to three **follow-up questions** to click
-- ask follow-ups in the same chat: the model gets the whole conversation again
+- ask follow-ups in the same chat: the model has the whole conversation, though only your new question is sent
 - switch the model at the top (GPT-6 Luna by default, or Claude Haiku 5.5, both at medium reasoning);
   switching starts a new chat
 - **Download log** saves the chat as JSON: every exact request and response, every tool call and result, and
@@ -89,7 +89,8 @@ An agent then researches the answer while you watch:
 
 **The chat stays while the tab is open.** Close the panel with ✕ or the toolbar icon, or reload the page, and the
 chat is still there; a question that is running finishes while the panel is closed. Each tab and page has its own
-chat. It is kept in memory only and goes away when you close the tab, or with **New chat**.
+chat. Your copy is kept in memory only and goes away when you close the tab, or with **New chat**. The model
+providers keep one too, for a limited time: see [Who keeps the conversation](#who-keeps-the-conversation).
 
 ### Behind the scenes
 
@@ -99,12 +100,13 @@ the first LLM call to the final answer, with a separate card for every step:
 
 | Card | What it shows when opened |
 |---|---|
-| **LLM call** (blue) | **Request**: endpoint, settings, system prompt, tool schemas and the conversation so far, with messages added since the previous call marked **new**. **Response**: what the model decided, with its tool calls |
+| **LLM call** (blue) | **Request**: endpoint, settings, tool schemas and the new messages. What the provider already has is listed separately as **earlier messages, kept by OpenAI/Anthropic**. **Response**: what the model decided, with its tool calls |
 | **Tool call** (amber) | Which LLM call asked for it, the **Input** the model gave and the **Output** sent back in the next LLM call |
 | **Final answer** (green) | The accepted `give_answer` call that ends the run |
 
 Request and Response each switch between **Readable** and **Exact JSON** (the body sent to or received from OpenAI
-or Anthropic), with a **Copy JSON** button. API keys travel in a header, so they are never in this JSON. The
+or Anthropic), with a **Copy JSON** button. The JSON is a tree: click any line with an arrow to fold or unfold it,
+or use **Fold all** / **Unfold all**. The long `tools` part starts folded. API keys travel in a header, so they are never in this JSON. The
 models' private reasoning only comes back encrypted, so those long strings are shortened and labelled.
 
 ### The agent loop
@@ -115,8 +117,9 @@ Each question runs one loop in the background worker (`src/background/agent.ts`)
    `{"question": "...", "selected_text": "...", "page": {"title", "url", "site", "words"}}`
 2. The model replies with tool calls. The extension runs **every** call and appends each result (JSON) to
    the conversation.
-3. The **whole conversation** (questions, model replies, tool calls, tool results) is sent again, and the
-   model decides the next step.
+3. The tool results go to the model as a **continuation of its last reply**. The provider adds everything
+   before them, so the model still reads the **whole conversation** (questions, replies, tool calls, tool
+   results) and decides the next step.
 4. It ends when the model calls **`give_answer`** with a final answer that passes the answer schema. If the
    answer doesn't fit the schema, the errors go back as that tool's result and the model fixes it.
 
@@ -129,7 +132,8 @@ sequenceDiagram
   participant T as Tools (page · Exa web search)
   U->>W: question JSON + chat history
   loop until give_answer (max 8 model calls)
-    W->>M: system prompt + full conversation + tool schemas
+    W->>M: what is new (first call: system prompt, tools, question)
+    Note over M: adds the conversation it kept
     M-->>W: tool calls (JSON arguments)
     W->>T: run each call
     T-->>W: {"ok": true, "data": …} or {"ok": false, "error": …, "hint": …}
@@ -142,7 +146,22 @@ sequenceDiagram
 One shared harness (`src/background/llm/`) serves both providers: the loop, timeouts, retries and errors
 are common code, and two thin translators map the same messages and tool schemas to OpenAI's Responses
 API (`function_call` / `function_call_output`) and Anthropic's Messages API (`tool_use` / `tool_result`).
-Each model's own reply blocks (including its hidden reasoning) are sent back unchanged on the next turn.
+
+#### Who keeps the conversation
+
+Both providers can keep a conversation, so a request carries only what is new:
+
+| | OpenAI | Anthropic |
+|---|---|---|
+| Feature | [`previous_response_id`](https://developers.openai.com/api/docs/guides/conversation-state) with `store: true` | [Message threads](https://platform.claude.com/docs/en/build-with-claude/message-threads) (beta): `thread: {type: "continue", previous_message_id}` |
+| Sent with every request | New messages + tool schemas | New messages only |
+| Kept for | 30 days by default | Plan for 5 minutes after the last reply; 1 hour at most |
+
+- **It saves upload, not tokens**: the model still reads the earlier messages, and they are billed as input.
+- **Nothing breaks when it expires.** EasyDigest keeps its own full copy of the chat. If the provider no longer
+  has the conversation, that call fails, and the next one sends everything again and continues from there. Both
+  calls show up in Behind the scenes.
+- Only the Ask agent does this. Digest calls are single requests and are sent to OpenAI with `store: false`.
 
 ### Tools
 
@@ -168,16 +187,16 @@ tool call with its arguments and result, timing, tokens, cost) and a readable `.
 
 | # | Page · question | Model | Tools used, in order | Time | Model cost | Log |
 |---|---|---|---|---|---|---|
-| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url ×3, give_answer | 10.6 s | $0.0016 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.2 s | $0.0015 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
-| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 1.6 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, give_answer | 3.8 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
-| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page, list_page_links, read_url, give_answer | 7.2 s | $0.0007 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 7.6 s | $0.0015 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
-| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search, read_url, give_answer | 6.6 s | $0.0008 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
-| | | Claude Haiku 5.5 | search_page, web_search, read_url, give_answer | 9.0 s | $0.0020 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
+| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url ×3, give_answer | 17.8 s | $0.0015 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search ×2, give_answer | 10.3 s | $0.0023 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
+| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | search_page, give_answer | 4.4 s | $0.0003 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, give_answer | 3.6 s | $0.0008 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
+| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | search_page ×2, list_page_links ×2, read_url, give_answer | 11.5 s | $0.0007 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 5.9 s | $0.0015 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
+| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page ×2, web_search ×2, give_answer | 13.9 s | $0.0007 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
+| | | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.2 s | $0.0015 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
 
-Every run answered, and every tool was used. Web search and page reads add up to about $0.015 per question.
+Every run answered, and every tool was used. Web search and page reads add up to at most $0.017 per question.
 
 ## Setup
 
@@ -268,7 +287,7 @@ flowchart LR
     toggle["Toggle + inject"]
     router["Digest port + message router"]
     calls["Model calls<br/>core · overview levels · point details · deepen"]
-    agent["Ask agent loop<br/>full history each turn, ≤ 8 steps"]
+    agent["Ask agent loop<br/>sends what is new, ≤ 8 steps"]
     tools["Tools<br/>search_page · list_page_links<br/>web_search · read_url"]
     client["Model harness<br/>one loop for both providers<br/>streaming, JSON schema, validate + retry once"]
     cache[("Cache<br/>chrome.storage.local<br/>URL + text hash + model")]

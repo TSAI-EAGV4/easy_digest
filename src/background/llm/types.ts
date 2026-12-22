@@ -41,7 +41,7 @@ export type Msg =
        * blocks), replayed as-is on the next request so hidden reasoning and signed
        * blocks survive. Only used by the provider that wrote it.
        */
-      native?: { provider: Provider; items: unknown[] };
+      native?: { provider: Provider; items: unknown[]; /** The reply's id, to continue the conversation from. */ id?: string };
     }
   | { role: 'tool'; results: ToolResult[] };
 
@@ -71,6 +71,13 @@ export interface TurnRequest {
   /** Ask for a JSON reply that follows this schema (used when there are no tools). */
   format?: { name: string; schema: object };
   opt: Options;
+  /**
+   * Let the provider keep the conversation (OpenAI `previous_response_id`, Claude message
+   * threads). 'continue' sends only what is new since the provider's last reply;
+   * 'restart' sends everything again and starts a new kept conversation. Without it,
+   * everything is sent and nothing is kept.
+   */
+  keep?: 'continue' | 'restart';
   signal: AbortSignal;
   /** Called with all text of this turn received so far, as the model writes it. */
   onText?: (soFar: string) => void;
@@ -82,6 +89,8 @@ export type TurnResult =
   | { kind: 'done'; message: Extract<Msg, { role: 'assistant' }>; usage: Usage }
   | { kind: 'incomplete' }
   | { kind: 'refused' }
+  /** The provider can't continue the kept conversation: send it again in full. */
+  | { kind: 'lost'; message: string }
   | { kind: 'http'; status: number; code: string; message: string }
   | { kind: 'timeout' }
   | { kind: 'network' };
@@ -92,4 +101,13 @@ export function addUsage(into: Usage, u: Usage) {
   into.input += u.input;
   into.cached += u.cached;
   into.output += u.output;
+}
+
+/** With `keep: 'continue'`: the reply to continue from, and the messages the provider hasn't seen. */
+export function unsent(req: Pick<TurnRequest, 'keep' | 'messages'>, provider: Provider): { previousId?: string; messages: Msg[] } {
+  const { keep, messages } = req;
+  const at = messages.findLastIndex((m) => m.role === 'assistant');
+  const last = messages[at];
+  if (keep !== 'continue' || last?.role !== 'assistant' || last.native?.provider !== provider || !last.native.id) return { messages };
+  return { previousId: last.native.id, messages: messages.slice(at + 1) };
 }

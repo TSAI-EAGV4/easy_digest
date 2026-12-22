@@ -11,7 +11,7 @@ import { ASK_EFFORT, type AppError, type AskAnswer, type AskStep, type PageInput
 import { shortenHidden, type Exchange } from '../shared/exchange';
 import { validate, type Schema } from '../shared/validate';
 import { classify, fail, missingKey, relaxOptions, sendTurn } from './llm/harness';
-import { addUsage, noUsage, type Msg, type Options, type ToolResult, type ToolSpec, type Usage } from './llm/types';
+import { addUsage, noUsage, type Msg, type Options, type ToolResult, type TurnRequest, type ToolSpec, type Usage } from './llm/types';
 import { runTool, TOOLS, type ToolContext } from './tools';
 
 export const MAX_STEPS = 8;
@@ -114,6 +114,9 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
   const tools = [...TOOLS, GIVE_ANSWER];
   const opt: Options = { effort: ASK_EFFORT, verbosity: null, priority: false };
   const usage = noUsage();
+  // The provider keeps the conversation; if it lost it, everything is sent again.
+  let keep: TurnRequest['keep'] = 'continue';
+  let lost = 0;
   let nudged = false;
   let lastError: AppError | null = null;
 
@@ -125,7 +128,7 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
     const callModel = async () => {
       const started = Date.now();
       const trace: Exchange = { endpoint: '', request: null, response: null };
-      const r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt, trace });
+      const r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM, messages, tools, opt, keep, trace });
       const done = r.kind === 'done';
       onStep({
         type: 'model',
@@ -135,16 +138,25 @@ export async function runAgent(input: AskInput, ctx: ToolContext, onStep: (s: As
         ms: Date.now() - started,
         usage: done ? r.usage : noUsage(),
         exchange: shortenHidden(trace),
-        ...(done ? {} : { error: r.kind === 'http' ? `HTTP ${r.status}: ${r.message}` : r.kind }),
+        ...(done ? {} : { error: r.kind === 'http' ? `HTTP ${r.status}: ${r.message}` : r.kind === 'lost' ? r.message : r.kind }),
       });
       return r;
     };
     let r = await callModel();
-    // A model may reject an optional setting: switch it off and retry this step.
-    while (r.kind === 'http' && r.status === 400 && relaxOptions(opt, r.message)) r = await callModel();
+    for (;;) {
+      if (r.kind === 'lost' && keep) {
+        // Expired or not continuable: send it all. If that keeps happening, stop asking the provider to keep it.
+        keep = ++lost < 2 ? 'restart' : undefined;
+      } else if (!(r.kind === 'http' && r.status === 400 && relaxOptions(opt, r.message))) {
+        break; // fine, or an error that a retry (without an optional setting) won't fix
+      }
+      r = await callModel();
+    }
+    if (keep) keep = 'continue';
     if (r.kind === 'http') return classify(r.status, r.code, r.message, input.model);
     if (r.kind === 'timeout') return fail('timeout', 'The model took too long to reply. Try again.');
     if (r.kind === 'network') return fail('network', 'Check your internet connection and try again.');
+    if (r.kind === 'lost') return fail('server', 'The model API could not continue this conversation. Start a new chat.');
     if (r.kind === 'refused') return fail('bad_json', 'The model declined to answer this question.');
     if (r.kind === 'incomplete') return fail('bad_json', 'The reply was cut short. Try a simpler question.');
 

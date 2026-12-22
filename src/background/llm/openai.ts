@@ -5,13 +5,13 @@
 // that on a long page. With streaming, response headers arrive immediately and
 // events keep flowing, so the worker stays alive until the reply is complete.
 
-import type { Msg, TurnRequest, TurnResult, Usage } from './types';
+import { unsent, type Msg, type TurnRequest, type TurnResult, type Usage } from './types';
 
 export const OPENAI_API = 'https://api.openai.com/v1';
 
 /** Neutral history → Responses API input items. */
-function toInput(system: string, messages: Msg[]): unknown[] {
-  const input: unknown[] = [{ role: 'developer', content: system }];
+function toInput(messages: Msg[]): unknown[] {
+  const input: unknown[] = [];
   for (const m of messages) {
     if (m.role === 'user') input.push({ role: 'user', content: m.content });
     else if (m.role === 'tool') {
@@ -63,7 +63,7 @@ function toMessage(response: any, streamed: string): TurnResult {
   if (!text && !calls.length) return { kind: 'refused' };
   return {
     kind: 'done',
-    message: { role: 'assistant', text, calls, ...(items.length ? { native: { provider: 'openai' as const, items } } : {}) },
+    message: { role: 'assistant', text, calls, ...(items.length ? { native: { provider: 'openai' as const, items, id: response.id } } : {}) },
     usage: usageOf(response?.usage),
   };
 }
@@ -71,15 +71,18 @@ function toMessage(response: any, streamed: string): TurnResult {
 export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
   const { opt } = req;
   const tools = req.tools ?? [];
+  const { previousId, messages } = unsent(req, 'openai');
   const payload = {
     model: req.model,
     ...(opt.effort ? { reasoning: { effort: opt.effort } } : {}),
     ...(opt.priority ? { service_tier: 'priority' } : {}),
-    input: toInput(req.system, req.messages),
+    // A kept conversation includes the system prompt, but not the tools.
+    ...(previousId ? { previous_response_id: previousId } : {}),
+    input: [...(previousId ? [] : [{ role: 'developer', content: req.system }]), ...toInput(messages)],
     ...(tools.length
       ? {
           tools: tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: true })),
-          // Nothing is stored server-side, so hidden reasoning comes back encrypted and is replayed.
+          // Hidden reasoning comes back encrypted, so the conversation can be sent in full if needed.
           include: ['reasoning.encrypted_content'],
         }
       : {}),
@@ -88,7 +91,7 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
       ...(opt.verbosity ? { verbosity: opt.verbosity } : {}),
     },
     max_output_tokens: 32_000,
-    store: false,
+    store: !!req.keep,
     stream: true,
   };
   const url = `${OPENAI_API}/responses`;
@@ -103,6 +106,7 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => ({}));
     if (req.trace) req.trace.response = { status: res.status, ...body };
+    if (body?.error?.code === 'previous_response_not_found') return { kind: 'lost', message: body.error.message };
     return { kind: 'http', status: res.status, code: body?.error?.code ?? '', message: body?.error?.message ?? '' };
   }
 

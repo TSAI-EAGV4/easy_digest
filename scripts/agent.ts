@@ -118,18 +118,18 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
     '',
     '## Reasoning chain',
     '',
-    'Every request carries the system prompt, the tools and the whole conversation so far. Only what is new in each',
-    'request is listed here; the `.json` file next to this one has every request and response in full (`steps[].exchange`).',
+    'The first request carries the system prompt, the tools and the question. Later ones send only what is new: the provider',
+    'keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.',
+    'The `.json` file next to this one has every request and response in full (`steps[].exchange`).',
   ];
-  let sent = 0;
   for (const s of steps) {
     if (s.type === 'model') {
       lines.push('', `**Step ${s.step} · model** (${(s.ms / 1000).toFixed(1)} s)${s.error ? `: failed, ${s.error}` : ''}`);
       const req = readRequest(s.exchange.request ?? {});
-      const added = req.entries.filter((e) => e.index >= sent);
-      lines.push(details(`Request: system prompt + ${req.tools.length} tools + ${req.count} message(s), ${req.count - sent} new · ${s.usage.input} tokens in`, added));
+      const sent = [req.system && 'system prompt', req.tools.length && `${req.tools.length} tools`, `${req.count} message(s)`].filter(Boolean).join(' + ');
+      const kept = req.continues ? ` · continues from ${req.continues.slice(0, 12)}…` : '';
+      lines.push(details(`Request: ${sent}${kept} · ${s.usage.input} tokens read`, req.entries));
       lines.push(details(`Response · ${s.usage.output} tokens out`, readResponse(s.exchange.response)));
-      sent = req.count;
     } else if (s.type === 'tool') {
       lines.push(`- \`${s.name}\` ${short(s.args, 200)}`);
       lines.push(`  → ${s.result.ok ? 'ok' : 'error'}: ${short(s.result.ok ? s.result.data : { error: s.result.error, hint: s.result.hint }, 300)}`);

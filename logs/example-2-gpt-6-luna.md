@@ -3,17 +3,18 @@
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 1.6 s · model cost: $0.0003
+- Time: 4.4 s · model cost: $0.0003
 - Tools used: search_page, give_answer
 
 ## Reasoning chain
 
-Every request carries the system prompt, the tools and the whole conversation so far. Only what is new in each
-request is listed here; the `.json` file next to this one has every request and response in full (`steps[].exchange`).
+The first request carries the system prompt, the tools and the question. Later ones send only what is new: the provider
+keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
+The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (0.6 s)
+**Step 1 · model** (1.6 s)
 
-<details><summary>Request: system prompt + 5 tools + 1 message(s), 1 new · 937 tokens in</summary>
+<details><summary>Request: system prompt + 5 tools + 1 message(s) · 937 tokens read</summary>
 
 ```json
 {
@@ -42,29 +43,21 @@ request is listed here; the `.json` file next to this one has every request and 
   "name": "search_page",
   "content": {
     "query": "curiosity",
-    "max_results": 5
+    "max_results": 4
   }
 }
 ```
 
 </details>
 
-- `search_page` {"query":"curiosity","max_results":5}
+- `search_page` {"query":"curiosity","max_results":4}
   → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
 
-**Step 2 · model** (1.0 s)
+**Step 2 · model** (2.8 s)
 
-<details><summary>Request: system prompt + 5 tools + 3 message(s), 2 new · 1383 tokens in</summary>
+<details><summary>Request: 5 tools + 1 message(s) · continues from resp_0c51d09… · 1274 tokens read</summary>
 
 ```json
-{
-  "type": "call",
-  "name": "search_page",
-  "content": {
-    "query": "curiosity",
-    "max_results": 5
-  }
-}
 {
   "type": "result",
   "content": {
@@ -91,7 +84,7 @@ request is listed here; the `.json` file next to this one has every request and 
 </details>
 
 
-<details><summary>Response · 125 tokens out</summary>
+<details><summary>Response · 123 tokens out</summary>
 
 ```json
 {
@@ -106,7 +99,7 @@ request is listed here; the `.json` file next to this one has every request and 
       },
       {
         "heading": "What it means",
-        "body": "The essay presents curiosity as both motivation and guidance: it energizes your work and can point you toward what to pursue."
+        "body": "Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work."
       }
     ],
     "sources": [],
@@ -131,5 +124,5 @@ request is listed here; the `.json` file next to this one has every request and 
 
 **What it means**
 
-The essay presents curiosity as both motivation and guidance: it energizes your work and can point you toward what to pursue.
+Graham presents curiosity as both motivation and guidance: it energizes you and helps point you toward worthwhile work.
 

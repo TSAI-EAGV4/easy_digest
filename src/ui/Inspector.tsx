@@ -4,8 +4,9 @@
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { readRequest, readResponse, type Entry, type EntryKind } from '../shared/exchange';
-import type { AskStep } from '../shared/types';
+import { keptBefore, readRequest, readResponse, type Entry, type EntryKind } from '../shared/exchange';
+import { isClaude, type AskStep } from '../shared/types';
+import { Json } from './Json';
 
 type ModelStep = Extract<AskStep, { type: 'model' }>;
 type ToolStep = Extract<AskStep, { type: 'tool' }>;
@@ -40,23 +41,6 @@ const KIND_LABELS: Record<EntryKind, string> = {
 };
 
 // ---------- Pieces ----------
-
-const TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g;
-
-/** Pretty-printed JSON with colours. */
-function Json({ value }: { value: unknown }) {
-  const text = JSON.stringify(value, null, 2) ?? 'null';
-  const out: ComponentChildren[] = [];
-  let at = 0;
-  for (const m of text.matchAll(TOKEN)) {
-    out.push(text.slice(at, m.index));
-    const cls = m[2] ? 'is-key' : m[1] ? 'is-string' : 'is-literal';
-    out.push(<span class={cls}>{m[1] ?? m[0]}</span>, m[2] ?? '');
-    at = m.index + m[0].length;
-  }
-  out.push(text.slice(at));
-  return <pre class="ed-json">{out}</pre>;
-}
 
 const Body = ({ value }: { value: unknown }) => (typeof value === 'string' ? <p class="ed-plain">{value}</p> : <Json value={value} />);
 
@@ -93,18 +77,17 @@ function ReadableOrRaw(props: { raw: unknown; copy: (text: string) => void; chil
           Copy JSON
         </button>
       </div>
-      {raw ? <Json value={props.raw} /> : props.children}
+      {raw ? <Json value={props.raw} controls /> : props.children}
     </>
   );
 }
 
-function EntryRow({ entry, isNew }: { entry: Entry; isNew?: boolean }) {
+function EntryRow({ entry }: { entry: Entry }) {
   return (
-    <div class={`ed-entry is-${entry.kind}${isNew ? ' is-new' : ''}`} data-testid="entry">
+    <div class={`ed-entry is-${entry.kind}`} data-testid="entry">
       <div class="ed-entry-head">
         <span class="ed-entry-kind">{KIND_LABELS[entry.kind]}</span>
         {entry.name && <code>{entry.name}</code>}
-        {isNew && <span class="ed-new">new</span>}
       </div>
       <Body value={entry.body} />
     </div>
@@ -155,17 +138,25 @@ const row = (stage: string, text: ComponentChildren) => (
   </>
 );
 
-function LlmCard(props: { step: number; n: number; model: ModelStep; before: number; copy: (text: string) => void }) {
-  const { model, before } = props;
+/** `kept`: messages the provider already had. `first`: the first call of the chat. */
+function LlmCard(props: { step: number; n: number; model: ModelStep; kept: Entry[]; first: boolean; copy: (text: string) => void }) {
+  const { model, kept } = props;
   const req = readRequest(model.exchange.request ?? {});
-  const fresh = req.count - before;
+  const provider = isClaude(String(req.settings.model ?? '')) ? 'Anthropic' : 'OpenAI';
+  const sent = [req.system && 'System prompt', req.tools.length && plural(req.tools.length, 'tool'), plural(req.count, req.continues ? 'new message' : 'message')].filter(Boolean).join(' + ');
   return (
     <StepCard
       step={props.step}
       kind="llm"
       testId="llm-call"
       label={`LLM call ${props.n}`}
-      note={props.n === 1 ? 'Your question goes to the model.' : 'The whole conversation goes to the model again, with what is new since its last call.'}
+      note={
+        req.continues
+          ? `Only what is new is sent. ${provider} kept the conversation so far, and the model reads all of it.`
+          : props.first
+            ? 'Your question goes to the model.'
+            : 'The whole conversation is sent.'
+      }
       stats={`${plural(model.usage.input, 'token')} in · ${model.usage.output.toLocaleString()} out · ${secs(model.ms)}`}
     >
       <Fold
@@ -173,8 +164,8 @@ function LlmCard(props: { step: number; n: number; model: ModelStep; before: num
         summary={row(
           'Request',
           <>
-            System prompt + {plural(req.tools.length, 'tool')} + {plural(req.count, 'message')}
-            {before > 0 && fresh > 0 && <span class="ed-new">{fresh} new</span>}
+            {sent}
+            {req.continues && <span class="ed-kept">{kept.length ? `${kept.length} earlier kept` : 'earlier ones kept'} by {provider}</span>}
           </>,
         )}
       >
@@ -184,7 +175,8 @@ function LlmCard(props: { step: number; n: number; model: ModelStep; before: num
               <code>{model.exchange.endpoint}</code>
             </p>
             <Fold summary={<span class="ed-fold-text">Settings: {String(req.settings.model ?? '')}</span>}>{() => <Json value={req.settings} />}</Fold>
-            <Fold summary={<span class="ed-fold-text">System prompt</span>}>{() => <Body value={req.system} />}</Fold>
+            {req.system && <Fold summary={<span class="ed-fold-text">System prompt</span>}>{() => <Body value={req.system} />}</Fold>}
+            {req.tools.length > 0 && (
             <Fold summary={<span class="ed-fold-text">{plural(req.tools.length, 'tool')} the model may use</span>}>
               {() =>
                 req.tools.map((t) => (
@@ -201,12 +193,15 @@ function LlmCard(props: { step: number; n: number; model: ModelStep; before: num
                 ))
               }
             </Fold>
-            <h5>
-              Conversation so far
-              {before > 0 && <span> · everything is sent again, plus what is marked new</span>}
-            </h5>
+            )}
+            {kept.length > 0 && (
+              <Fold testId="kept" class="is-kept" summary={<span class="ed-fold-text">{plural(kept.length, 'earlier message')}, kept by {provider}: not sent again</span>}>
+                {() => kept.map((e, i) => <EntryRow key={i} entry={e} />)}
+              </Fold>
+            )}
+            <h5>{req.continues ? 'New in this request' : 'Conversation'}</h5>
             {req.entries.map((e, i) => (
-              <EntryRow key={i} entry={e} isNew={before > 0 && e.index >= before} />
+              <EntryRow key={i} entry={e} />
             ))}
           </ReadableOrRaw>
         )}
@@ -239,8 +234,8 @@ function JsonFold(props: { stage: string; text: ComponentChildren; value: unknow
 
 export function Inspector(props: {
   steps: AskStep[];
-  /** Messages already sent by the last call of the previous question in this chat. */
-  before: number;
+  /** The steps of the earlier questions in this chat. */
+  earlier: AskStep[];
   running: boolean;
   copy: (text: string) => void;
   /** One line about a tool call's arguments, and about its result. */
@@ -253,7 +248,8 @@ export function Inspector(props: {
   const models = cards.flatMap((c) => (c.kind === 'llm' ? [c.step] : []));
   const toolCount = cards.filter((c) => c.kind === 'tool' && !isFinal(c)).length;
   const sum = (f: (m: ModelStep) => number) => models.reduce((n, m) => n + f(m), 0);
-  let before = props.before;
+  const past = props.earlier.flatMap((s) => (s.type === 'model' ? [s.exchange] : []));
+  const kept = keptBefore([...past, ...models.map((m) => m.exchange)]).slice(past.length);
   return (
     <div class="ed-inspector" data-testid="inspector">
       <p class="ed-inspector-sum" data-testid="inspector-sum">
@@ -263,9 +259,7 @@ export function Inspector(props: {
       <ol class="ed-timeline">
         {cards.map((c, i) => {
           if (c.kind === 'llm') {
-            const sentBefore = before;
-            before = messageCount(c.step);
-            return <LlmCard key={i} step={i + 1} n={c.n} model={c.step} before={sentBefore} copy={props.copy} />;
+            return <LlmCard key={i} step={i + 1} n={c.n} model={c.step} kept={kept[c.n - 1]} first={!past.length && c.n === 1} copy={props.copy} />;
           }
           const t = c.step;
           if (isFinal(c)) {
@@ -305,12 +299,4 @@ export function Inspector(props: {
       </ol>
     </div>
   );
-}
-
-const messageCount = (m: ModelStep) => readRequest(m.exchange.request ?? {}).count;
-
-/** Messages sent by the last model call among these steps; 0 if there was none. */
-export function lastMessageCount(steps: AskStep[]): number {
-  const last = steps.findLast((s) => s.type === 'model');
-  return last ? messageCount(last) : 0;
 }

@@ -26,8 +26,8 @@ test('behind the scenes: Claude, dark theme, narrow window', async () => {
   const request = calls.nth(1).getByTestId('call-request');
   await request.locator('button').first().click();
   await expect(request).toContainText('api.anthropic.com/v1/messages');
-  await expect(request.getByTestId('entry').first()).toContainText('How hot');
-  await expect(request.locator('.ed-entry.is-new').last()).toContainText('Tool result');
+  await expect(request.getByTestId('entry').first()).toContainText('Tool result');
+  await expect(request.getByTestId('kept')).toContainText('kept by Anthropic');
   const shot = async (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
   await shot('claude-request');
 

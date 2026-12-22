@@ -39,6 +39,8 @@ test('right-click a selection: opens on Ask, waits for a question, digest only o
   await page.getByTestId('ask-selection-remove').click();
   await expect(page.getByTestId('ask-selection')).toHaveCount(0);
   await menuClick(sw, page, text);
+  await expect(page.getByTestId('ask-selection').locator('blockquote')).toHaveText(text);
+  await expect(input).toBeFocused();
   await page.keyboard.type('Explain this in one sentence.');
   await page.keyboard.press('Enter');
   const turn = page.getByTestId('ask-turn');
@@ -74,11 +76,9 @@ test('right-click a selection: opens on Ask, waits for a question, digest only o
 
 test('right-click a selection in a PDF; menu item exists; restricted pages get a badge', async () => {
   const { context, sw } = await launch();
-  // Creating the same id again fails only if the item is there.
-  const error = await sw.evaluate(
-    () => new Promise((r) => chrome.contextMenus.create({ id: 'ask-selection', title: 'x', contexts: ['selection'] }, () => r(chrome.runtime.lastError?.message))),
-  );
-  expect(error).toContain('duplicate id');
+  // Updating fails unless the item is there. The worker adds it just after starting.
+  const missing = () => sw.evaluate(() => new Promise((r) => chrome.contextMenus.update('ask-selection', {}, () => r(chrome.runtime.lastError?.message ?? null))));
+  await expect.poll(missing).toBeNull();
 
   const page = await context.newPage();
   await page.goto(`${FIXTURES}/article.pdf`);

@@ -11,13 +11,13 @@
     "words": 10536,
     "links": 1
   },
-  "ms": 3775,
+  "ms": 3605,
   "usage": {
-    "input": 4846,
+    "input": 4787,
     "cached": 0,
-    "output": 612
+    "output": 631
   },
-  "cost_usd": 0.0007906,
+  "cost_usd": 0.0007942,
   "steps": [
     {
       "type": "model",
@@ -25,22 +25,22 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
+          "id": "toolu_01G59tdzgFxJvFKj5CCiiFMz",
           "name": "search_page",
           "args": {
             "query": "curiosity",
-            "max_results": 6
+            "max_results": 5
           }
         }
       ],
-      "ms": 993,
+      "ms": 827,
       "usage": {
         "input": 2059,
         "cached": 0,
         "output": 88
       },
       "exchange": {
-        "endpoint": "POST https://api.anthropic.com/v1/messages",
+        "endpoint": "POST https://api.anthropic.com/v1/messages (beta: message-threads-2026-08-12)",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
@@ -51,6 +51,9 @@
               "content": "{\"question\":\"What does the essay say about curiosity? Quote the key line.\",\"selected_text\":\"\",\"page\":{\"title\":\"How to Do Great Work\",\"url\":\"https://paulgraham.com/greatwork.html\",\"site\":\"paulgraham.com\",\"words\":10536}}"
             }
           ],
+          "thread": {
+            "type": "create"
+          },
           "output_config": {
             "effort": "medium"
           },
@@ -220,7 +223,7 @@
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGgYgKs49cYME1eBFBi1",
+          "id": "msg_011CiGh3vcevLYWLQgbyrfnK",
           "type": "message",
           "role": "assistant",
           "content": [
@@ -231,14 +234,14 @@
             },
             {
               "type": "tool_use",
-              "id": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
+              "id": "toolu_01G59tdzgFxJvFKj5CCiiFMz",
               "name": "search_page",
               "caller": {
                 "type": "direct"
               },
               "input": {
                 "query": "curiosity",
-                "max_results": 6
+                "max_results": 5
               }
             }
           ],
@@ -270,11 +273,11 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
+      "id": "toolu_01G59tdzgFxJvFKj5CCiiFMz",
       "name": "search_page",
       "args": {
         "query": "curiosity",
-        "max_results": 6
+        "max_results": 5
       },
       "result": {
         "ok": true,
@@ -300,15 +303,11 @@
             {
               "passage": "The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.",
               "where": "about 61% into the page"
-            },
-            {
-              "passage": "Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.",
-              "where": "about 82% into the page"
             }
           ]
         }
       },
-      "ms": 5
+      "ms": 1
     },
     {
       "type": "model",
@@ -316,257 +315,76 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_015caWMKQdqZxpicyXGuzBie",
+          "id": "toolu_01NY1QaGrLUnJFTGDkbvfvH3",
           "name": "give_answer",
           "args": {
             "title": "What the essay says about curiosity",
             "sections": [
               {
-                "heading": "Short answer",
-                "body": "Graham treats curiosity as the main engine of great work. It drives you and can also point you toward what to work on. The key line is: \"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\""
+                "heading": "Key line",
+                "body": "The essay's central statement is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (about 4% into the page)"
               },
               {
-                "heading": "Other points the essay makes",
-                "body": "- Curiosity is \"both the engine and the rudder of great work\" (about 4% into the page).\n- It is one of the three most powerful motives, along with delight and the desire to do something impressive (about 7%).\n- Curiosity is \"roughly to questions what originality is to answers,\" and it feeds originality by giving it new things to work on (about 41%).\n- To find overlooked problems, you should let your curiosity have its way and tune out the voice that says you should only work on \"important\" problems (about 50%).\n- The young can use their time on things they don't strictly need, \"just out of curiosity\" (about 61%)."
+                "heading": "Main points",
+                "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\" (about 41%)\n- To find overlooked problems, you find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems. (about 50%)\n- Young people can use their free time for curiosity-driven learning, \"just out of curiosity.\" (about 61%)"
+              },
+              {
+                "heading": "Summary",
+                "body": "Graham treats curiosity as the main driver of great work, a source of originality, and a guide to which problems are worth pursuing."
               }
             ],
             "sources": [],
             "from_page": true,
             "follow_ups": [
-              "How does the essay define great work?",
-              "What does Graham mean by being self-indulgent when choosing problems?",
-              "How does the essay connect curiosity and originality?"
+              "What does the essay say about originality?",
+              "How does the essay describe finding overlooked problems?",
+              "What advice does the essay give to young people?"
             ]
           }
         }
       ],
-      "ms": 2775,
+      "ms": 2777,
       "usage": {
-        "input": 2787,
+        "input": 2728,
         "cached": 0,
-        "output": 524
+        "output": 543
       },
       "exchange": {
-        "endpoint": "POST https://api.anthropic.com/v1/messages",
+        "endpoint": "POST https://api.anthropic.com/v1/messages (beta: message-threads-2026-08-12)",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
-          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
           "messages": [
-            {
-              "role": "user",
-              "content": "{\"question\":\"What does the essay say about curiosity? Quote the key line.\",\"selected_text\":\"\",\"page\":{\"title\":\"How to Do Great Work\",\"url\":\"https://paulgraham.com/greatwork.html\",\"site\":\"paulgraham.com\",\"words\":10536}}"
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "thinking",
-                  "thinking": "",
-                  "signature": "CAQSmAUKEAgkGAI4… [896 encrypted characters]"
-                },
-                {
-                  "type": "tool_use",
-                  "id": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
-                  "name": "search_page",
-                  "caller": {
-                    "type": "direct"
-                  },
-                  "input": {
-                    "query": "curiosity",
-                    "max_results": 6
-                  }
-                }
-              ]
-            },
             {
               "role": "user",
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
-                  "content": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"},{\"passage\":\"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\",\"where\":\"about 82% into the page\"}]}}",
+                  "tool_use_id": "toolu_01G59tdzgFxJvFKj5CCiiFMz",
+                  "content": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"}]}}",
                   "is_error": false
                 }
               ]
             }
           ],
+          "thread": {
+            "type": "continue",
+            "previous_message_id": "msg_011CiGh3vcevLYWLQgbyrfnK"
+          },
           "output_config": {
             "effort": "medium"
           },
-          "tools": [
-            {
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              }
-            }
-          ],
           "stream": true
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGgYmG2ZQHyRnBdj5WXe",
+          "id": "msg_011CiGh3zx6qUsoNZ51pDv3F",
           "type": "message",
           "role": "assistant",
           "content": [
             {
               "type": "tool_use",
-              "id": "toolu_015caWMKQdqZxpicyXGuzBie",
+              "id": "toolu_01NY1QaGrLUnJFTGDkbvfvH3",
               "name": "give_answer",
               "caller": {
                 "type": "direct"
@@ -575,20 +393,24 @@
                 "title": "What the essay says about curiosity",
                 "sections": [
                   {
-                    "heading": "Short answer",
-                    "body": "Graham treats curiosity as the main engine of great work. It drives you and can also point you toward what to work on. The key line is: \"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\""
+                    "heading": "Key line",
+                    "body": "The essay's central statement is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (about 4% into the page)"
                   },
                   {
-                    "heading": "Other points the essay makes",
-                    "body": "- Curiosity is \"both the engine and the rudder of great work\" (about 4% into the page).\n- It is one of the three most powerful motives, along with delight and the desire to do something impressive (about 7%).\n- Curiosity is \"roughly to questions what originality is to answers,\" and it feeds originality by giving it new things to work on (about 41%).\n- To find overlooked problems, you should let your curiosity have its way and tune out the voice that says you should only work on \"important\" problems (about 50%).\n- The young can use their time on things they don't strictly need, \"just out of curiosity\" (about 61%)."
+                    "heading": "Main points",
+                    "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\" (about 41%)\n- To find overlooked problems, you find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems. (about 50%)\n- Young people can use their free time for curiosity-driven learning, \"just out of curiosity.\" (about 61%)"
+                  },
+                  {
+                    "heading": "Summary",
+                    "body": "Graham treats curiosity as the main driver of great work, a source of originality, and a guide to which problems are worth pursuing."
                   }
                 ],
                 "sources": [],
                 "from_page": true,
                 "follow_ups": [
-                  "How does the essay define great work?",
-                  "What does Graham mean by being self-indulgent when choosing problems?",
-                  "How does the essay connect curiosity and originality?"
+                  "What does the essay say about originality?",
+                  "How does the essay describe finding overlooked problems?",
+                  "What advice does the essay give to young people?"
                 ]
               }
             }
@@ -598,14 +420,14 @@
           "stop_sequence": null,
           "stop_details": null,
           "usage": {
-            "input_tokens": 2787,
+            "input_tokens": 2728,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
             "cache_creation": {
               "ephemeral_5m_input_tokens": 0,
               "ephemeral_1h_input_tokens": 0
             },
-            "output_tokens": 524,
+            "output_tokens": 543,
             "service_tier": "standard",
             "inference_geo": "global",
             "speed": "standard",
@@ -621,26 +443,30 @@
     {
       "type": "tool",
       "step": 2,
-      "id": "toolu_015caWMKQdqZxpicyXGuzBie",
+      "id": "toolu_01NY1QaGrLUnJFTGDkbvfvH3",
       "name": "give_answer",
       "args": {
         "title": "What the essay says about curiosity",
         "sections": [
           {
-            "heading": "Short answer",
-            "body": "Graham treats curiosity as the main engine of great work. It drives you and can also point you toward what to work on. The key line is: \"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\""
+            "heading": "Key line",
+            "body": "The essay's central statement is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (about 4% into the page)"
           },
           {
-            "heading": "Other points the essay makes",
-            "body": "- Curiosity is \"both the engine and the rudder of great work\" (about 4% into the page).\n- It is one of the three most powerful motives, along with delight and the desire to do something impressive (about 7%).\n- Curiosity is \"roughly to questions what originality is to answers,\" and it feeds originality by giving it new things to work on (about 41%).\n- To find overlooked problems, you should let your curiosity have its way and tune out the voice that says you should only work on \"important\" problems (about 50%).\n- The young can use their time on things they don't strictly need, \"just out of curiosity\" (about 61%)."
+            "heading": "Main points",
+            "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\" (about 41%)\n- To find overlooked problems, you find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems. (about 50%)\n- Young people can use their free time for curiosity-driven learning, \"just out of curiosity.\" (about 61%)"
+          },
+          {
+            "heading": "Summary",
+            "body": "Graham treats curiosity as the main driver of great work, a source of originality, and a guide to which problems are worth pursuing."
           }
         ],
         "sources": [],
         "from_page": true,
         "follow_ups": [
-          "How does the essay define great work?",
-          "What does Graham mean by being self-indulgent when choosing problems?",
-          "How does the essay connect curiosity and originality?"
+          "What does the essay say about originality?",
+          "How does the essay describe finding overlooked problems?",
+          "What advice does the essay give to young people?"
         ]
       },
       "result": {
@@ -656,20 +482,24 @@
     "title": "What the essay says about curiosity",
     "sections": [
       {
-        "heading": "Short answer",
-        "body": "Graham treats curiosity as the main engine of great work. It drives you and can also point you toward what to work on. The key line is: \"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\""
+        "heading": "Key line",
+        "body": "The essay's central statement is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (about 4% into the page)"
       },
       {
-        "heading": "Other points the essay makes",
-        "body": "- Curiosity is \"both the engine and the rudder of great work\" (about 4% into the page).\n- It is one of the three most powerful motives, along with delight and the desire to do something impressive (about 7%).\n- Curiosity is \"roughly to questions what originality is to answers,\" and it feeds originality by giving it new things to work on (about 41%).\n- To find overlooked problems, you should let your curiosity have its way and tune out the voice that says you should only work on \"important\" problems (about 50%).\n- The young can use their time on things they don't strictly need, \"just out of curiosity\" (about 61%)."
+        "heading": "Main points",
+        "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\" (about 41%)\n- To find overlooked problems, you find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems. (about 50%)\n- Young people can use their free time for curiosity-driven learning, \"just out of curiosity.\" (about 61%)"
+      },
+      {
+        "heading": "Summary",
+        "body": "Graham treats curiosity as the main driver of great work, a source of originality, and a guide to which problems are worth pursuing."
       }
     ],
     "sources": [],
     "from_page": true,
     "follow_ups": [
-      "How does the essay define great work?",
-      "What does Graham mean by being self-indulgent when choosing problems?",
-      "How does the essay connect curiosity and originality?"
+      "What does the essay say about originality?",
+      "How does the essay describe finding overlooked problems?",
+      "What advice does the essay give to young people?"
     ]
   },
   "error": null,
@@ -683,11 +513,11 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
+          "id": "toolu_01G59tdzgFxJvFKj5CCiiFMz",
           "name": "search_page",
           "args": {
             "query": "curiosity",
-            "max_results": 6
+            "max_results": 5
           }
         }
       ]
@@ -696,9 +526,9 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_01BVQfYG7wWi7E3pZC5TXtvr",
+          "callId": "toolu_01G59tdzgFxJvFKj5CCiiFMz",
           "name": "search_page",
-          "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"},{\"passage\":\"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\",\"where\":\"about 82% into the page\"}]}}",
+          "output": "{\"ok\":true,\"data\":{\"page_title\":\"How to Do Great Work\",\"matches\":[{\"passage\":\"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\",\"where\":\"about 4% into the page\"},{\"passage\":\"The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.\",\"where\":\"about 7% into the page\"},{\"passage\":\"Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.\",\"where\":\"about 41% into the page\"},{\"passage\":\"But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on \\\"important\\\" problems.\",\"where\":\"about 50% into the page\"},{\"passage\":\"The old also have the advantage of knowing which advantages they have. The young often have them without realizing it. The biggest is probably time. The young have no idea how rich they are in time. The best way to turn this time to advantage is to use it in slightly frivolous ways: to learn about something you don't need to know about, just out of curiosity, or to try building something just because it would be cool, or to become freakishly good at something.\",\"where\":\"about 61% into the page\"}]}}",
           "isError": false
         }
       ]
@@ -708,26 +538,30 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_015caWMKQdqZxpicyXGuzBie",
+          "id": "toolu_01NY1QaGrLUnJFTGDkbvfvH3",
           "name": "give_answer",
           "args": {
             "title": "What the essay says about curiosity",
             "sections": [
               {
-                "heading": "Short answer",
-                "body": "Graham treats curiosity as the main engine of great work. It drives you and can also point you toward what to work on. The key line is: \"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\""
+                "heading": "Key line",
+                "body": "The essay's central statement is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\" (about 4% into the page)"
               },
               {
-                "heading": "Other points the essay makes",
-                "body": "- Curiosity is \"both the engine and the rudder of great work\" (about 4% into the page).\n- It is one of the three most powerful motives, along with delight and the desire to do something impressive (about 7%).\n- Curiosity is \"roughly to questions what originality is to answers,\" and it feeds originality by giving it new things to work on (about 41%).\n- To find overlooked problems, you should let your curiosity have its way and tune out the voice that says you should only work on \"important\" problems (about 50%).\n- The young can use their time on things they don't strictly need, \"just out of curiosity\" (about 61%)."
+                "heading": "Main points",
+                "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\" (about 41%)\n- To find overlooked problems, you find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems. (about 50%)\n- Young people can use their free time for curiosity-driven learning, \"just out of curiosity.\" (about 61%)"
+              },
+              {
+                "heading": "Summary",
+                "body": "Graham treats curiosity as the main driver of great work, a source of originality, and a guide to which problems are worth pursuing."
               }
             ],
             "sources": [],
             "from_page": true,
             "follow_ups": [
-              "How does the essay define great work?",
-              "What does Graham mean by being self-indulgent when choosing problems?",
-              "How does the essay connect curiosity and originality?"
+              "What does the essay say about originality?",
+              "How does the essay describe finding overlooked problems?",
+              "What advice does the essay give to young people?"
             ]
           }
         }
@@ -737,7 +571,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_015caWMKQdqZxpicyXGuzBie",
+          "callId": "toolu_01NY1QaGrLUnJFTGDkbvfvH3",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false

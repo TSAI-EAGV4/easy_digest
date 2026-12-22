@@ -65,14 +65,30 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await expect(page.getByTestId('ask-answer')).toHaveCount(0);
   const calls = turn.getByTestId('llm-call');
   expect(await calls.count()).toBeGreaterThan(1);
-  await calls.nth(1).getByTestId('call-request').first().locator('button').first().click();
-  // The second request carries the whole history: the question, then the new call and result.
-  const entries = calls.nth(1).getByTestId('entry');
+  const request = calls.nth(1).getByTestId('call-request');
+  await request.locator('button').first().click();
+  // The second request holds only the tool result; OpenAI kept the rest, which can be opened too.
+  const entries = request.getByTestId('entry');
+  await expect(entries.first()).toContainText('Tool result');
+  await expect(request.getByTestId('kept')).toContainText('kept by OpenAI');
+  await request.getByTestId('kept').locator('button').first().click();
   await expect(entries.first()).toContainText('selected_text');
-  await expect(entries.first()).not.toHaveClass(/is-new/);
-  await expect(entries.last()).toHaveClass(/is-new/);
-  await calls.nth(1).getByTestId('raw-json').click();
-  await expect(calls.nth(1).locator('.ed-json')).toContainText('"search_page"');
+
+  // Exact JSON: a tree that folds, with the tools folded at first.
+  await request.getByTestId('raw-json').click();
+  const json = request.getByTestId('json');
+  await expect(json).toContainText('"previous_response_id"');
+  const tools5 = json.getByRole('button', { name: /"tools"/ });
+  await expect(tools5).toHaveAttribute('aria-expanded', 'false');
+  await expect(tools5).toContainText('5 items');
+  await expect(json).not.toContainText('"parameters"');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/json-folded.png` });
+  await tools5.click();
+  await expect(json).toContainText('"parameters"');
+  await request.getByRole('button', { name: 'Fold all', exact: true }).click();
+  await expect(json.getByRole('button', { expanded: true })).toHaveCount(1); // only the outermost
+  await request.getByRole('button', { name: 'Unfold all' }).click();
+  await expect(json.getByRole('button', { expanded: false })).toHaveCount(0);
   await calls.nth(0).getByTestId('call-response').locator('button').first().click();
   await expect(calls.nth(0).getByTestId('entry').last()).toContainText('query');
   // Tool calls are cards of their own, after the LLM call that asked for them; the answer is last.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readRequest, readResponse, shortenHidden } from '../../src/shared/exchange';
-import { lastMessageCount, timeline } from '../../src/ui/Inspector';
+import { keptBefore, readRequest, readResponse, shortenHidden } from '../../src/shared/exchange';
+import { timeline } from '../../src/ui/Inspector';
 
 const openai = {
   model: 'gpt-6-luna',
@@ -45,6 +45,19 @@ describe('reading exchanges', () => {
     expect(readResponse(null)).toEqual([]);
   });
 
+  it('knows what the provider kept, for both ways of continuing', () => {
+    const reply = (id: string, text: string) => ({ id, content: [{ type: 'text', text }] });
+    const ask = (content: string, more: object) => ({ messages: [{ role: 'user', content }], ...more });
+    const x = (request: unknown, response: unknown) => ({ endpoint: '', request, response });
+    const kept = keptBefore([
+      x(ask('q1', { thread: { type: 'create' } }), reply('m1', 'a1')),
+      x(ask('q2', { thread: { type: 'continue', previous_message_id: 'm1' } }), { status: 404 }), // lost
+      x(ask('q2', { previous_response_id: 'm1' }), reply('m2', 'a2')),
+      x(ask('q3', { previous_response_id: 'm2' }), null),
+    ]);
+    expect(kept.map((k) => k.map((e) => e.body))).toEqual([[], ['q1', 'a1'], ['q1', 'a1'], ['q1', 'a1', 'q2', 'a2']]);
+  });
+
   it('shortens encrypted reasoning without touching the original', () => {
     expect(JSON.stringify(shortenHidden(openai))).toContain('[500 encrypted characters]');
     expect(JSON.stringify(shortenHidden(claude))).toContain('[500 encrypted characters]');
@@ -61,7 +74,5 @@ describe('reading exchanges', () => {
       'llm 2',
       'tool 3 from 2',
     ]);
-    expect(lastMessageCount([model, tool])).toBe(3);
-    expect(lastMessageCount([])).toBe(0);
   });
 });

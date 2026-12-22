@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import type { AskState, Chat, Turn } from './chat';
 import { IconClose } from './icons';
-import { Inspector, lastMessageCount } from './Inspector';
+import { Inspector } from './Inspector';
 
 /** A question sent from the selection popover in the digest. */
 export interface Incoming {
@@ -325,7 +325,7 @@ export function Ask(props: {
             {behind ? (
               <Inspector
                 steps={t.steps}
-                before={i > 0 ? lastMessageCount(state.turns[i - 1].steps) : 0}
+                earlier={state.turns.slice(0, i).flatMap((x) => x.steps)}
                 running={t.running}
                 copy={props.copy}
                 toolInput={(t) => argSummary(t.name, t.args)}

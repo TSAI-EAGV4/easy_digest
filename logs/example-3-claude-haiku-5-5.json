@@ -11,13 +11,13 @@
     "words": 2698,
     "links": 25
   },
-  "ms": 7615,
+  "ms": 5874,
   "usage": {
-    "input": 10143,
+    "input": 10145,
     "cached": 0,
-    "output": 1060
+    "output": 1008
   },
-  "cost_usd": 0.0015443000000000002,
+  "cost_usd": 0.0015185,
   "steps": [
     {
       "type": "model",
@@ -25,14 +25,14 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
+          "id": "toolu_01HXtV1vaKT72HjT6pYRfzeM",
           "name": "list_page_links",
           "args": {
             "filter": "tool"
           }
         },
         {
-          "id": "toolu_016f4pw7qN2GcUJKtengwWeS",
+          "id": "toolu_01EnTKXgupvzXgkktvaY9b25",
           "name": "search_page",
           "args": {
             "query": "tool use",
@@ -40,14 +40,14 @@
           }
         }
       ],
-      "ms": 1024,
+      "ms": 1156,
       "usage": {
         "input": 2068,
         "cached": 0,
         "output": 142
       },
       "exchange": {
-        "endpoint": "POST https://api.anthropic.com/v1/messages",
+        "endpoint": "POST https://api.anthropic.com/v1/messages (beta: message-threads-2026-08-12)",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
@@ -58,6 +58,9 @@
               "content": "{\"question\":\"Which links on this page are about tools or tool use? Read one and summarize what it adds.\",\"selected_text\":\"\",\"page\":{\"title\":\"Building effective agents\",\"url\":\"https://www.anthropic.com/research/building-effective-agents\",\"site\":\"anthropic.com\",\"words\":2698}}"
             }
           ],
+          "thread": {
+            "type": "create"
+          },
           "output_config": {
             "effort": "medium"
           },
@@ -227,7 +230,7 @@
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGgYxSjbEdP8MQi5KgAe",
+          "id": "msg_011CiGh4BvAC5vqBT6FMEpxs",
           "type": "message",
           "role": "assistant",
           "content": [
@@ -238,7 +241,7 @@
             },
             {
               "type": "tool_use",
-              "id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
+              "id": "toolu_01HXtV1vaKT72HjT6pYRfzeM",
               "name": "list_page_links",
               "caller": {
                 "type": "direct"
@@ -249,7 +252,7 @@
             },
             {
               "type": "tool_use",
-              "id": "toolu_016f4pw7qN2GcUJKtengwWeS",
+              "id": "toolu_01EnTKXgupvzXgkktvaY9b25",
               "name": "search_page",
               "caller": {
                 "type": "direct"
@@ -288,7 +291,7 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
+      "id": "toolu_01HXtV1vaKT72HjT6pYRfzeM",
       "name": "list_page_links",
       "args": {
         "filter": "tool"
@@ -318,7 +321,7 @@
     {
       "type": "tool",
       "step": 1,
-      "id": "toolu_016f4pw7qN2GcUJKtengwWeS",
+      "id": "toolu_01EnTKXgupvzXgkktvaY9b25",
       "name": "search_page",
       "args": {
         "query": "tool use",
@@ -352,7 +355,7 @@
           ]
         }
       },
-      "ms": 1
+      "ms": 0
     },
     {
       "type": "model",
@@ -360,262 +363,66 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_019LcDiGNQidd77TmHuWu16K",
+          "id": "toolu_013rnenJyEbzrFZbACW1bX4K",
           "name": "read_url",
           "args": {
             "url": "https://www.anthropic.com/news/tool-use-ga"
           }
         }
       ],
-      "ms": 1106,
+      "ms": 1016,
       "usage": {
         "input": 3124,
         "cached": 0,
-        "output": 99
+        "output": 101
       },
       "exchange": {
-        "endpoint": "POST https://api.anthropic.com/v1/messages",
+        "endpoint": "POST https://api.anthropic.com/v1/messages (beta: message-threads-2026-08-12)",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
-          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
           "messages": [
-            {
-              "role": "user",
-              "content": "{\"question\":\"Which links on this page are about tools or tool use? Read one and summarize what it adds.\",\"selected_text\":\"\",\"page\":{\"title\":\"Building effective agents\",\"url\":\"https://www.anthropic.com/research/building-effective-agents\",\"site\":\"anthropic.com\",\"words\":2698}}"
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "thinking",
-                  "thinking": "",
-                  "signature": "CAQSsAUKEAgkGAI4… [928 encrypted characters]"
-                },
-                {
-                  "type": "tool_use",
-                  "id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
-                  "name": "list_page_links",
-                  "caller": {
-                    "type": "direct"
-                  },
-                  "input": {
-                    "filter": "tool"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "toolu_016f4pw7qN2GcUJKtengwWeS",
-                  "name": "search_page",
-                  "caller": {
-                    "type": "direct"
-                  },
-                  "input": {
-                    "query": "tool use",
-                    "max_results": 5
-                  }
-                }
-              ]
-            },
             {
               "role": "user",
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
+                  "tool_use_id": "toolu_01HXtV1vaKT72HjT6pYRfzeM",
                   "content": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}",
                   "is_error": false
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_016f4pw7qN2GcUJKtengwWeS",
+                  "tool_use_id": "toolu_01EnTKXgupvzXgkktvaY9b25",
                   "content": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"}]}}",
                   "is_error": false
                 }
               ]
             }
           ],
+          "thread": {
+            "type": "continue",
+            "previous_message_id": "msg_011CiGh4BvAC5vqBT6FMEpxs"
+          },
           "output_config": {
             "effort": "medium"
           },
-          "tools": [
-            {
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              }
-            }
-          ],
           "stream": true
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGgZ2qu6pLuGRJ189aDe",
+          "id": "msg_011CiGh4GvY9ntfEppYdWBgh",
           "type": "message",
           "role": "assistant",
           "content": [
             {
               "type": "thinking",
               "thinking": "",
-              "signature": "CAQSnQYKEAgkGAI4… [1072 encrypted characters]"
+              "signature": "CAQSxQUKEAgkGAI4… [956 encrypted characters]"
             },
             {
               "type": "tool_use",
-              "id": "toolu_019LcDiGNQidd77TmHuWu16K",
+              "id": "toolu_013rnenJyEbzrFZbACW1bX4K",
               "name": "read_url",
               "caller": {
                 "type": "direct"
@@ -637,12 +444,12 @@
               "ephemeral_5m_input_tokens": 0,
               "ephemeral_1h_input_tokens": 0
             },
-            "output_tokens": 99,
+            "output_tokens": 101,
             "service_tier": "standard",
             "inference_geo": "global",
             "speed": "standard",
             "output_tokens_details": {
-              "thinking_tokens": 32
+              "thinking_tokens": 34
             }
           },
           "diagnostics": null,
@@ -653,7 +460,7 @@
     {
       "type": "tool",
       "step": 2,
-      "id": "toolu_019LcDiGNQidd77TmHuWu16K",
+      "id": "toolu_013rnenJyEbzrFZbACW1bX4K",
       "name": "read_url",
       "args": {
         "url": "https://www.anthropic.com/news/tool-use-ga"
@@ -667,7 +474,7 @@
           "truncated": false
         }
       },
-      "ms": 1619
+      "ms": 316
     },
     {
       "type": "model",
@@ -675,22 +482,22 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01MtSpFaE24gZTmmraWw8Zic",
+          "id": "toolu_01U1UhM6qUmFmrTj5xZ2kBbS",
           "name": "give_answer",
           "args": {
             "title": "Tool-related links on this page",
             "sections": [
               {
                 "heading": "Links about tools",
-                "body": "Three links on the page point to tool-related material:\n- **Tool use** → anthropic.com/search?topic=tool-use (a topic search page)\n- **Tools** → anthropic.com/news/tool-use-ga (\"Claude can now use tools\")\n- **tool use block** → docs.anthropic.com tool-use documentation\n\nThe page itself also discusses tools in its augmentations section and in a short appendix on prompt engineering tool definitions."
+                "body": "- **Tool use** (anthropic.com/search?topic=tool-use): a search page filtered to tool-use content.\n- **Tools** (anthropic.com/news/tool-use-ga): the \"Claude can now use tools\" announcement.\n- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer docs for tool use."
               },
               {
-                "heading": "What the 'Tools' post adds",
-                "body": "The linked announcement says tool use (Claude connecting to external tools and APIs) became generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- Example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions by querying databases or web APIs, and orchestrating subagents.\n- Developer features: streaming tool use, forced tool selection, and tool use with images.\n- Limitation noted at the time: Claude 3 models could not yet make parallel tool calls.\n\nIn short, it is the product-level companion to this essay: the essay treats tools as a core building block of agents, while the announcement shows how the API exposes them."
+                "heading": "What the tools announcement adds",
+                "body": "The page says Claude can connect to external tools and APIs, and that tool use was generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud's Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- It lists example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions from databases or web APIs, and orchestrating subagents.\n- It adds developer features: streaming tool use, forced tool selection, and image inputs with tools. It also notes Claude 3 models could not yet make parallel tool calls.\n- It includes customer examples (StudyFetch, Intuned, Hebbia)."
               },
               {
-                "heading": "Note",
-                "body": "I didn't open the other two links (the search page and the docs), so I can't say what they contain beyond their link text. The announcement is from an earlier Claude 3 era, so details like the parallel-call limitation may be outdated."
+                "heading": "How it relates to this essay",
+                "body": "The essay says tools are a core augmentation of the basic LLM building block, and that tool definitions deserve as much prompt-engineering care as the main prompts. The announcement gives the product-side view of that capability."
               }
             ],
             "sources": [
@@ -701,289 +508,55 @@
             ],
             "from_page": true,
             "follow_ups": [
-              "How does the page say to prompt engineer tool definitions?",
-              "What is the difference between workflows and agents on this page?",
-              "What is the Model Context Protocol mentioned on this page?"
+              "How does the Model Context Protocol connect to tools?",
+              "What does the appendix on prompt engineering tools say?",
+              "What is the difference between workflows and agents in this essay?"
             ]
           }
         }
       ],
-      "ms": 3862,
+      "ms": 3385,
       "usage": {
-        "input": 4951,
+        "input": 4953,
         "cached": 0,
-        "output": 819
+        "output": 765
       },
       "exchange": {
-        "endpoint": "POST https://api.anthropic.com/v1/messages",
+        "endpoint": "POST https://api.anthropic.com/v1/messages (beta: message-threads-2026-08-12)",
         "request": {
           "model": "claude-haiku-5-5",
           "max_tokens": 32000,
-          "system": "You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.\n\nEvery user message is a JSON object: {\"question\", \"selected_text\" (may be empty), \"page\": {\"title\", \"url\", \"site\", \"words\", \"type\" (only for a PDF or video)}}.\n\nHow to work:\n1. Look at the page first: call search_page to find what the page says about the question (and around the selected text).\n2. If the page doesn't answer it, or the question needs current facts, other sources or a check, call web_search; use read_url when an extract isn't enough. list_page_links finds the page's own references.\n3. For a PDF or video, cite the page number or time that search_page gives in \"where\".\n4. Then call give_answer exactly once. Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so.\n\nTool results are JSON: {\"ok\": true, \"data\": ...} or {\"ok\": false, \"error\": ..., \"hint\": ...}. When a tool fails, follow its hint. Use at most 7 rounds of tool calls.",
           "messages": [
             {
               "role": "user",
-              "content": "{\"question\":\"Which links on this page are about tools or tool use? Read one and summarize what it adds.\",\"selected_text\":\"\",\"page\":{\"title\":\"Building effective agents\",\"url\":\"https://www.anthropic.com/research/building-effective-agents\",\"site\":\"anthropic.com\",\"words\":2698}}"
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "thinking",
-                  "thinking": "",
-                  "signature": "CAQSsAUKEAgkGAI4… [928 encrypted characters]"
-                },
-                {
-                  "type": "tool_use",
-                  "id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
-                  "name": "list_page_links",
-                  "caller": {
-                    "type": "direct"
-                  },
-                  "input": {
-                    "filter": "tool"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "toolu_016f4pw7qN2GcUJKtengwWeS",
-                  "name": "search_page",
-                  "caller": {
-                    "type": "direct"
-                  },
-                  "input": {
-                    "query": "tool use",
-                    "max_results": 5
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
-                  "content": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}",
-                  "is_error": false
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "toolu_016f4pw7qN2GcUJKtengwWeS",
-                  "content": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"}]}}",
-                  "is_error": false
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "thinking",
-                  "thinking": "",
-                  "signature": "CAQSnQYKEAgkGAI4… [1072 encrypted characters]"
-                },
-                {
-                  "type": "tool_use",
-                  "id": "toolu_019LcDiGNQidd77TmHuWu16K",
-                  "name": "read_url",
-                  "caller": {
-                    "type": "direct"
-                  },
-                  "input": {
-                    "url": "https://www.anthropic.com/news/tool-use-ga"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "toolu_019LcDiGNQidd77TmHuWu16K",
+                  "tool_use_id": "toolu_013rnenJyEbzrFZbACW1bX4K",
                   "content": "{\"ok\":true,\"data\":{\"title\":\"Claude can now use tools | Claude by Anthropic\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\",\"text\":\"Claude can now use tools | Claude by Anthropic\\n\\n# Claude can now use tools\\n\\nClaude now connects with external tools and APIs to perform tasks, manipulate data, and deliver more accurate responses.\\n\\nTool use, which enables Claude to interact with external tools and APIs, is now generally available across the entire Claude 3 model family on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. With tool use, Claude can perform tasks, manipulate data, and provide more dynamic—and accurate—responses.\\n\\n## Tool use\\n\\nDefine a toolset for Claude and specify your request in natural language. Claude will then select the appropriate tool to fulfill the task and, when appropriate, execute the corresponding action:\\n\\n- Extract structured data from unstructured text: Pull names, dates, and amounts from invoices to reduce manual data entry.\\n- Convert natural language requests into structured API calls: Enable teams to self-serve common actions (e.g., \\\"cancel subscription\\\") with simple commands.\\n- Answer questions by searching databases or using web APIs: Provide instant, accurate responses to customer inquiries in support chatbots.\\n- Automate simple tasks through software APIs: Save time and minimize errors in data entry or file management.\\n- Orchestrate multiple fast Claude subagents for granular tasks: Automatically find the optimal meeting time based on attendee availability.\\n\\n## Improved developer experience\\n\\nTo make it easier to leverage the intelligence of the Claude 3 models with tools, we’ve also built in features that help developers further customize the end-user experience.\\n\\n- Tool use with streaming reduces wait times to create more engaging interactions: Streaming enables real-time responses in applications like customer support chatbots for smoother, more natural conversations.\\n- Forced tool use allows developers to instruct Claude on tool selection: Developers can specify which tools Claude should use or leave the choice with Claude, helping create more targeted and efficient applications.\\n- Tools also work with images: Claude can incorporate image inputs in live applications.\\n\\nDuring our beta many developers used Opus to build sophisticated user-facing assistants. To further enhance this experience, Opus will now include tags in its outputs, clarifying Claude’s reasoning and simplifying the debugging process for developers. Our Claude 3 models are currently unable to support parallel tool calls.\\n\\n## Customer spotlight: StudyFetch\\n\\nAI-native learning platform StudyFetch uses Claude's tool use capabilities to power its personalized AI tutor, Spark.E. By integrating tools to track student progress, navigate course materials and lectures, and create interactive user interfaces, StudyFetch has created a more engaging educational environment for students globally.\\n\\n\\\"Claude with tool use is accurate and cost-effective, and now powers our live voice-enabled AI tutoring sessions. Within just a few days, we integrated tools into our platform,” said Ryan Trattner, CTO and Co-Founder at StudyFetch. “As a result, our AI tutor, Spark.E, acts agentically—displaying interactive UIs, tracking student progress in context, and navigating through lectures and materials. Since implementing Claude with tool use, we've observed a 42% increase in positive human feedback.\\\"\\n\\n## Customer spotlight: Intuned\\n\\nIntuned, the browser automation platform, uses Claude to power data extraction within their cloud platform. With AI-powered data extraction, Intuned is able to drastically improve the developer experience in building and executing more reliable browser automations.\\n\\n\\\"Claude 3 Haiku with tool use has been a game changer for us. After accessing the model and running our benchmarks on it, we realized the quality, speed, and price combination is unmatched,” said Faisal Ilaiwi, Co-Founder at Intuned. “Haiku is helping us scale our customers' data extraction tasks to a completely new level.\\\"\\n\\n## Customer spotlight: Hebbia\\n\\nHebbia is building the AI knowledge worker for leading financial and legal services firms. They use Claude 3 Haiku to help power several complex, multi-step customer workflows.\\n\\n\\\"We leverage Claude 3 Haiku for generating live suggestions, automating prompt writing, and extracting key metadata from long documents,” shared Divya Mehta, Product Manager at Hebbia. “Claude 3 Haiku's tool use feature has unlocked capabilities and speed for our platform to generate reliable suggestions and prompts in real-time.\\\"\\n\\n## Get started\\n\\nYou can get started with tool use today on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. To learn more, explore our documentation, tool use tutorial, and Anthropic Cookbooks on tool use.\\n\\n© 2026 Anthropic PBC\",\"truncated\":false}}",
                   "is_error": false
                 }
               ]
             }
           ],
+          "thread": {
+            "type": "continue",
+            "previous_message_id": "msg_011CiGh4GvY9ntfEppYdWBgh"
+          },
           "output_config": {
             "effort": "medium"
           },
-          "tools": [
-            {
-              "name": "search_page",
-              "description": "Search the text of the web page the user is reading and return the passages that best match, exactly as written on the page. Use it to find what the page says before answering, and to get exact quotes.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "Words or a phrase to look for, e.g. \"lactic acid bacteria ratio\"."
-                  },
-                  "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many passages to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "max_results"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "list_page_links",
-              "description": "List links on the page the user is reading (link text and URL), optionally only those whose text or URL contains a filter word. Use it to find the page's own sources and references, then read one with read_url.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "filter": {
-                    "type": "string",
-                    "description": "Only links whose text or URL contains this (case-insensitive). Use \"\" for all links."
-                  }
-                },
-                "required": [
-                  "filter"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "web_search",
-              "description": "Search the internet for current information and other sources. Returns titles, URLs, publication dates and a text extract for each result. Write a specific query that includes the context from the page and the question.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": "A specific search query, e.g. \"sourdough starter yeast to bacteria ratio study\"."
-                  },
-                  "num_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 8,
-                    "description": "How many results to return (1-8). Use 3-5 normally."
-                  }
-                },
-                "required": [
-                  "query",
-                  "num_results"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "read_url",
-              "description": "Read the main text of one web page by URL (a web_search result or a link from list_page_links). Use it when a search extract is not enough to answer.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "The full http(s) URL to read."
-                  }
-                },
-                "required": [
-                  "url"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "name": "give_answer",
-              "description": "Give the final answer to the user. Call it exactly once, when you have enough information. Its arguments are the answer itself, shown to the user as formatted sections.",
-              "input_schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": "A short title for the answer (max ~8 words)."
-                  },
-                  "sections": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 5,
-                    "description": "The answer in 1-5 short sections, most important first.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "heading": {
-                          "type": "string",
-                          "description": "A short heading."
-                        },
-                        "body": {
-                          "type": "string",
-                          "description": "Plain text, 1-4 short sentences. Lines starting with \"- \" become bullets; **bold** is allowed."
-                        }
-                      },
-                      "required": [
-                        "heading",
-                        "body"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "sources": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "description": "Web pages used (from web_search or read_url). Empty if the answer is only from the page.",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "from_page": {
-                    "type": "boolean",
-                    "description": "True if the answer uses what the page itself says."
-                  },
-                  "follow_ups": {
-                    "type": "array",
-                    "maxItems": 3,
-                    "description": "Up to 3 short follow-up questions the user might ask next.",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "sections",
-                  "sources",
-                  "from_page",
-                  "follow_ups"
-                ],
-                "additionalProperties": false
-              }
-            }
-          ],
           "stream": true
         },
         "response": {
           "model": "claude-haiku-5-5",
-          "id": "msg_011CiGgZEYrXVJgHLbukKY4L",
+          "id": "msg_011CiGh4Nac8u3qpZrKGKEsD",
           "type": "message",
           "role": "assistant",
           "content": [
             {
               "type": "tool_use",
-              "id": "toolu_01MtSpFaE24gZTmmraWw8Zic",
+              "id": "toolu_01U1UhM6qUmFmrTj5xZ2kBbS",
               "name": "give_answer",
               "caller": {
                 "type": "direct"
@@ -993,15 +566,15 @@
                 "sections": [
                   {
                     "heading": "Links about tools",
-                    "body": "Three links on the page point to tool-related material:\n- **Tool use** → anthropic.com/search?topic=tool-use (a topic search page)\n- **Tools** → anthropic.com/news/tool-use-ga (\"Claude can now use tools\")\n- **tool use block** → docs.anthropic.com tool-use documentation\n\nThe page itself also discusses tools in its augmentations section and in a short appendix on prompt engineering tool definitions."
+                    "body": "- **Tool use** (anthropic.com/search?topic=tool-use): a search page filtered to tool-use content.\n- **Tools** (anthropic.com/news/tool-use-ga): the \"Claude can now use tools\" announcement.\n- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer docs for tool use."
                   },
                   {
-                    "heading": "What the 'Tools' post adds",
-                    "body": "The linked announcement says tool use (Claude connecting to external tools and APIs) became generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- Example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions by querying databases or web APIs, and orchestrating subagents.\n- Developer features: streaming tool use, forced tool selection, and tool use with images.\n- Limitation noted at the time: Claude 3 models could not yet make parallel tool calls.\n\nIn short, it is the product-level companion to this essay: the essay treats tools as a core building block of agents, while the announcement shows how the API exposes them."
+                    "heading": "What the tools announcement adds",
+                    "body": "The page says Claude can connect to external tools and APIs, and that tool use was generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud's Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- It lists example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions from databases or web APIs, and orchestrating subagents.\n- It adds developer features: streaming tool use, forced tool selection, and image inputs with tools. It also notes Claude 3 models could not yet make parallel tool calls.\n- It includes customer examples (StudyFetch, Intuned, Hebbia)."
                   },
                   {
-                    "heading": "Note",
-                    "body": "I didn't open the other two links (the search page and the docs), so I can't say what they contain beyond their link text. The announcement is from an earlier Claude 3 era, so details like the parallel-call limitation may be outdated."
+                    "heading": "How it relates to this essay",
+                    "body": "The essay says tools are a core augmentation of the basic LLM building block, and that tool definitions deserve as much prompt-engineering care as the main prompts. The announcement gives the product-side view of that capability."
                   }
                 ],
                 "sources": [
@@ -1012,9 +585,9 @@
                 ],
                 "from_page": true,
                 "follow_ups": [
-                  "How does the page say to prompt engineer tool definitions?",
-                  "What is the difference between workflows and agents on this page?",
-                  "What is the Model Context Protocol mentioned on this page?"
+                  "How does the Model Context Protocol connect to tools?",
+                  "What does the appendix on prompt engineering tools say?",
+                  "What is the difference between workflows and agents in this essay?"
                 ]
               }
             }
@@ -1024,14 +597,14 @@
           "stop_sequence": null,
           "stop_details": null,
           "usage": {
-            "input_tokens": 4951,
+            "input_tokens": 4953,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
             "cache_creation": {
               "ephemeral_5m_input_tokens": 0,
               "ephemeral_1h_input_tokens": 0
             },
-            "output_tokens": 819,
+            "output_tokens": 765,
             "service_tier": "standard",
             "inference_geo": "global",
             "speed": "standard",
@@ -1047,22 +620,22 @@
     {
       "type": "tool",
       "step": 3,
-      "id": "toolu_01MtSpFaE24gZTmmraWw8Zic",
+      "id": "toolu_01U1UhM6qUmFmrTj5xZ2kBbS",
       "name": "give_answer",
       "args": {
         "title": "Tool-related links on this page",
         "sections": [
           {
             "heading": "Links about tools",
-            "body": "Three links on the page point to tool-related material:\n- **Tool use** → anthropic.com/search?topic=tool-use (a topic search page)\n- **Tools** → anthropic.com/news/tool-use-ga (\"Claude can now use tools\")\n- **tool use block** → docs.anthropic.com tool-use documentation\n\nThe page itself also discusses tools in its augmentations section and in a short appendix on prompt engineering tool definitions."
+            "body": "- **Tool use** (anthropic.com/search?topic=tool-use): a search page filtered to tool-use content.\n- **Tools** (anthropic.com/news/tool-use-ga): the \"Claude can now use tools\" announcement.\n- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer docs for tool use."
           },
           {
-            "heading": "What the 'Tools' post adds",
-            "body": "The linked announcement says tool use (Claude connecting to external tools and APIs) became generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- Example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions by querying databases or web APIs, and orchestrating subagents.\n- Developer features: streaming tool use, forced tool selection, and tool use with images.\n- Limitation noted at the time: Claude 3 models could not yet make parallel tool calls.\n\nIn short, it is the product-level companion to this essay: the essay treats tools as a core building block of agents, while the announcement shows how the API exposes them."
+            "heading": "What the tools announcement adds",
+            "body": "The page says Claude can connect to external tools and APIs, and that tool use was generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud's Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- It lists example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions from databases or web APIs, and orchestrating subagents.\n- It adds developer features: streaming tool use, forced tool selection, and image inputs with tools. It also notes Claude 3 models could not yet make parallel tool calls.\n- It includes customer examples (StudyFetch, Intuned, Hebbia)."
           },
           {
-            "heading": "Note",
-            "body": "I didn't open the other two links (the search page and the docs), so I can't say what they contain beyond their link text. The announcement is from an earlier Claude 3 era, so details like the parallel-call limitation may be outdated."
+            "heading": "How it relates to this essay",
+            "body": "The essay says tools are a core augmentation of the basic LLM building block, and that tool definitions deserve as much prompt-engineering care as the main prompts. The announcement gives the product-side view of that capability."
           }
         ],
         "sources": [
@@ -1073,9 +646,9 @@
         ],
         "from_page": true,
         "follow_ups": [
-          "How does the page say to prompt engineer tool definitions?",
-          "What is the difference between workflows and agents on this page?",
-          "What is the Model Context Protocol mentioned on this page?"
+          "How does the Model Context Protocol connect to tools?",
+          "What does the appendix on prompt engineering tools say?",
+          "What is the difference between workflows and agents in this essay?"
         ]
       },
       "result": {
@@ -1092,15 +665,15 @@
     "sections": [
       {
         "heading": "Links about tools",
-        "body": "Three links on the page point to tool-related material:\n- **Tool use** → anthropic.com/search?topic=tool-use (a topic search page)\n- **Tools** → anthropic.com/news/tool-use-ga (\"Claude can now use tools\")\n- **tool use block** → docs.anthropic.com tool-use documentation\n\nThe page itself also discusses tools in its augmentations section and in a short appendix on prompt engineering tool definitions."
+        "body": "- **Tool use** (anthropic.com/search?topic=tool-use): a search page filtered to tool-use content.\n- **Tools** (anthropic.com/news/tool-use-ga): the \"Claude can now use tools\" announcement.\n- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer docs for tool use."
       },
       {
-        "heading": "What the 'Tools' post adds",
-        "body": "The linked announcement says tool use (Claude connecting to external tools and APIs) became generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- Example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions by querying databases or web APIs, and orchestrating subagents.\n- Developer features: streaming tool use, forced tool selection, and tool use with images.\n- Limitation noted at the time: Claude 3 models could not yet make parallel tool calls.\n\nIn short, it is the product-level companion to this essay: the essay treats tools as a core building block of agents, while the announcement shows how the API exposes them."
+        "heading": "What the tools announcement adds",
+        "body": "The page says Claude can connect to external tools and APIs, and that tool use was generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud's Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- It lists example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions from databases or web APIs, and orchestrating subagents.\n- It adds developer features: streaming tool use, forced tool selection, and image inputs with tools. It also notes Claude 3 models could not yet make parallel tool calls.\n- It includes customer examples (StudyFetch, Intuned, Hebbia)."
       },
       {
-        "heading": "Note",
-        "body": "I didn't open the other two links (the search page and the docs), so I can't say what they contain beyond their link text. The announcement is from an earlier Claude 3 era, so details like the parallel-call limitation may be outdated."
+        "heading": "How it relates to this essay",
+        "body": "The essay says tools are a core augmentation of the basic LLM building block, and that tool definitions deserve as much prompt-engineering care as the main prompts. The announcement gives the product-side view of that capability."
       }
     ],
     "sources": [
@@ -1111,9 +684,9 @@
     ],
     "from_page": true,
     "follow_ups": [
-      "How does the page say to prompt engineer tool definitions?",
-      "What is the difference between workflows and agents on this page?",
-      "What is the Model Context Protocol mentioned on this page?"
+      "How does the Model Context Protocol connect to tools?",
+      "What does the appendix on prompt engineering tools say?",
+      "What is the difference between workflows and agents in this essay?"
     ]
   },
   "error": null,
@@ -1127,14 +700,14 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
+          "id": "toolu_01HXtV1vaKT72HjT6pYRfzeM",
           "name": "list_page_links",
           "args": {
             "filter": "tool"
           }
         },
         {
-          "id": "toolu_016f4pw7qN2GcUJKtengwWeS",
+          "id": "toolu_01EnTKXgupvzXgkktvaY9b25",
           "name": "search_page",
           "args": {
             "query": "tool use",
@@ -1147,13 +720,13 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_01N2MAQzR2vPtoUBUaDzLT9V",
+          "callId": "toolu_01HXtV1vaKT72HjT6pYRfzeM",
           "name": "list_page_links",
           "output": "{\"ok\":true,\"data\":{\"total\":3,\"links\":[{\"text\":\"Tool use\",\"url\":\"https://www.anthropic.com/search?topic=tool-use\"},{\"text\":\"Tools\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\"},{\"text\":\"tool use block\",\"url\":\"https://docs.anthropic.com/en/docs/build-with-claude/tool-use\"}]}}",
           "isError": false
         },
         {
-          "callId": "toolu_016f4pw7qN2GcUJKtengwWeS",
+          "callId": "toolu_01EnTKXgupvzXgkktvaY9b25",
           "name": "search_page",
           "output": "{\"ok\":true,\"data\":{\"page_title\":\"Building effective agents\",\"matches\":[{\"passage\":\"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When Claude responds, it will include a tool use block in the API response if it plans to invoke a tool. Tool definitions and specifications should be given just as much prompt engineering attention as your overall prompts. In this brief appendix, we describe how to prompt engineer your tools.\",\"where\":\"about 88% into the page\"},{\"passage\":\"\\\"Agent\\\" can be defined in several ways. Some customers define agents as fully autonomous systems that operate independently over extended periods, using various tools to accomplish complex tasks. Others use the term to describe more prescriptive implementations that follow predefined workflows. At Anthropic, we categorize all these variations as agentic systems, but draw an important architectural distinction between workflows and agents:\",\"where\":\"about 4% into the page\"},{\"passage\":\"The basic building block of agentic systems is an LLM enhanced with augmentations such as retrieval, tools, and memory. Our current models can actively use these capabilities—generating their own search queries, selecting appropriate tools, and determining what information to retain.\",\"where\":\"about 21% into the page\"},{\"passage\":\"We recommend focusing on two key aspects of the implementation: tailoring these capabilities to your specific use case and ensuring they provide an easy, well-documented interface for your LLM. While there are many ways to implement these augmentations, one approach is through our recently released Model Context Protocol, which allows developers to integrate with a growing ecosystem of third-party tools with a simple client implementation.\",\"where\":\"about 22% into the page\"},{\"passage\":\"Agents are emerging in production as LLMs mature in key capabilities—understanding complex inputs, engaging in reasoning and planning, using tools reliably, and recovering from errors. Agents begin their work with either a command from, or interactive discussion with, the human user. Once the task is clear, agents plan and operate independently, potentially returning to the human for further information or judgement.\",\"where\":\"about 56% into the page\"}]}}",
           "isError": false
@@ -1165,7 +738,7 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_019LcDiGNQidd77TmHuWu16K",
+          "id": "toolu_013rnenJyEbzrFZbACW1bX4K",
           "name": "read_url",
           "args": {
             "url": "https://www.anthropic.com/news/tool-use-ga"
@@ -1177,7 +750,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_019LcDiGNQidd77TmHuWu16K",
+          "callId": "toolu_013rnenJyEbzrFZbACW1bX4K",
           "name": "read_url",
           "output": "{\"ok\":true,\"data\":{\"title\":\"Claude can now use tools | Claude by Anthropic\",\"url\":\"https://www.anthropic.com/news/tool-use-ga\",\"text\":\"Claude can now use tools | Claude by Anthropic\\n\\n# Claude can now use tools\\n\\nClaude now connects with external tools and APIs to perform tasks, manipulate data, and deliver more accurate responses.\\n\\nTool use, which enables Claude to interact with external tools and APIs, is now generally available across the entire Claude 3 model family on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. With tool use, Claude can perform tasks, manipulate data, and provide more dynamic—and accurate—responses.\\n\\n## Tool use\\n\\nDefine a toolset for Claude and specify your request in natural language. Claude will then select the appropriate tool to fulfill the task and, when appropriate, execute the corresponding action:\\n\\n- Extract structured data from unstructured text: Pull names, dates, and amounts from invoices to reduce manual data entry.\\n- Convert natural language requests into structured API calls: Enable teams to self-serve common actions (e.g., \\\"cancel subscription\\\") with simple commands.\\n- Answer questions by searching databases or using web APIs: Provide instant, accurate responses to customer inquiries in support chatbots.\\n- Automate simple tasks through software APIs: Save time and minimize errors in data entry or file management.\\n- Orchestrate multiple fast Claude subagents for granular tasks: Automatically find the optimal meeting time based on attendee availability.\\n\\n## Improved developer experience\\n\\nTo make it easier to leverage the intelligence of the Claude 3 models with tools, we’ve also built in features that help developers further customize the end-user experience.\\n\\n- Tool use with streaming reduces wait times to create more engaging interactions: Streaming enables real-time responses in applications like customer support chatbots for smoother, more natural conversations.\\n- Forced tool use allows developers to instruct Claude on tool selection: Developers can specify which tools Claude should use or leave the choice with Claude, helping create more targeted and efficient applications.\\n- Tools also work with images: Claude can incorporate image inputs in live applications.\\n\\nDuring our beta many developers used Opus to build sophisticated user-facing assistants. To further enhance this experience, Opus will now include tags in its outputs, clarifying Claude’s reasoning and simplifying the debugging process for developers. Our Claude 3 models are currently unable to support parallel tool calls.\\n\\n## Customer spotlight: StudyFetch\\n\\nAI-native learning platform StudyFetch uses Claude's tool use capabilities to power its personalized AI tutor, Spark.E. By integrating tools to track student progress, navigate course materials and lectures, and create interactive user interfaces, StudyFetch has created a more engaging educational environment for students globally.\\n\\n\\\"Claude with tool use is accurate and cost-effective, and now powers our live voice-enabled AI tutoring sessions. Within just a few days, we integrated tools into our platform,” said Ryan Trattner, CTO and Co-Founder at StudyFetch. “As a result, our AI tutor, Spark.E, acts agentically—displaying interactive UIs, tracking student progress in context, and navigating through lectures and materials. Since implementing Claude with tool use, we've observed a 42% increase in positive human feedback.\\\"\\n\\n## Customer spotlight: Intuned\\n\\nIntuned, the browser automation platform, uses Claude to power data extraction within their cloud platform. With AI-powered data extraction, Intuned is able to drastically improve the developer experience in building and executing more reliable browser automations.\\n\\n\\\"Claude 3 Haiku with tool use has been a game changer for us. After accessing the model and running our benchmarks on it, we realized the quality, speed, and price combination is unmatched,” said Faisal Ilaiwi, Co-Founder at Intuned. “Haiku is helping us scale our customers' data extraction tasks to a completely new level.\\\"\\n\\n## Customer spotlight: Hebbia\\n\\nHebbia is building the AI knowledge worker for leading financial and legal services firms. They use Claude 3 Haiku to help power several complex, multi-step customer workflows.\\n\\n\\\"We leverage Claude 3 Haiku for generating live suggestions, automating prompt writing, and extracting key metadata from long documents,” shared Divya Mehta, Product Manager at Hebbia. “Claude 3 Haiku's tool use feature has unlocked capabilities and speed for our platform to generate reliable suggestions and prompts in real-time.\\\"\\n\\n## Get started\\n\\nYou can get started with tool use today on the Anthropic Messages API, Amazon Bedrock, and Google Cloud's Vertex AI. To learn more, explore our documentation, tool use tutorial, and Anthropic Cookbooks on tool use.\\n\\n© 2026 Anthropic PBC\",\"truncated\":false}}",
           "isError": false
@@ -1189,22 +762,22 @@
       "text": "",
       "calls": [
         {
-          "id": "toolu_01MtSpFaE24gZTmmraWw8Zic",
+          "id": "toolu_01U1UhM6qUmFmrTj5xZ2kBbS",
           "name": "give_answer",
           "args": {
             "title": "Tool-related links on this page",
             "sections": [
               {
                 "heading": "Links about tools",
-                "body": "Three links on the page point to tool-related material:\n- **Tool use** → anthropic.com/search?topic=tool-use (a topic search page)\n- **Tools** → anthropic.com/news/tool-use-ga (\"Claude can now use tools\")\n- **tool use block** → docs.anthropic.com tool-use documentation\n\nThe page itself also discusses tools in its augmentations section and in a short appendix on prompt engineering tool definitions."
+                "body": "- **Tool use** (anthropic.com/search?topic=tool-use): a search page filtered to tool-use content.\n- **Tools** (anthropic.com/news/tool-use-ga): the \"Claude can now use tools\" announcement.\n- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer docs for tool use."
               },
               {
-                "heading": "What the 'Tools' post adds",
-                "body": "The linked announcement says tool use (Claude connecting to external tools and APIs) became generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- Example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions by querying databases or web APIs, and orchestrating subagents.\n- Developer features: streaming tool use, forced tool selection, and tool use with images.\n- Limitation noted at the time: Claude 3 models could not yet make parallel tool calls.\n\nIn short, it is the product-level companion to this essay: the essay treats tools as a core building block of agents, while the announcement shows how the API exposes them."
+                "heading": "What the tools announcement adds",
+                "body": "The page says Claude can connect to external tools and APIs, and that tool use was generally available across the Claude 3 model family on the Anthropic Messages API, Amazon Bedrock and Google Cloud's Vertex AI. You define a toolset and describe the request in natural language; Claude picks the right tool and, when appropriate, runs the action.\n- It lists example uses: extracting data from invoices, turning requests like \"cancel subscription\" into API calls, answering questions from databases or web APIs, and orchestrating subagents.\n- It adds developer features: streaming tool use, forced tool selection, and image inputs with tools. It also notes Claude 3 models could not yet make parallel tool calls.\n- It includes customer examples (StudyFetch, Intuned, Hebbia)."
               },
               {
-                "heading": "Note",
-                "body": "I didn't open the other two links (the search page and the docs), so I can't say what they contain beyond their link text. The announcement is from an earlier Claude 3 era, so details like the parallel-call limitation may be outdated."
+                "heading": "How it relates to this essay",
+                "body": "The essay says tools are a core augmentation of the basic LLM building block, and that tool definitions deserve as much prompt-engineering care as the main prompts. The announcement gives the product-side view of that capability."
               }
             ],
             "sources": [
@@ -1215,9 +788,9 @@
             ],
             "from_page": true,
             "follow_ups": [
-              "How does the page say to prompt engineer tool definitions?",
-              "What is the difference between workflows and agents on this page?",
-              "What is the Model Context Protocol mentioned on this page?"
+              "How does the Model Context Protocol connect to tools?",
+              "What does the appendix on prompt engineering tools say?",
+              "What is the difference between workflows and agents in this essay?"
             ]
           }
         }
@@ -1227,7 +800,7 @@
       "role": "tool",
       "results": [
         {
-          "callId": "toolu_01MtSpFaE24gZTmmraWw8Zic",
+          "callId": "toolu_01U1UhM6qUmFmrTj5xZ2kBbS",
           "name": "give_answer",
           "output": "{\"ok\":true,\"data\":{\"shown_to_user\":true}}",
           "isError": false

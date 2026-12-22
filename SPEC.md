@@ -370,8 +370,15 @@ provider) and is saved as `askModel`.
 - Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`,
   appended to the earlier turns of the chat. The UI holds the conversation and sends it with each question,
   so the service worker keeps no state and survives being restarted.
-- Each model call gets the system prompt, the **whole conversation** so far and the tool schemas. Every tool
-  call in a reply is run and its JSON result appended; then the model is called again.
+- Every tool call in a reply is run and its JSON result appended; then the model is called again. The model
+  always reads the **whole conversation**, but a request carries only what is new (`keep` in `TurnRequest`):
+  OpenAI continues from `previous_response_id` (`store: true`; the tools are sent each time, as they don't carry
+  over), Claude from `thread.previous_message_id` (beta `message-threads-2026-08-12`; system prompt and tools
+  only on the first request). Each assistant message keeps its reply id (`native.id`), so follow-ups and chats
+  restored after a reload continue too.
+- If the provider can't continue (`previous_response_not_found`, or any Claude `thread_*` error), the full
+  conversation is sent as a new start. The second time that happens in one question, the rest of it runs without
+  provider-side keeping.
 - The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
   (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, ≤ 3 `follow_ups`). Validation errors
   go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 8 model calls;
@@ -391,9 +398,9 @@ provider) and is saved as `askModel`.
 
 **Shared harness** (`src/background/llm/`). `types.ts` defines provider-neutral messages (user, assistant
 with text + tool calls + the provider's own copy of its output, tool results). `openai.ts` and `anthropic.ts`
-translate them to the Responses API (`function_call` / `function_call_output`, reasoning replayed with
-`reasoning.encrypted_content` since nothing is stored) and the Messages API (`tool_use` / `tool_result`,
-thinking blocks replayed unchanged). `harness.ts` holds everything shared: timeout, keep-alive, retries
+translate them to the Responses API (`function_call` / `function_call_output`, `reasoning.encrypted_content`
+so that a full resend includes the reasoning) and the Messages API (`tool_use` / `tool_result`,
+thinking blocks unchanged in a full resend). `harness.ts` holds everything shared: timeout, keep-alive, retries
 without options a model rejects, error messages, and the validated JSON call the digest uses.
 
 **UI.** Model switch, Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
@@ -401,19 +408,20 @@ Shift+Enter new line). Each answer shows a collapsible reasoning list (one line 
 JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while the browser tab is open (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
-writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 2–11 s, model cost $0.0003–$0.0020 per
+writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–18 s, model cost $0.0003–$0.0023 per
 question, plus Exa ($0.007 per search, $0.001 per page read).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
-(full history each turn, reasoning replay, invalid answer retried, nudge, step limit) and on Claude
-(`tool_use` / `tool_result`). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
+(only new messages, full resend when the conversation is lost, reasoning replay, invalid answer retried, nudge,
+step limit) and on Claude (`tool_use` / `tool_result`, message threads). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
 and an answer → step JSON → follow-up with history → log download → tabs keep the chat → New chat.
 
 **Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
 it as `exchange` (keys are in headers, so never included; encrypted reasoning is shortened). `src/shared/exchange.ts`
 reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it as a numbered timeline with separate
-cards: LLM call (Request, Response; messages added since the previous call marked "new"), Tool call (Input, Output,
+cards: LLM call (Request, Response; `keptBefore` rebuilds what the provider already had, shown folded), Tool call (Input, Output,
 and which LLM call asked for it) and Final answer (the accepted `give_answer`). Failed calls are shown too.
+JSON is drawn by `src/ui/Json.tsx` as a tree in which every object and list folds; `tools` starts folded.
 Tests: `tests/unit/exchange.test.ts`, `tests/e2e/ask.spec.ts` (OpenAI) and `tests/e2e/behind.spec.ts` (Claude).
 
 **Keeping the chat.** `src/ui/chat.ts` holds a page's chat in the content script, outside the panel, so closing the

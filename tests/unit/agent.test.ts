@@ -83,8 +83,8 @@ describe('tools', () => {
 });
 
 /** A fake streamed Responses API reply whose output is the given items. */
-function openaiReply(output: unknown[]) {
-  const ev = { type: 'response.completed', response: { output, usage: { input_tokens: 50, output_tokens: 5 } } };
+function openaiReply(output: unknown[], id?: string) {
+  const ev = { type: 'response.completed', response: { id, output, usage: { input_tokens: 50, output_tokens: 5 } } };
   return new Response(`data: ${JSON.stringify(ev)}\n\n`, { status: 200 });
 }
 const call = (id: string, name: string, args: unknown) => ({ type: 'function_call', call_id: id, name, arguments: JSON.stringify(args) });
@@ -92,7 +92,47 @@ const call = (id: string, name: string, args: unknown) => ({ type: 'function_cal
 describe('agent loop (OpenAI)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('sends the full history each turn, runs tools, and retries an invalid answer', async () => {
+  const lostReply = () => Response.json({ error: { code: 'previous_response_not_found', message: 'Previous response not found.' } }, { status: 400 });
+
+  it('sends only what is new, and everything again when OpenAI lost the conversation', async () => {
+    const bodies: any[] = [];
+    const replies = [
+      () => openaiReply([call('c1', 'search_page', { query: 'bacteria', max_results: 3 })], 'r1'),
+      lostReply,
+      () => openaiReply([call('c2', 'search_page', { query: 'yeast', max_results: 3 })], 'r2'),
+      () => openaiReply([call('c3', 'give_answer', answer)], 'r3'),
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!())));
+    const steps: any[] = [];
+    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
+    expect(r.ok).toBe(true);
+    expect(bodies.map((b) => b.previous_response_id)).toEqual([undefined, 'r1', undefined, 'r2']);
+    expect(bodies.map((b) => b.input.map((i: any) => i.role ?? i.type))).toEqual([
+      ['developer', 'user'],
+      ['function_call_output'],
+      ['developer', 'user', 'function_call', 'function_call_output'],
+      ['function_call_output'],
+    ]);
+    // OpenAI doesn't keep the tools, so they go with every request.
+    expect(bodies.every((b) => b.store && b.tools.length === 5)).toBe(true);
+    expect(steps.filter((s) => s.type === 'model').map((s) => !!s.error)).toEqual([false, true, false, false]);
+  });
+
+  it('stops asking OpenAI to keep the conversation if it never does', async () => {
+    const bodies: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => {
+      const b = JSON.parse(init.body);
+      bodies.push(b);
+      if (b.previous_response_id) return lostReply();
+      return openaiReply([bodies.length > 6 ? call('z', 'give_answer', answer) : call(`c${bodies.length}`, 'search_page', { query: 'yeast', max_results: 1 })], `r${bodies.length}`);
+    }));
+    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    expect(r.ok).toBe(true);
+    expect(bodies.map((b) => !!b.previous_response_id)).toEqual([false, true, false, true, false, false, false]);
+    expect(bodies.at(-1).store).toBe(false);
+  });
+
+  it('sends the full history when a reply has no id, runs tools, and retries an invalid answer', async () => {
     const bodies: any[] = [];
     const replies = [
       [{ type: 'reasoning', id: 'rs_1', encrypted_content: 'xyz' }, call('c1', 'search_page', { query: 'bacteria', max_results: 3 })],
@@ -146,7 +186,7 @@ describe('agent loop (OpenAI)', () => {
 /** A fake streamed Messages API reply with one tool_use block. */
 function claudeToolUse(id: string, name: string, input: unknown) {
   const events: Array<[string, unknown]> = [
-    ['message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [], stop_reason: null, usage: { input_tokens: 80, output_tokens: 1 } } }],
+    ['message_start', { type: 'message_start', message: { id: `msg_${id}`, type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [], stop_reason: null, usage: { input_tokens: 80, output_tokens: 1 } } }],
     ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name, input: {} } }],
     ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }],
     ['content_block_stop', { type: 'content_block_stop', index: 0 }],
@@ -160,6 +200,22 @@ function claudeToolUse(id: string, name: string, input: unknown) {
 describe('agent loop (Claude)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('continues a message thread with only what is new, and starts a new one when it expired', async () => {
+    const bodies: any[] = [];
+    const urls: string[] = [];
+    const expired = () => Response.json({ type: 'error', error: { type: 'not_found_error', message: 'No thread state was found.', details: { error_code: 'thread_not_found' } } }, { status: 404 });
+    const replies = [() => claudeToolUse('tu_1', 'list_page_links', { filter: '' }), () => claudeToolUse('tu_2', 'list_page_links', { filter: 'home' }), expired, () => claudeToolUse('tu_3', 'give_answer', answer)];
+    vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => (urls.push(String(u)), bodies.push(JSON.parse(init.body)), replies.shift()!())));
+    const r = await runAgent({ question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
+    expect(r.ok).toBe(true);
+    expect(bodies.map((b) => b.thread)).toEqual([{ type: 'create' }, { type: 'continue', previous_message_id: 'msg_tu_1' }, { type: 'continue', previous_message_id: 'msg_tu_2' }, { type: 'create' }]);
+    expect(bodies.map((b) => b.messages.length)).toEqual([1, 1, 1, 5]);
+    // The thread keeps the system prompt and tools; sending them again is an error.
+    expect(bodies.map((b) => 'system' in b && 'tools' in b)).toEqual([true, false, false, true]);
+    expect(bodies[1]).not.toHaveProperty('tools');
+    expect(bodies[1].output_config).toEqual(bodies[0].output_config);
+  });
+
   it('uses tool_use / tool_result blocks with the same loop', async () => {
     const bodies: any[] = [];
     const replies = [claudeToolUse('tu_1', 'list_page_links', { filter: '' }), claudeToolUse('tu_2', 'give_answer', answer)];
@@ -168,8 +224,7 @@ describe('agent loop (Claude)', () => {
     expect(r.ok && r.data.answer.title).toBe('Bacteria and yeast');
     expect(bodies[0].tools.find((t: any) => t.name === 'web_search').input_schema.required).toEqual(['query', 'num_results']);
     expect(bodies[0].output_config).toEqual({ effort: 'medium' });
-    const [, assistant, results] = bodies[1].messages;
-    expect(assistant.content[0]).toMatchObject({ type: 'tool_use', id: 'tu_1', name: 'list_page_links' });
+    const [results] = bodies[1].messages;
     expect(results.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1', is_error: false });
     expect(JSON.parse(results.content[0].content).data.total).toBe(2);
   });

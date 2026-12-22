@@ -18,8 +18,6 @@ export interface Entry {
   name?: string;
   /** Parsed JSON where the text is JSON, else the text. */
   body: unknown;
-  /** Position in the request's message list. */
-  index: number;
 }
 
 export interface RequestView {
@@ -27,9 +25,12 @@ export interface RequestView {
   tools: Array<{ name: string; description: string; schema: unknown }>;
   /** Everything else that was set: model, effort, limits. */
   settings: Record<string, unknown>;
+  /** The messages in this request, without the system prompt. */
   entries: Entry[];
-  /** How many messages the request carries (without the system prompt). */
+  /** How many messages that is. */
   count: number;
+  /** The earlier reply this request continues from; the provider kept everything up to it. */
+  continues: string | null;
 }
 
 /** Copy with encrypted reasoning and signatures shortened: they are long and unreadable. */
@@ -52,30 +53,30 @@ function maybeJson(v: unknown): unknown {
 }
 
 /** One OpenAI item, or one Claude message or content block, as plain entries. */
-function entriesOf(item: any, index: number, role = item.role as string | undefined): Entry[] {
-  if (typeof item === 'string') return [{ kind: role === 'assistant' ? 'text' : 'user', body: maybeJson(item), index }];
+function entriesOf(item: any, role = item.role as string | undefined): Entry[] {
+  if (typeof item === 'string') return [{ kind: role === 'assistant' ? 'text' : 'user', body: maybeJson(item) }];
   switch (item.type) {
     case 'reasoning':
     case 'thinking':
     case 'redacted_thinking': {
       const summary = item.thinking || (item.summary ?? []).map((s: any) => s.text).join('\n');
-      return [{ kind: 'thinking', body: summary || 'Hidden by the provider: the model’s private reasoning is only sent encrypted.', index }];
+      return [{ kind: 'thinking', body: summary || 'Hidden by the provider: the model’s private reasoning is only sent encrypted.' }];
     }
     case 'function_call':
-      return [{ kind: 'call', name: item.name, body: maybeJson(item.arguments), index }];
+      return [{ kind: 'call', name: item.name, body: maybeJson(item.arguments) }];
     case 'tool_use':
-      return [{ kind: 'call', name: item.name, body: item.input, index }];
+      return [{ kind: 'call', name: item.name, body: item.input }];
     case 'function_call_output':
-      return [{ kind: 'result', body: maybeJson(item.output), index }];
+      return [{ kind: 'result', body: maybeJson(item.output) }];
     case 'tool_result':
-      return [{ kind: 'result', body: maybeJson(item.content), index }];
+      return [{ kind: 'result', body: maybeJson(item.content) }];
     case 'text':
     case 'output_text':
     case 'input_text':
-      return entriesOf(item.text, index, role);
+      return entriesOf(item.text, role);
   }
-  if (Array.isArray(item.content)) return item.content.flatMap((b: any) => entriesOf(b, index, role));
-  return entriesOf(String(item.content ?? ''), index, role);
+  if (Array.isArray(item.content)) return item.content.flatMap((b: any) => entriesOf(b, role));
+  return entriesOf(String(item.content ?? ''), role);
 }
 
 export function readRequest(request: any): RequestView {
@@ -86,13 +87,29 @@ export function readRequest(request: any): RequestView {
     system: system ?? input?.find(isDeveloper)?.content ?? '',
     tools: tools.map((t: any) => ({ name: t.name, description: t.description, schema: t.parameters ?? t.input_schema })),
     settings,
-    entries: list.flatMap((m, i) => entriesOf(m, i)),
+    entries: list.flatMap((m) => entriesOf(m)),
     count: list.length,
+    continues: request.previous_response_id ?? request.thread?.previous_message_id ?? null,
   };
 }
 
 /** What the model replied: its (hidden) reasoning, text and tool calls. */
 export function readResponse(response: any): Entry[] {
   const items: any[] = response?.output ?? response?.content ?? [];
-  return items.flatMap((m, i) => entriesOf(m, i, 'assistant'));
+  return items.flatMap((m) => entriesOf(m, 'assistant'));
+}
+
+/**
+ * For each exchange, in order: what the provider already had and was not sent again.
+ * Empty for requests that carry the whole conversation.
+ */
+export function keptBefore(exchanges: Exchange[]): Entry[][] {
+  /** The conversation up to and including each reply. */
+  const upTo = new Map<string, Entry[]>();
+  return exchanges.map(({ request, response }) => {
+    const r = readRequest(request ?? {});
+    const kept = (r.continues && upTo.get(r.continues)) || [];
+    if (response?.id) upTo.set(response.id, [...kept, ...r.entries, ...readResponse(response)]);
+    return kept;
+  });
 }

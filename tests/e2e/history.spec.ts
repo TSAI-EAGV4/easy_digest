@@ -35,7 +35,10 @@ test('chat survives closing (even mid-answer) and reloading, per tab; gone when 
   await expect(page.getByTestId('ask-answer')).toHaveCount(2, { timeout: READY });
   await page.getByTestId('view-behind').click();
   await page.getByTestId('ask-turn').last().getByTestId('call-request').first().locator('button').first().click();
-  await expect(page.getByTestId('ask-turn').last().getByTestId('entry').first()).toContainText('How hot should the oven be?');
+  // The follow-up continued the conversation the provider kept, across the reload.
+  const kept = page.getByTestId('ask-turn').last().getByTestId('kept').first();
+  await kept.locator('button').first().click();
+  await expect(kept.getByTestId('entry').first()).toContainText('How hot should the oven be?');
 
   // The same page in another tab has its own chat.
   const other = await context.newPage();
@@ -65,7 +68,7 @@ test('the wheel scrolls the chat, the cards and the boxes inside them, not the p
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${process.env.SHOTS}/timeline.png` });
   }
-  const request = page.getByTestId('call-request').last();
+  const request = page.getByTestId('call-request').first();
   await request.locator('button').first().click();
   const list = page.locator('.ed-ask-list');
   const pageTop = await page.evaluate(() => scrollY);
@@ -80,7 +83,8 @@ test('the wheel scrolls the chat, the cards and the boxes inside them, not the p
 
   // A long box inside a card scrolls by itself.
   await request.getByTestId('raw-json').click();
-  const box = request.locator('.ed-json');
+  await request.getByRole('button', { name: 'Unfold all' }).click();
+  const box = request.getByTestId('json');
   await box.scrollIntoViewIfNeeded();
   await box.hover();
   const before = await top(list);
