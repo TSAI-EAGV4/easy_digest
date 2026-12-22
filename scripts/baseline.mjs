@@ -1,11 +1,15 @@
-// Bundles scripts/baseline.ts for Node and runs it (see that file). Usage: npm run baseline
+// Bundles a script in scripts/ for Node and runs it (see that file).
+//   npm run baseline   → scripts/baseline.ts
+//   npm run agent      → scripts/agent.ts (node scripts/baseline.mjs agent)
 import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const outfile = path.resolve('dist-bench/baseline.mjs');
+const name = process.argv[2] === 'agent' ? 'agent' : 'baseline';
+if (name === 'agent') process.argv.splice(2, 1);
+const outfile = path.resolve(`dist-bench/${name}.mjs`);
 await build({
-  entryPoints: ['scripts/baseline.ts'],
+  entryPoints: [`scripts/${name}.ts`],
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -16,6 +20,7 @@ await build({
     __OPENAI_API_KEY__: '""',
     __DEFAULT_MODEL__: '"gpt-6-luna"',
     __ANTHROPIC_API_KEY__: '""',
+    __EXA_API_KEY__: '""',
     __TEST_BUILD__: 'false',
   },
   logLevel: 'warning',

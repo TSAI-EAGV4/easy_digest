@@ -1,7 +1,7 @@
 // Turns the current page into plain text for the model (SPEC §8).
 
 import { Readability } from '@mozilla/readability';
-import type { PageInput } from '../shared/types';
+import type { PageInput, PageLink } from '../shared/types';
 import { countWords, truncateWords } from '../shared/util';
 
 export const MAX_WORDS = 60_000;
@@ -82,4 +82,20 @@ export function extractPage(doc: Document = document): PageInput {
     wordCount: countWords(capped),
     coveragePct: pct,
   };
+}
+
+/** The page's links (http/https, with visible text), de-duplicated, for the Ask agent. */
+export function extractLinks(doc: Document = document, max = 300): PageLink[] {
+  const seen = new Set<string>();
+  const links: PageLink[] = [];
+  for (const a of Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
+    if (a.closest('easydigest-root')) continue;
+    const url = a.href.split('#')[0];
+    const text = (a.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!/^https?:/.test(url) || !text || seen.has(url)) continue;
+    seen.add(url);
+    links.push({ text, url });
+    if (links.length >= max) break;
+  }
+  return links;
 }

@@ -98,6 +98,12 @@ export interface PageInput {
   coveragePct: number;
 }
 
+/** A link on the page, offered to the Ask agent's list_page_links tool. */
+export interface PageLink {
+  text: string;
+  url: string;
+}
+
 export type Effort = 'low' | 'medium' | 'high';
 
 /** auto = match the page's own light/dark look. */
@@ -170,3 +176,29 @@ export interface DigestResponse {
   /** False until the background call for levels -3..-1 and +1 has finished. */
   levelsReady: boolean;
 }
+
+// ---------- Ask agent ----------
+
+/** The final answer: the JSON arguments of the agent's give_answer tool. */
+export interface AskAnswer {
+  title: string;
+  sections: Array<{ heading: string; body: string }>;
+  sources: Array<{ title: string; url: string }>;
+  from_page: boolean;
+  follow_ups: string[];
+}
+
+export type ToolOutputView = { ok: true; data: unknown } | { ok: false; error: string; hint: string };
+
+/** One step of the agent's reasoning chain, shown live in the Ask tab and kept in the log. */
+export type AskStep =
+  | { type: 'thinking'; step: number }
+  | {
+      type: 'model';
+      step: number;
+      text: string;
+      calls: Array<{ id: string; name: string; args: unknown }>;
+      ms: number;
+      usage: { input: number; cached: number; output: number };
+    }
+  | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number };

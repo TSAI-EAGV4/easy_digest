@@ -1,12 +1,16 @@
 // Typed messages between the content script / options page and the background worker.
 
+import type { Msg } from '../background/llm/types';
 import type {
   AppError,
+  AskAnswer,
+  AskStep,
   DeepLevel,
   DeepResult,
   Digest,
   DigestResponse,
   PageInput,
+  PageLink,
   Result,
   Settings,
 } from './types';
@@ -48,6 +52,20 @@ export type DigestPortOut =
   | { type: 'core'; data: DigestResponse }
   | { type: 'levels'; digest: Digest; done: boolean }
   | { type: 'levelsError'; error: AppError }
+  | { type: 'error'; error: AppError };
+
+export const ASK_PORT = 'ask';
+
+/** UI → worker: a question (with the chat so far), or the result of a highlight request. */
+export type AskPortIn =
+  | { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; history: Msg[] }
+  | { type: 'highlighted'; id: number; ok: boolean };
+
+/** Worker → UI: reasoning steps as they happen, highlight requests, then the answer or an error. */
+export type AskPortOut =
+  | { type: 'step'; step: AskStep }
+  | { type: 'highlight'; id: number; quote: string }
+  | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: { input: number; cached: number; output: number } }
   | { type: 'error'; error: AppError };
 
 /** Message sent from the background worker to the page. */

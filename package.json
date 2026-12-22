@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build:test && playwright test",
-    "baseline": "node scripts/baseline.mjs"
+    "baseline": "node scripts/baseline.mjs",
+    "agent": "node scripts/baseline.mjs agent"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

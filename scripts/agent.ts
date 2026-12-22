@@ -1,0 +1,188 @@
+// Runs the Ask agent from the command line on a few example questions and saves the
+// full LLM logs (the JSON conversation, every tool call and result, the answer) to logs/.
+//
+//   npm run agent                              # all examples, gpt-6-luna and claude-haiku-5-5
+//   npm run agent -- --models gpt-6-luna       # one model
+//   npm run agent -- --only 2                  # one example
+//
+// It uses the extension's own agent loop, tools and harness (src/background/agent.ts).
+// Pages are read in Chromium with the extension's own extractor. highlight_on_page has
+// no page to scroll here, so it only checks that the quote is on the page.
+
+import { build } from 'esbuild';
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+import { runAgent } from '../src/background/agent';
+import type { Msg } from '../src/background/llm/types';
+import type { ToolContext } from '../src/background/tools';
+import { isClaude, type AskStep, type PageInput, type PageLink } from '../src/shared/types';
+import { normalizeForMatch } from '../src/shared/util';
+
+interface Example {
+  url: string;
+  selected: string;
+  question: string;
+}
+
+const EXAMPLES: Example[] = [
+  {
+    url: 'https://en.wikipedia.org/wiki/Sourdough',
+    selected: 'lactic acid bacteria',
+    question: 'What is the usual ratio of these bacteria to yeast in a starter, and is there recent research on it?',
+  },
+  {
+    url: 'https://paulgraham.com/greatwork.html',
+    selected: '',
+    question: 'What does the essay say about curiosity? Show me the key line on the page.',
+  },
+  {
+    url: 'https://www.anthropic.com/engineering/building-effective-agents',
+    selected: '',
+    question: 'Which links on this page are about tools or tool use? Read one and summarize what it adds.',
+  },
+  {
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching',
+    selected: 'stale-while-revalidate',
+    question: 'Is this supported in all major browsers today?',
+  },
+];
+
+/** USD per 1M tokens (Dec 2026). Exa: $7 per 1k searches with text, $1 per 1k pages read. */
+const PRICES: Record<string, { input: number; cached: number; output: number }> = {
+  'gpt-6-luna': { input: 0.1, cached: 0.01, output: 0.5 },
+  'claude-haiku-5-5': { input: 0.1, cached: 0.01, output: 0.5 },
+};
+
+const arg = (name: string) => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const MODELS = (arg('--models') ?? 'gpt-6-luna,claude-haiku-5-5').split(',');
+const ONLY = arg('--only') ? [Number(arg('--only'))] : EXAMPLES.map((_, i) => i + 1);
+
+function envKey(name: string): string {
+  if (process.env[name]) return process.env[name]!;
+  const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
+  return env.match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1].trim() ?? '';
+}
+
+async function readPages(urls: string[]): Promise<Map<string, { page: PageInput; links: PageLink[] }>> {
+  const bundle = await build({
+    entryPoints: ['src/content/extract.ts'],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'EasyDigestExtract',
+    logLevel: 'warning',
+  });
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ bypassCSP: true });
+  const out = new Map();
+  for (const url of urls) {
+    const tab = await context.newPage();
+    await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await tab.addScriptTag({ content: bundle.outputFiles[0].text });
+    out.set(
+      url,
+      await tab.evaluate(() => {
+        const x = (window as any).EasyDigestExtract;
+        return { page: x.extractPage(document), links: x.extractLinks(document) };
+      }),
+    );
+    await tab.close();
+  }
+  await browser.close();
+  return out;
+}
+
+/** The conversation without each provider's opaque copy (encrypted reasoning, signatures). */
+const readable = (history: Msg[]) => history.map((m) => (m.role === 'assistant' ? { role: m.role, text: m.text, calls: m.calls } : m));
+
+const short = (v: unknown, n = 160) => {
+  const s = typeof v === 'string' ? v : JSON.stringify(v);
+  return s.length > n ? s.slice(0, n) + '…' : s;
+};
+
+function markdown(model: string, ex: Example, steps: AskStep[], answer: any, error: string | null, ms: number, cost: number): string {
+  const lines = [
+    `# ${model} · ${new URL(ex.url).hostname}`,
+    '',
+    `- Page: ${ex.url}`,
+    `- Selected text: ${ex.selected ? `"${ex.selected}"` : '(none)'}`,
+    `- Question: ${ex.question}`,
+    `- Time: ${(ms / 1000).toFixed(1)} s · model cost: $${cost.toFixed(4)}`,
+    `- Tools used: ${[...new Set(steps.filter((s) => s.type === 'tool').map((s) => (s as any).name))].join(', ')}`,
+    '',
+    '## Reasoning chain',
+    '',
+  ];
+  for (const s of steps) {
+    if (s.type === 'model') {
+      lines.push(`**Step ${s.step} · model** (${(s.ms / 1000).toFixed(1)} s)${s.text ? `: ${short(s.text, 300)}` : ''}`);
+    } else if (s.type === 'tool') {
+      lines.push(`- \`${s.name}\` ${short(s.args, 200)}`);
+      lines.push(`  → ${s.result.ok ? 'ok' : 'error'}: ${short(s.result.ok ? s.result.data : { error: s.result.error, hint: s.result.hint }, 300)}`);
+    }
+  }
+  lines.push('', '## Answer', '');
+  if (error) lines.push(`Error: ${error}`);
+  else {
+    lines.push(`### ${answer.title}`, '');
+    for (const sec of answer.sections) lines.push(`**${sec.heading}**`, '', sec.body, '');
+    if (answer.sources.length) lines.push('Sources:', ...answer.sources.map((x: any) => `- [${x.title}](${x.url})`), '');
+    if (answer.follow_ups.length) lines.push('Follow-ups:', ...answer.follow_ups.map((f: string) => `- ${f}`), '');
+  }
+  return lines.join('\n') + '\n';
+}
+
+async function main() {
+  const examples = ONLY.map((n) => ({ n, ex: EXAMPLES[n - 1] }));
+  console.log(`Reading ${examples.length} page(s)…`);
+  const pages = await readPages([...new Set(examples.map((e) => e.ex.url))]);
+  fs.mkdirSync('logs', { recursive: true });
+  const exaKey = envKey('EXA_API_KEY');
+
+  for (const model of MODELS) {
+    const apiKey = envKey(isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY');
+    for (const { n, ex } of examples) {
+      const { page, links } = pages.get(ex.url)!;
+      const ctx: ToolContext = {
+        page,
+        links,
+        exaKey,
+        highlight: async (q) => normalizeForMatch(page.text).includes(normalizeForMatch(q)),
+      };
+      const steps: AskStep[] = [];
+      console.log(`\n[${model}] example ${n}: ${ex.question}`);
+      const t0 = Date.now();
+      const r = await runAgent({ question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
+        if (s.type === 'thinking') return;
+        steps.push(s);
+        if (s.type === 'tool') console.log(`  ${s.result.ok ? '✓' : '✗'} ${s.name} ${short(s.args, 100)}`);
+      });
+      const ms = Date.now() - t0;
+      const usage = r.ok ? r.data.usage : { input: 0, cached: 0, output: 0 };
+      const p = PRICES[model];
+      const cost = p ? ((usage.input - usage.cached) * p.input + usage.cached * p.cached + usage.output * p.output) / 1e6 : NaN;
+      console.log(r.ok ? `  → "${r.data.answer.title}" in ${(ms / 1000).toFixed(1)} s, $${cost.toFixed(4)}` : `  → error: ${r.error.message}`);
+
+      const base = `logs/example-${n}-${model}`;
+      const log = {
+        model,
+        example: ex,
+        page: { title: page.title, url: page.url, words: page.wordCount, links: links.length },
+        ms,
+        usage,
+        cost_usd: cost,
+        steps,
+        answer: r.ok ? r.data.answer : null,
+        error: r.ok ? null : r.error,
+        conversation: r.ok ? readable(r.data.history) : null,
+      };
+      fs.writeFileSync(`${base}.json`, JSON.stringify(log, null, 2) + '\n');
+      fs.writeFileSync(`${base}.md`, markdown(model, ex, steps, log.answer, r.ok ? null : r.error.message, ms, cost));
+    }
+  }
+}
+
+await main();

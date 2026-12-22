@@ -1,8 +1,11 @@
 // Background service worker: toolbar toggle, digest stream and message router.
-// All OpenAI calls happen here, so the key never reaches the page.
+// All model and web-search calls happen here, so the keys never reach the page.
 
 import {
+  ASK_PORT,
   DIGEST_PORT,
+  type AskPortIn,
+  type AskPortOut,
   type DigestPortIn,
   type DigestPortOut,
   type Request,
@@ -19,8 +22,9 @@ import {
   runOverviewLevels,
   runPointDetails,
 } from './digest';
+import { runAgent } from './agent';
 import { stats } from './llm/harness';
-import { envKeyFor, getSettings, saveSettings } from './settings';
+import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 
 chrome.action.onClicked.addListener((tab) => {
@@ -96,7 +100,63 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void)
   ]);
 }
 
+// ---------- Ask agent (port) ----------
+
+/** One question: run the agent loop, streaming each step; highlights round-trip to the page. */
+function answerOnPort(port: chrome.runtime.Port) {
+  let open = true;
+  let nextId = 1;
+  const waiting = new Map<number, (ok: boolean) => void>();
+  port.onDisconnect.addListener(() => {
+    open = false;
+    waiting.forEach((done) => done(false));
+  });
+  const post = (m: AskPortOut) => {
+    if (!open) return;
+    try {
+      port.postMessage(m);
+    } catch {
+      open = false;
+    }
+  };
+  port.onMessage.addListener(async (msg: AskPortIn) => {
+    if (msg.type === 'highlighted') {
+      waiting.get(msg.id)?.(msg.ok);
+      waiting.delete(msg.id);
+      return;
+    }
+    const settings = await getSettings();
+    const ctx = {
+      page: msg.page,
+      links: msg.links,
+      exaKey: __EXA_API_KEY__,
+      highlight: (quote: string) =>
+        new Promise<boolean>((resolve) => {
+          if (!open) return resolve(false);
+          const id = nextId++;
+          waiting.set(id, resolve);
+          post({ type: 'highlight', id, quote });
+          // No reply from the page (e.g. it navigated away): report "not found".
+          setTimeout(() => {
+            if (waiting.delete(id)) resolve(false);
+          }, 5000);
+        }),
+    };
+    try {
+      const r = await runAgent(
+        { question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
+        ctx,
+        (step) => post({ type: 'step', step }),
+      );
+      post(r.ok ? { type: 'answer', ...r.data } : { type: 'error', error: r.error });
+    } catch (e) {
+      post({ type: 'error', error: { code: 'unknown', message: String((e as Error)?.message ?? e) } });
+    }
+  });
+}
+
 chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === ASK_PORT) return answerOnPort(port);
   if (port.name !== DIGEST_PORT) return;
   let open = true;
   port.onDisconnect.addListener(() => (open = false));
