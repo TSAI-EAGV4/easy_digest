@@ -164,7 +164,7 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 background bundle only, at build time. The settings override, if set, takes precedence for its provider.
 `.env` and `dist/` are git-ignored. No key reaches the content script or the page.
 
-**Permissions:** `activeTab`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `https://api.exa.ai/*`,
+**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `https://api.exa.ai/*`,
 plus `file:///*` for local PDFs, which Chrome ignores until the user turns on "Allow access to file URLs".
 No "read and change all your data on all websites" warning.
 
@@ -415,6 +415,13 @@ it as `exchange` (keys are in headers, so never included; encrypted reasoning is
 reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it: one card per LLM call with Request,
 Response and Tool run rows, and messages added since the previous call marked "new". Failed calls are shown too.
 Tests: `tests/unit/exchange.test.ts`, `tests/e2e/ask.spec.ts` (OpenAI) and `tests/e2e/behind.spec.ts` (Claude).
+
+**Right-click on the page.** `src/background/menu.ts` adds "Ask EasyDigest about “…”" for selected text and sends
+`{type: 'ask', selected}` (at most 4,000 characters) to the content script, injecting it first if needed; using the
+menu item grants `activeTab`, like a toolbar click. The overlay opens on Ask with status `idle`: the page is read
+for the agent, but the digest starts only when its tab is first shown. The selection waits above the text box until
+a question is sent or it is removed. Tests: `tests/e2e/menu.spec.ts` (calls the click handler with Chrome's event,
+because the native menu can't be driven by a test).
 
 ## 18. PDFs and YouTube
 

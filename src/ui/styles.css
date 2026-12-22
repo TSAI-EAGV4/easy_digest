@@ -1745,3 +1745,40 @@
 .ed-json .is-literal {
   color: var(--io-tool);
 }
+
+/* ---------- Ask: text selected on the page, waiting for a question ---------- */
+
+.ed-selection {
+  padding: 12px 28px 0;
+  border-top: 1px solid var(--line);
+}
+.ed-selection + .ed-ask-input {
+  border-top: 0;
+  padding-top: 10px;
+}
+.ed-selection-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--accent-soft);
+}
+.ed-selection-quote blockquote {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0;
+  max-height: 84px;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.ed-selection-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}

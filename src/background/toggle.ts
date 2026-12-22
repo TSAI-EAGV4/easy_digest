@@ -1,5 +1,7 @@
 // Toolbar click / Alt+Shift+D → open or close the overlay in the active tab.
+// The right-click menu (menu.ts) opens it the same way, on the Ask tab.
 
+import type { ContentMessage } from '../shared/messages';
 import { preconnect } from './llm/harness';
 
 const RESTRICTED = [
@@ -29,7 +31,10 @@ async function flagRestricted(tabId: number | undefined, title = "EasyDigest can
   }, 4000);
 }
 
-export async function toggleOverlay(tab: chrome.tabs.Tab): Promise<'toggled' | 'restricted'> {
+export const toggleOverlay = (tab: chrome.tabs.Tab) => sendToOverlay(tab, { type: 'toggle' });
+
+/** Sends a message to the page's overlay script, injecting it first if needed. */
+export async function sendToOverlay(tab: chrome.tabs.Tab, message: ContentMessage): Promise<'sent' | 'restricted'> {
   const tabId = tab.id;
   if (tabId === undefined || isRestricted(tab.url)) {
     await flagRestricted(tabId);
@@ -38,15 +43,15 @@ export async function toggleOverlay(tab: chrome.tabs.Tab): Promise<'toggled' | '
   // Open the connection to OpenAI now, while the page is injected and read.
   preconnect();
   try {
-    await chrome.tabs.sendMessage(tabId, { type: 'toggle' });
-    return 'toggled';
+    await chrome.tabs.sendMessage(tabId, message);
+    return 'sent';
   } catch {
-    // Not injected yet (or the page was reloaded): inject, then toggle.
+    // Not injected yet (or the page was reloaded): inject, then send again.
   }
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
-    await chrome.tabs.sendMessage(tabId, { type: 'toggle' });
-    return 'toggled';
+    await chrome.tabs.sendMessage(tabId, message);
+    return 'sent';
   } catch {
     const blockedFile = tab.url?.startsWith('file:') && !(await chrome.extension.isAllowedFileSchemeAccess());
     await flagRestricted(

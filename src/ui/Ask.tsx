@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Msg } from '../background/llm/types';
 import { MODELS, type AppError, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import type { Api } from './api';
+import { IconClose } from './icons';
 import { Inspector, lastMessageCount } from './Inspector';
 
 export interface Turn {
@@ -45,6 +46,8 @@ const SUGGESTIONS = [
   'Which claims here would be worth double-checking?',
   'Find newer sources on this topic.',
 ];
+
+const SELECTION_SUGGESTIONS = ['Explain this simply.', 'Is this true? Check other sources.', 'Why does this matter here?'];
 
 /** What a tool call was about, in a few words. */
 function argSummary(name: string, args: any): string {
@@ -199,6 +202,11 @@ export function Ask(props: {
   state: AskState;
   setState: (fn: (s: AskState) => AskState) => void;
   incoming: Incoming | null;
+  /** Text selected on the page, waiting for a question ('' = none). */
+  selection: string;
+  /** The selection was asked about or removed. */
+  onSelectionDone: () => void;
+  visible: boolean;
   /** Scroll the page behind the panel to a quote and highlight it (no peek). */
   highlight: (quote: string) => boolean;
   /** Show a highlighted quote: hide the panel and jump to it. */
@@ -221,6 +229,18 @@ export function Ask(props: {
   useEffect(() => {
     if (props.incoming) ask(props.incoming.question, props.incoming.selected);
   }, [props.incoming?.id]);
+
+  // Text from the page: ready to type as soon as the page has been read.
+  useEffect(() => {
+    if (props.selection && props.page && props.visible) inputRef.current?.focus();
+  }, [props.selection, !!props.page, props.visible]);
+
+  /** Sends a question about the waiting selection, if there is one. */
+  function submit(question: string) {
+    if (!question.trim() || !props.page || running) return;
+    ask(question, props.selection);
+    props.onSelectionDone();
+  }
 
   useEffect(() => {
     listRef.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -317,12 +337,18 @@ export function Ask(props: {
       </div>
 
       <div class="ed-ask-list" ref={listRef}>
-        {!state.turns.length && (
+        {!state.turns.length && props.selection && (
+          <div class="ed-ask-empty">
+            <h3>Ask about your selection</h3>
+            <p>Type a question below. The agent gets the text you selected and can search the rest of the page and the web.</p>
+          </div>
+        )}
+        {!state.turns.length && !props.selection && (
           <div class="ed-ask-empty">
             <h3>Ask about this page</h3>
             <p>
               The agent searches the page, the web and the page's links, then answers with sources. Tip: select text in the
-              digest to ask about it.
+              digest to ask about it, or select text on the page and right-click.
             </p>
             {SUGGESTIONS.map((q) => (
               <button key={q} class="ed-chip is-ask" onClick={() => ask(q)}>
@@ -358,11 +384,28 @@ export function Ask(props: {
         ))}
       </div>
 
+      {props.selection && (
+        <div class="ed-selection" data-testid="ask-selection">
+          <div class="ed-selection-quote">
+            <blockquote title={props.selection}>{props.selection}</blockquote>
+            <button class="ed-icon-btn" data-testid="ask-selection-remove" aria-label="Remove selected text" title="Remove" onClick={props.onSelectionDone}>
+              <IconClose />
+            </button>
+          </div>
+          <div class="ed-selection-ideas">
+            {SELECTION_SUGGESTIONS.map((q) => (
+              <button key={q} class="ed-chip is-ask" disabled={!props.page || running} onClick={() => submit(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <form
         class="ed-ask-input"
         onSubmit={(e) => {
           e.preventDefault();
-          ask(draft);
+          submit(draft);
         }}
       >
         <textarea
@@ -370,14 +413,14 @@ export function Ask(props: {
           class="ed-input"
           data-testid="ask-input"
           rows={2}
-          placeholder={props.page ? 'Ask anything about this page…' : 'Reading the page…'}
+          placeholder={!props.page ? 'Reading the page…' : props.selection ? 'Ask about the selected text…' : 'Ask anything about this page…'}
           value={draft}
           disabled={!props.page}
           onInput={(e) => setDraft((e.target as HTMLTextAreaElement).value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
               e.preventDefault();
-              ask(draft);
+              submit(draft);
             }
           }}
         />

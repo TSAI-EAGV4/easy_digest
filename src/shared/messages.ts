@@ -75,7 +75,7 @@ export type AskPortOut =
   | { type: 'error'; error: AppError };
 
 /** Message sent from the background worker to the page. */
-export type ContentMessage = { type: 'toggle' } | { type: 'ping' };
+export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'ask'; selected: string };
 
 export function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {
   return chrome.runtime.sendMessage(msg) as Promise<ResponseMap[T['type']]>;

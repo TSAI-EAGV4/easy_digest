@@ -23,6 +23,7 @@ import {
   runPointDetails,
 } from './digest';
 import { runAgent } from './agent';
+import { createMenu, onMenuClick } from './menu';
 import { stats } from './llm/harness';
 import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
@@ -30,6 +31,8 @@ import { toggleOverlay } from './toggle';
 chrome.action.onClicked.addListener((tab) => {
   toggleOverlay(tab);
 });
+chrome.runtime.onInstalled.addListener(createMenu);
+chrome.contextMenus.onClicked.addListener(onMenuClick);
 
 // ---------- Digest stream (port) ----------
 
@@ -230,6 +233,7 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
 if (__TEST_BUILD__) {
   // Test hooks: open the overlay without a real toolbar click, and count API calls.
   (globalThis as any).easyDigestToggle = toggleOverlay;
+  (globalThis as any).easyDigestMenuClick = onMenuClick;
   (globalThis as any).easyDigestStats = stats;
   // Change settings the way the settings page does.
   (globalThis as any).easyDigestSaveSettings = async (patch: Partial<Settings>) =>

@@ -66,9 +66,15 @@ The header says what was read ("PDF, 15 pages", "Video transcript"). If nothing 
 
 ## Ask: a research agent for the page (Assignment 3)
 
-Open the **Ask** tab in the overlay, or **select any text in the digest**: a small box appears next to it
-("About “…”"). Type a question and press **Enter**. The Ask tab opens and an agent researches the
-answer while you watch:
+There are three ways to ask:
+
+- **Right-click selected text on any page** → **Ask EasyDigest about “…”**. The Ask tab opens with your selection
+  as a quote. Type a question or click a suggestion; nothing is sent before that. No digest is made until you open
+  the Digest tab, and if the panel is already open, the selection joins the current chat.
+- **Select text in the digest**: a small box appears next to it ("About “…”").
+- Open the **Ask** tab and type.
+
+An agent then researches the answer while you watch:
 
 - every **model step** and **tool call** appears as it happens, with a one-line result
   (e.g. *Searched the web "stale-while-revalidate support" · 5 result(s)*); click a step to see its
@@ -361,7 +367,7 @@ flowchart LR
 | `scripts/` | build, icon generator, real-site check, visual QA screenshots |
 | `tests/` | unit tests (Vitest) and end-to-end tests (Playwright) |
 
-Permissions: `activeTab`, `scripting`, `storage`, and the two model APIs only (`https://api.openai.com/*`, `https://api.anthropic.com/*`).
+Permissions: `activeTab`, `contextMenus` (the right-click item), `scripting`, `storage`; the model and search APIs (`https://api.openai.com/*`, `https://api.anthropic.com/*`, `https://api.exa.ai/*`); and `file:///*` for local PDFs, which does nothing until you allow it.
 
 ## Structured output, validation and retry
 

@@ -49,7 +49,8 @@ export interface PageHost {
   isMac: boolean;
 }
 
-type Status = 'loading' | 'streaming' | 'ready' | 'error' | 'short' | 'empty';
+/** idle = opened on Ask; the digest starts when its tab is first shown. */
+type Status = 'idle' | 'loading' | 'streaming' | 'ready' | 'error' | 'short' | 'empty';
 type LevelsStatus = 'pending' | 'ready' | 'error';
 /** What a zoom gesture would change right now: a point id, the whole article, or nothing. */
 type Target = string | 'article' | null;
@@ -77,14 +78,18 @@ export interface AppProps {
   hostEl: HTMLElement;
   onClose: () => void;
   registerClose: (fn: () => void) => void;
+  /** Text selected on the page (right-click menu): opens on Ask, without starting a digest. */
+  initialSelection?: string;
+  /** Receives later selections while the overlay is open. */
+  registerAsk?: (fn: (text: string) => void) => void;
 }
 
 export function resolveTheme(choice: ThemeChoice, pageTheme: 'light' | 'dark'): 'light' | 'dark' {
   return choice === 'auto' ? pageTheme : choice;
 }
 
-export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
-  const [status, setStatus] = useState<Status>('loading');
+export function App({ api, host, hostEl, onClose, registerClose, initialSelection = '', registerAsk }: AppProps) {
+  const [status, setStatus] = useState<Status>(initialSelection ? 'idle' : 'loading');
   const [stage, setStage] = useState(0);
   const [page, setPage] = useState<PageInput | null>(null);
   const [partial, setPartial] = useState<Digest | null>(null);
@@ -97,9 +102,11 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
   const [pending, setPending] = useState<Record<string, true>>({});
   const [deepErrors, setDeepErrors] = useState<Record<string, AppError>>({});
   const [error, setError] = useState<AppError | null>(null);
-  const [view, setView] = useState<'digest' | 'settings' | 'ask'>('digest');
+  const [view, setView] = useState<'digest' | 'settings' | 'ask'>(initialSelection ? 'ask' : 'digest');
   const [askState, setAskState] = useState<AskState>({ model: DEFAULT_SETTINGS.askModel, turns: [], history: [] });
   const [incoming, setIncoming] = useState<Incoming | null>(null);
+  /** Text from the page, waiting in the Ask tab for a question. */
+  const [selection, setSelection] = useState(initialSelection);
   /** The selection popover: the selected text and where to show it (panel coordinates). */
   const [popover, setPopover] = useState<{ text: string; x: number; y: number } | null>(null);
   const [popoverDraft, setPopoverDraft] = useState('');
@@ -129,6 +136,22 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
 
   // ---------- Loading the digest ----------
 
+  /** Reads the page for the digest and Ask; null if it failed or a newer run took over. */
+  async function loadPage(id: number): Promise<PageInput | null> {
+    try {
+      const p = await host.read();
+      if (id !== runId.current) return null; // closed or restarted meanwhile
+      setPage(p);
+      return p;
+    } catch (e) {
+      if (id !== runId.current) return null;
+      setError({ code: 'unknown', message: `Couldn't read this page: ${(e as Error).message}` });
+      setStatus('error');
+      setView('digest');
+      return null;
+    }
+  }
+
   async function run(force: boolean, allowShort = false) {
     const id = ++runId.current;
     stopStream.current();
@@ -137,17 +160,8 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     setPartial(null);
     setStatus('loading');
     setStage(0);
-    let p: PageInput;
-    try {
-      p = await host.read();
-    } catch (e) {
-      if (id !== runId.current) return;
-      setError({ code: 'unknown', message: `Couldn't read this page: ${(e as Error).message}` });
-      setStatus('error');
-      return;
-    }
-    if (id !== runId.current) return; // closed or restarted meanwhile
-    setPage(p);
+    const p = await loadPage(id);
+    if (!p) return;
     if (p.wordCount === 0) return setStatus('empty');
     if (p.wordCount < MIN_WORDS && !allowShort) return setStatus('short');
 
@@ -211,8 +225,20 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
     }
   }
 
+  // Opened on Ask: the digest waits until its tab is shown.
   useEffect(() => {
-    run(false);
+    if (status === 'idle' && view === 'digest') run(false);
+  }, [status, view]);
+
+  useEffect(() => {
+    if (initialSelection) loadPage(++runId.current);
+    else run(false);
+    registerAsk?.((text) => {
+      setSelection(text);
+      setPopover(null);
+      setPeek(false);
+      setView('ask');
+    });
     rootRef.current?.focus();
     send({ type: 'getSettings' })
       .then((v) => {
@@ -838,6 +864,9 @@ export function App({ api, host, hostEl, onClose, registerClose }: AppProps) {
             state={askState}
             setState={setAskState}
             incoming={incoming}
+            selection={selection}
+            onSelectionDone={() => setSelection('')}
+            visible={view === 'ask' && !peek}
             highlight={(q) => host.jump(q)}
             showOnPage={showOnPage}
             onModelChange={changeAskModel}

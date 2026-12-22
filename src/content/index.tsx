@@ -21,6 +21,10 @@ const TAG = 'easydigest-root';
 
 let hostEl: HTMLElement | null = null;
 let requestClose: (() => void) | null = null;
+/** Text to ask about, from the right-click menu: read by the overlay when it opens… */
+let firstSelection = '';
+/** …or handed to it when it is already open. */
+let askAbout: ((text: string) => void) | null = null;
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -65,6 +69,8 @@ function unmount() {
   hostEl.remove();
   hostEl = null;
   requestClose = null;
+  askAbout = null;
+  firstSelection = '';
   clearHighlight();
 }
 
@@ -107,6 +113,8 @@ function mount() {
       hostEl={el}
       onClose={unmount}
       registerClose={(fn) => (requestClose = fn)}
+      initialSelection={firstSelection}
+      registerAsk={(fn) => (askAbout = fn)}
     />,
     container,
   );
@@ -128,6 +136,13 @@ if (!window.__easyDigestLoaded) {
     if (msg.type === 'toggle') {
       toggle();
       sendResponse({ ok: true, open: !!hostEl });
+    } else if (msg.type === 'ask') {
+      if (askAbout) askAbout(msg.selected);
+      else {
+        firstSelection = msg.selected;
+        if (!hostEl) mount();
+      }
+      sendResponse({ ok: true });
     } else if (msg.type === 'ping') {
       sendResponse({ ok: true });
     }
