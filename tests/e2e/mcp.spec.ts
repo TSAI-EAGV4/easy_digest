@@ -78,6 +78,16 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await page.getByTestId('debate-back').click();
     await expect(debate.getByText('Point by point')).toBeVisible();
     await page.getByTestId('debate-wide').click();
+    // Looking behind the scenes and back: the same debate is there at once, at the same place.
+    const list = page.locator('.ed-ask-list');
+    await list.evaluate((e) => (e.scrollTop = 300));
+    await debate.locator('body').evaluate((b) => (b.dataset.same = 'yes'));
+    await page.getByTestId('view-behind').click();
+    await page.waitForTimeout(500);
+    await page.getByTestId('view-answer').click();
+    await expect(debate.getByText('Point by point')).toBeVisible({ timeout: 1_000 });
+    await expect(debate.locator('body')).toHaveAttribute('data-same', 'yes');
+    expect(await list.evaluate((e) => e.scrollTop)).toBe(300);
     const used = await toolsRun(page);
     console.log(model, used.join(', '));
     expect(used).toEqual(expect.arrayContaining(['web_search', 'read_url', 'save_debate', 'show_debate', 'give_answer']));

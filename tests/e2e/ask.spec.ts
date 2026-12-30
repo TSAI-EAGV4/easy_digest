@@ -58,7 +58,7 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
 
   // Behind the scenes: one click shows every model call; one click goes back.
   await page.getByTestId('view-behind').click();
-  await expect(page.getByTestId('ask-answer')).toHaveCount(0);
+  await expect(page.getByTestId('ask-answer').first()).toBeHidden();
   const calls = turn.getByTestId('llm-call');
   expect(await calls.count()).toBeGreaterThan(1);
   const request = calls.nth(1).getByTestId('call-request');

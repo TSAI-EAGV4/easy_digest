@@ -1,7 +1,7 @@
 // The debate inside an answer. The server draws it with Prefab; the panel shows that screen in a
 // sandboxed extension page (public/debate.html), so it works on every site and can't touch the page.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
 
 export function Debate({ id, theme }: { id: string | null; theme: 'light' | 'dark' }) {
@@ -11,11 +11,12 @@ export function Debate({ id, theme }: { id: string | null; theme: 'light' | 'dar
   const [height, setHeight] = useState(0);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  // Before the frame can load, so its first message is never missed.
+  useLayoutEffect(() => {
     let gone = false;
     setHeight(0);
     setError('');
-    const screen = send({ type: 'debateScreen', id: shown, theme: theme }).catch(() => null);
+    const screen = send({ type: 'debateScreen', id: shown, theme }).catch(() => null);
     const failed = (message: string) => !gone && setError(message);
     screen.then((r) => !r?.ok && failed(r?.error.message ?? 'EasyDigest was updated or reloaded. Refresh this page and try again.'));
     async function onMessage(e: MessageEvent) {
@@ -26,7 +27,8 @@ export function Debate({ id, theme }: { id: string | null; theme: 'light' | 'dar
         const r = await screen;
         if (r?.ok && !gone) target.postMessage({ html: r.data }, '*');
       }
-      if (typeof m?.height === 'number') setHeight(Math.min(m.height, 20_000));
+      // Hidden (another tab is open), it has no size: keep the last one.
+      if (m?.height > 0 && frame.current!.offsetWidth) setHeight(Math.min(m.height, 20_000));
       if (m && 'show' in m) setShown(typeof m.show === 'string' ? m.show : null);
     }
     window.addEventListener('message', onMessage);
@@ -52,6 +54,7 @@ export function Debate({ id, theme }: { id: string | null; theme: 'light' | 'dar
             key={`${shown} ${theme}`}
             ref={frame}
             title="Debate"
+            scrolling="no"
             data-testid="debate-frame"
             src={chrome.runtime.getURL('debate.html')}
             style={{ height: `${height}px` }}

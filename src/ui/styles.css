@@ -1491,10 +1491,15 @@
   color: var(--muted);
   font-size: 14px;
 }
-/* A debate needs the whole width: the answer gives up its card. */
-.ed-turn:has(.ed-screen),
+/* A debate needs more width: the answer gives up its card. */
 .ed-ask-list > .ed-turn:has(.ed-screen) {
-  max-width: none;
+  max-width: 900px;
+}
+/* In a wide panel both sides are next to each other already. */
+@container (min-width: 620px) {
+  .ed-wide-btn[aria-pressed='false'] {
+    display: none;
+  }
 }
 .ed-answer:has(.ed-screen) {
   margin-top: 18px;

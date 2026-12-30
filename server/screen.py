@@ -25,10 +25,10 @@ CSS = [
     .dark { --d-bg: #161917; --d-text: #e6e9e7; --d-muted: #a3aba6; --d-line: #353c38; --d-own: #223129;
             --d-yes: #a3d0c1; --d-mid: #e3b26c; --d-no: #e59a8f; }
     html, body, #root { background: var(--d-bg) !important; min-height: 0 !important; height: auto !important; }
-    body { margin: 0; overflow-wrap: anywhere; }
+    body { margin: 0; display: flow-root; overflow-wrap: anywhere; }
     #root, #root > *, .pf-app-root { padding: 0 !important; max-width: none !important; }
     .d { color: var(--d-text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    @media (min-width: 1000px) { .d { max-width: 860px; margin: 24px auto; } } /* on a page of its own */
+    @media (min-width: 1000px) { .d { max-width: 860px; margin: 0 auto; padding: 24px 0; } } /* on a page of its own */
     .d p, .d a, .d span { font-size: inherit; line-height: inherit; margin: 0; }
     .d .line { display: block; }
     .d h2, .d h3 { font-family: 'Iowan Old Style', Charter, Georgia, serif; font-weight: 700; letter-spacing: 0; border: 0; padding: 0; }

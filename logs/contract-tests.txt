@@ -49,4 +49,4 @@ test_contract.py::test_the_screen_sets_the_article_next_to_the_replies PASSED [ 
 test_contract.py::test_a_debate_saved_before_sources_had_a_name_still_opens PASSED [ 97%]
 test_contract.py::test_text_from_the_web_cannot_run_on_the_screen PASSED [100%]
 
-============================== 47 passed in 1.86s ==============================
+============================== 47 passed in 1.83s ==============================

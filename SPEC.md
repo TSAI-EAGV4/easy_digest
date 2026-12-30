@@ -516,7 +516,8 @@ address of the same page; the extension reads only addresses of its own server.
 (`debateScreen`) and `src/ui/Debate.tsx` hands it to `public/debate.html`, a sandboxed extension page in a frame. The web page
 never sees the server's address or key, and a strict site policy can't block it (checked on GitHub, on `frame-src 'none'` and on
 `require-corp`). The frame reports its height, so there is one scrollbar, and links between debates stay inside. The screen is
-fetched again whenever it is shown, so it is always the library's current state.
+fetched when it first appears and after every approved change. Behind the scenes only hides it, so it is there at once when
+the user comes back, and each view keeps its scroll position.
 
 **Tests.** `server/test_contract.py` (47, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
 `tests/e2e/mcp.spec.ts` (both models: the debate button, declining, deleting, hidden instructions on a page; and read-only,

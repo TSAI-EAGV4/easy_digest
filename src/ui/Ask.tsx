@@ -2,7 +2,7 @@
 // needs: the answer, the debate and changes to approve. "Behind the scenes" shows every step.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import { Approval, pendingApproval } from './Approval';
 import type { AskState, Chat, Turn } from './chat';
@@ -248,15 +248,24 @@ export function Ask(props: {
     listRef.current?.querySelector('.ed-screen')?.scrollIntoView({ block: 'start' });
   }, [props.wide]);
 
-  // Switching view starts at the top of the latest question.
-  useEffect(() => {
-    listRef.current?.lastElementChild?.scrollIntoView({ block: 'start' });
+  // Each view keeps its place. Behind the scenes first opens at the latest question.
+  const places = useRef<{ answer: number; behind: number | null }>({ answer: 0, behind: null });
+  function show(next: boolean) {
+    if (next === behind) return;
+    places.current[behind ? 'behind' : 'answer'] = listRef.current!.scrollTop;
+    setBehind(next);
+  }
+  useLayoutEffect(() => {
+    const place = places.current[behind ? 'behind' : 'answer'];
+    if (place === null) listRef.current?.lastElementChild?.scrollIntoView({ block: 'start' });
+    else listRef.current!.scrollTop = place;
   }, [behind]);
 
   function ask(question: string, sel = '') {
     const q = question.trim();
     if (!q || !props.page || running) return;
     setDraft('');
+    places.current.behind = null;
     following.current = true;
     props.chat.ask(q, sel, props.page, props.links());
   }
@@ -360,17 +369,17 @@ export function Ask(props: {
       )}
       <div class="ed-ask-view">
         <div class="ed-tabs" role="tablist" aria-label="What to show">
-          <button role="tab" data-testid="view-answer" aria-selected={!behind} onClick={() => setBehind(false)}>
+          <button role="tab" data-testid="view-answer" aria-selected={!behind} onClick={() => show(false)}>
             Answer
           </button>
-          <button role="tab" data-testid="view-behind" aria-selected={behind} onClick={() => setBehind(true)}>
+          <button role="tab" data-testid="view-behind" aria-selected={behind} onClick={() => show(true)}>
             Behind the scenes
           </button>
         </div>
         {behind && <span class="ed-ask-hint">Every request, response and tool run</span>}
         <span class="ed-spacer" />
         {!behind && debateTurn >= 0 && (
-          <button class="ed-btn is-small" data-testid="debate-wide" aria-pressed={props.wide} onClick={props.onWide}>
+          <button class="ed-btn is-small ed-wide-btn" data-testid="debate-wide" aria-pressed={props.wide} onClick={props.onWide}>
             {props.wide ? 'Narrow panel' : 'Side by side'}
           </button>
         )}
@@ -428,15 +437,18 @@ export function Ask(props: {
                 toolInput={(t) => argSummary(t.name, t.args)}
                 toolOutput={resultSummary}
                 answerTitle={t.answer?.title}
-                onShowAnswer={() => setBehind(false)}
+                onShowAnswer={() => show(false)}
               />
             ) : (
               t.running && !waiting && <Progress steps={t.steps} />
             )}
-            {t.answer && !behind && (
+            {/* Only hidden behind the scenes: a debate would have to load again. */}
+            {t.answer && (
+              <div hidden={behind}>
               <Answer answer={t.answer} onAsk={(q) => ask(q)}>
                 {i === debateTurn && <Debate key={changes} id={shownDebate(t)!} theme={props.theme} />}
               </Answer>
+              </div>
             )}
             {t.error && (
               <div class="ed-ask-error" role="alert" data-testid="ask-error">

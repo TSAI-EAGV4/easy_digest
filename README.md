@@ -431,7 +431,7 @@ its replies: agrees, partly agrees or disagrees, with the reason and a quote.
 
 ### The debate screen
 
-The server draws the screen with Prefab, and it appears inside the answer:
+[server/screen.py](server/screen.py) builds the screen from Prefab components in Python, and it appears inside the answer:
 
 - **Yes, It depends or No**: what your article and every source answer to the question, with one sentence why.
 - **Point by point**: each point of your article, next to who agrees or disagrees. Click **Show the quote** for the proof.
@@ -515,7 +515,7 @@ to digests; Ask has its own controls.
 | "The EasyDigest server is not running" | Run `npm run server` and ask again |
 | "…does not accept this extension's token" | Run `npm run build`, reload the extension and refresh the page |
 | "Port 8765 is already in use" | The server already runs in another terminal. Use that one, or stop it first |
-| The debate doesn't appear | Start the server with `npm run server`, then switch to **Behind the scenes** and back |
+| The debate doesn't appear | Start the server with `npm run server`, then close and reopen the panel |
 | "This page already has a saved debate" | Ask to show it, to add sources, or to delete it first |
 | A red **!** on the toolbar icon | Chrome doesn't allow extensions here (`chrome://` pages, the Web Store), or local file access is off |
 | Old entries on the extension's **Errors** page | Click **Clear all**. Chrome keeps them until you do |
