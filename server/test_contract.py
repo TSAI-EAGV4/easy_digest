@@ -30,16 +30,16 @@ def reply(argument=1, quote="Hybrid work had no effect on performance grades", *
 
 
 def source(url=STUDY, **over):
-    return {"title": "A study", "url": url, "side": "mixed", "position": "It changes who quits, not how well they work.", "replies": [reply()], **over}
+    return {"title": "A study", "url": url, "side": "depends", "position": "It changes who quits, not how well they work.", "replies": [reply()], **over}
 
 
-OFFICE = source("https://example.net/office", title="The office", side="against", replies=[reply(2, "It's hard to teach over video")])
+OFFICE = source("https://example.net/office", title="The office", side="no", replies=[reply(2, "It's hard to teach over video")])
 
 
 def debate(**over):
     return {
         "question": "Does remote work make people more productive?", "page_title": "Why remote wins", "page_url": "https://example.com/remote",
-        "page_side": "for", "page_position": "People get more done at home.", "arguments": ["Fewer interruptions at home.", "Less commuting."],
+        "page_side": "yes", "page_position": "People get more done at home.", "arguments": ["Fewer interruptions at home.", "Less commuting."],
         "sources": [source()], "common_ground": "Commuting costs time.", "still_disputed": "Whether output rises.", "left_out": "Junior staff.", **over,
     }
 
@@ -125,10 +125,15 @@ def test_create_read_update_delete(store):
     assert len(json.loads(store.path.read_text())["debates"]) == 1
 
 
-def test_one_debate_per_article():
+def test_one_debate_per_question_of_an_article():
     ok("save_debate", **debate())
-    text = refused("save_debate", **debate(question="Is working from home better?", page_url="https://example.com/remote#comments"))
+    text = refused("save_debate", **debate(question="does remote work make people more productive", page_url="https://example.com/remote#comments"))
     assert "D-1" in text and "update_debate" in text
+    # Another question about the same article is another debate.
+    assert ok("save_debate", **debate(question="Is working from home better for families?"))["saved"]["id"] == "D-2"
+    assert ok("list_debates", page_url="https://example.com/remote")["total"] == 2
+    short = ok("list_debates", limit=1)
+    assert short["total"] == 2 and [d["id"] for d in short["debates"]] == ["D-2"]
 
 
 def test_two_changes_at_once_lose_nothing(store):
@@ -243,7 +248,7 @@ def test_web_pages_cannot_call_the_server(web_app):
         ("get_debate", {"debate_id": "../../etc/passwd"}, "debate_id: String should match pattern"),
         ("update_debate", {"debate_id": "D-1"}, "Pass add_sources"),
         ("save_debate", debate(sources=[]), "at least 1 item"),
-        ("save_debate", debate(page_side="maybe"), "page_side: Input should be 'for', 'against' or 'mixed'"),
+        ("save_debate", debate(page_side="maybe"), "page_side: Input should be 'yes', 'depends' or 'no'"),
         ("save_debate", debate(sources=[source("javascript:alert(1)")]), "must be a full URL"),
         ("save_debate", debate(sources=[source(), source(STUDY + "#more")]), "must be a different page"),
         ("save_debate", debate(page_url=STUDY), "the article itself"),
@@ -361,19 +366,21 @@ def test_the_page_needs_the_current_link(web_app, store):
 
 
 def test_the_screen_sets_the_article_next_to_the_replies(web_app, store):
-    store.add(NewDebate(**debate(page_side="for", sources=[source(name="Stanford", side="against")])))
+    store.add(NewDebate(**debate(page_side="yes", sources=[source(name="Stanford", side="no")])))
     html = web_app.get(main.view_url("D-1") + "&theme=dark").text
     for words in ("Your article says", "Others reply", "Stanford", "Show the quote", '"No"', '"Yes"', "They disagree about"):
         assert words in html
 
 
-def test_a_debate_saved_before_sources_had_a_name_still_opens(store):
+def test_debates_saved_by_an_older_version_still_open(store):
     ok("save_debate", **debate())
     raw = json.loads(store.path.read_text())
-    for s in raw["debates"][0]["sources"]:
-        s.pop("name", None)
+    raw["debates"][0]["page_side"] = "for"  # now yes
+    raw["debates"][0]["sources"][0]["side"] = "against"
+    raw["debates"][0]["sources"][0].pop("name", None)
     store.path.write_text(json.dumps(raw))
-    assert store.get("D-1").sources[0].name  # the site's name
+    d = store.get("D-1")
+    assert (d.page_side, d.sources[0].side, d.sources[0].name) == ("yes", "no", "example.org")
 
 
 def test_text_from_the_web_cannot_run_on_the_screen():
@@ -385,3 +392,13 @@ def test_text_from_the_web_cannot_run_on_the_screen():
         html = app.html(renderer_mode="cdn")
         assert "</script><script>alert(1)" not in html and "<!--<script" not in html
         assert not re.search(r"\{\{\s*\$state", html)
+
+
+def test_every_source_and_argument_links_to_its_page(web_app, store):
+    store.add(NewDebate(**debate(sources=[source(), OFFICE])))
+    html = web_app.get(main.view_url("D-1")).text
+    assert "https://example.com/remote" in html
+    # Every argument opens its source at the quoted words.
+    assert f"{STUDY}#:~:text=Hybrid%20work%20had%20no%20effect%20on%20performance%20grades" in html
+    assert screen.at_quote("https://x.org/a#b", "One two three four five six seven eight, well-known nine.") == "https://x.org/a#b:~:text=One%20two%20three%20four,seven%20eight%2C%20well%2Dknown%20nine"
+    assert screen.at_quote("https://x.org/a.pdf", "Any words at all here") == "https://x.org/a.pdf"

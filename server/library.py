@@ -17,10 +17,11 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
-Side = Literal["for", "against", "mixed"]
-SIDES: tuple[Side, ...] = ("for", "mixed", "against")
+# Older debates say for, mixed and against.
+Side = Annotated[Literal["yes", "depends", "no"], BeforeValidator(lambda s: {"for": "yes", "mixed": "depends", "against": "no"}.get(s, s) if isinstance(s, str) else s)]
+SIDES: tuple[str, ...] = ("yes", "depends", "no")
 Stance = Literal["agrees", "partly", "disagrees"]
 STANCES: tuple[Stance, ...] = ("agrees", "partly", "disagrees")
 
@@ -67,7 +68,7 @@ class Source(Strict):
     name: Annotated[str, _text(1, 60), Field(description='Who is speaking, in 1-4 words: the author or publication, e.g. "Kent Beck" or "Harvard Business Review".')]
     title: Title
     url: Annotated[WebUrl, Field(description="A page you read with read_url.")]
-    side: Annotated[Side, Field(description="This source's answer to the question: for (yes), against (no) or mixed (it depends).")]
+    side: Annotated[Side, Field(description="This source's answer to the exact question: yes, no or depends.")]
     position: Annotated[Point, Field(description="Why it answers that, in one everyday sentence of at most 20 words.")]
     replies: Annotated[list[Reply], Field(min_length=1, max_length=5, description="Only the arguments this source really speaks to.")]
 
@@ -128,6 +129,11 @@ def same_page(url: str) -> str:
     return url.split("#")[0].rstrip("/")
 
 
+def same_question(a: str, b: str) -> bool:
+    """Capitals and punctuation don't make it another question."""
+    return "".join(c for c in a.casefold() if c.isalnum()) == "".join(c for c in b.casefold() if c.isalnum())
+
+
 def check(d: NewDebate) -> None:
     seen = {same_page(d.page_url)}
     for s in d.sources:
@@ -186,9 +192,9 @@ class Store:
         with self._lock:
             lib = self.load()
             for d in lib.debates:
-                if same_page(d.page_url) == same_page(new.page_url):
+                if same_page(d.page_url) == same_page(new.page_url) and same_question(d.question, new.question):
                     raise LibraryError(
-                        f'This page already has a saved debate, {d.id}: "{d.question}". Nothing was changed. '
+                        f'This page already has a debate on this question, {d.id}: "{d.question}". Nothing was changed. '
                         "Show it with show_debate, or add new sources to it with update_debate."
                     )
             now = _now()

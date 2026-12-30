@@ -160,7 +160,7 @@ async def save_debate(
     question: Annotated[Question, Field(description='The question the article and the sources answer differently, answerable with yes or no. Short and in everyday words, e.g. "Does working from home get more done?"')],
     page_title: Annotated[Title, Field(description="Title of the article the user is reading.")],
     page_url: Annotated[PageUrl, Field(description="URL of that article.")],
-    page_side: Annotated[Side, Field(description="The article's answer to the question: for (yes), against (no) or mixed (it depends).")],
+    page_side: Annotated[Side, Field(description="The article's answer to the exact question: yes, no or depends.")],
     page_position: Annotated[Point, Field(description="Why it answers that, in one everyday sentence of at most 20 words.")],
     arguments: Annotated[list[Point], Field(min_length=1, max_length=5, description="The article's 2-4 main arguments, each one everyday sentence of at most 20 words.")],
     sources: Annotated[list[Source], Field(min_length=1, max_length=8, description="The other sources, each read with read_url before.")],
@@ -168,7 +168,7 @@ async def save_debate(
     still_disputed: Annotated[Note, Field(description="Where they really differ, in one everyday sentence of at most 25 words. Say so if they mostly agree.")],
     left_out: Annotated[Note, Field(description="What the sources bring up that the article doesn't, in one everyday sentence of at most 25 words.")],
 ) -> dict:
-    """Save a debate to the user's library: the article they are reading against other sources, argument by argument. One debate per article. Quotes that are not on the source's page are refused."""
+    """Save a debate to the user's library: the article they are reading against other sources, argument by argument. One debate per question of an article. Quotes that are not on the source's page are refused."""
     require_write()
     new = NewDebate(
         question=question, page_title=page_title, page_url=page_url, page_side=page_side, page_position=page_position, arguments=arguments,
@@ -182,11 +182,12 @@ async def save_debate(
 @mcp.tool(annotations=READS)
 def list_debates(
     query: Annotated[str, Field(max_length=200, description='Words that must all appear in the question, article, arguments or source titles. "" for all.')] = "",
-    page_url: Annotated[str | None, Field(description="Only the debate of this article. Leave out for all.")] = None,
+    page_url: Annotated[str | None, Field(description="Only the debates of this article. Leave out for all.")] = None,
+    limit: Annotated[int, Field(ge=1, le=200, description="How many to list at most.")] = 30,
 ) -> dict:
-    """List saved debates, newest first (at most 30): id, question, article and sources. Use get_debate for the arguments and quotes."""
+    """List saved debates, newest first: id, question, article and sources. Use get_debate for the arguments and quotes."""
     hits = store.search(query, page_url)
-    return {"total": len(hits), "debates": [brief(d) for d in hits[:30]]}
+    return {"total": len(hits), "debates": [brief(d) for d in hits[:limit]]}
 
 
 @mcp.tool(annotations=READS)

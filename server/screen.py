@@ -7,13 +7,14 @@ beside the replies when there is room, and above them when there isn't.
 from collections import Counter
 from datetime import datetime
 from typing import Literal
+from urllib.parse import quote as escape, urlsplit
 
 from prefab_ui.app import PrefabApp
 from prefab_ui.components import H2, H3, Accordion, AccordionItem, Div, Link, Span, Text
 
 from library import SIDES, STANCES, Debate, site
 
-ANSWERS = {"for": "Yes", "mixed": "It depends", "against": "No"}
+ANSWERS = {"yes": "Yes", "depends": "It depends", "no": "No"}
 SAYS = {"agrees": "agrees", "partly": "partly agrees", "disagrees": "disagrees"}
 SUMMARY = (("common_ground", "They agree that"), ("still_disputed", "They disagree about"), ("left_out", "Your article doesn't mention"))
 
@@ -39,11 +40,14 @@ CSS = [
     .d a:hover { text-decoration-color: currentColor; }
     .d .quiet { color: var(--d-muted); font-size: 13.5px; }
     .d .name { font-weight: 600; }
-    .is-for, .is-agrees { --tone: var(--d-yes); } .is-mixed, .is-partly { --tone: var(--d-mid); } .is-against, .is-disagrees { --tone: var(--d-no); }
+    .is-yes, .is-agrees { --tone: var(--d-yes); } .is-depends, .is-partly { --tone: var(--d-mid); } .is-no, .is-disagrees { --tone: var(--d-no); }
     .tone { color: var(--tone); font-weight: 700; }
 
     .voice { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 11px 12px; border-top: 1px solid var(--d-line); }
-    .voice .line { grid-column: 1 / -1; }
+    .voice .line, .voice .read { grid-column: 1 / -1; }
+    .d a.read { justify-self: start; display: inline-block; margin-top: 6px; padding: 3px 11px; border: 1px solid var(--d-line); border-radius: 99px;
+                font-size: 13px; line-height: 1.5; text-decoration: none; color: var(--d-yes); background: var(--d-bg); }
+    .d a.read:hover { border-color: currentColor; }
     .voice.own { background: var(--d-own); border: 0; border-radius: 10px; }
     .voice.own + .voice { border-top: 0; }
 
@@ -62,7 +66,7 @@ CSS = [
       .heads, .pair { display: grid; grid-template-columns: 2fr 3fr; gap: 20px; }
       .heads { color: var(--d-muted); font-size: 13.5px; font-weight: 600; padding-bottom: 6px; }
       .replies { padding: 0; }
-      .voice { grid-template-columns: 6em 1fr; } .voice .line { grid-column: 2; }
+      .voice { grid-template-columns: 6em 1fr; } .voice .line, .voice .read { grid-column: 2; }
     }
     .note { margin-top: 10px; }
     .saved { display: block; padding: 13px 0; border-top: 1px solid var(--d-line); }
@@ -79,15 +83,28 @@ def day(iso: str) -> str:
     return datetime.fromisoformat(iso).strftime("%d %b %Y").lstrip("0")
 
 
+def at_quote(url: str, quote: str) -> str:
+    """The source's address, opened at the quoted words (browsers ignore this if they can't find them)."""
+    if urlsplit(url).path.lower().endswith(".pdf"):
+        return url
+    words = quote.strip(" .…\"'“”‘’").split()
+    ends = [words] if len(words) <= 8 else [words[:4], words[-4:]]
+    text = ",".join(escape(" ".join(w), safe="").replace("-", "%2D") for w in ends)
+    return f"{url}{'' if '#' in url else '#'}:~:text={text}"
+
+
+def _read(label: str, url: str) -> None:
+    Link(label, href=plain(url), target="_blank", css_class="read")
+
+
 def _voice(side: str, name: str, url: str, position: str, own: bool = False) -> None:
     """One line of the overview: the answer, who gives it, and why."""
     with Div(css_class=f"voice is-{side}{' own' if own else ''}"):
         Text(ANSWERS[side], css_class="tone")
-        if own:
-            Text(name, css_class="name")
-        else:
-            Link(plain(name), href=plain(url), target="_blank")
+        Text(plain(name), css_class="name")
         Text(plain(position), css_class="line")
+        if url.startswith("http"):  # not a local PDF
+            _read("Read the article" if own else "Read the source", url)
 
 
 def _point(d: Debate, n: int, argument: str) -> None:
@@ -108,7 +125,8 @@ def _point(d: Debate, n: int, argument: str) -> None:
                     with Accordion(collapsible=True):
                         with AccordionItem("Show the quote", value="quote"):
                             Text(plain(f"“{r.quote}”"), css_class="quote line")
-                            Link(plain(s.title), href=plain(s.url), target="_blank")
+                            Text(plain(f"{s.title}, {site(s.url)}"), css_class="quiet line")
+                    _read("Read it in the source", at_quote(s.url, r.quote))
 
 
 def _mode(dark: bool) -> Literal["light", "dark"]:
@@ -147,7 +165,7 @@ def overview(debates: list[Debate], link, dark: bool = False) -> PrefabApp:
         with Div(css_class="d"):
             H2("Your debates")
             if not debates:
-                Text("Nothing saved yet. Open an article and click Show me the debate.")
+                Text("Nothing saved yet. Open an article and start one in the Debate tab.")
             for d in debates:
                 count = Counter(s.side for s in d.sources)
                 with Div(css_class="saved"):
