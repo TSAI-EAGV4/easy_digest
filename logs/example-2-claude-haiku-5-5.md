@@ -3,7 +3,7 @@
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 3.9 s · model cost: $0.0005
+- Time: 3.4 s · model cost: $0.0005
 - Tools used: search_page, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (0.9 s)
+**Step 1 · model** (0.8 s)
 
-<details><summary>Request: system prompt + 5 tools + 1 message(s) · 2352 tokens read</summary>
+<details><summary>Request: system prompt + 11 tools + 1 message(s) · 4781 tokens read</summary>
 
 ```json
 {
@@ -27,7 +27,8 @@ The `.json` file next to this one has every request and response in full (`steps
       "url": "https://paulgraham.com/greatwork.html",
       "site": "paulgraham.com",
       "words": 10536
-    }
+    },
+    "server": "connected"
   }
 }
 ```
@@ -35,13 +36,9 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 88 tokens out</summary>
+<details><summary>Response · 73 tokens out</summary>
 
 ```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
 {
   "type": "call",
   "name": "search_page",
@@ -54,12 +51,12 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `search_page` {"query":"curiosity","max_results":5}
+- `search_page` (extension) {"query":"curiosity","max_results":5}
   → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
 
-**Step 2 · model** (3.0 s)
+**Step 2 · model** (2.6 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiGjz… · 3021 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXjb… · 5435 tokens read</summary>
 
 ```json
 {
@@ -88,7 +85,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 619 tokens out</summary>
+<details><summary>Response · 561 tokens out</summary>
 
 ```json
 {
@@ -102,23 +99,25 @@ The `.json` file next to this one has every request and response in full (`steps
         "body": "The central line is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.\""
       },
       {
-        "heading": "Main points",
-        "body": "- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive (\"The three most powerful motives are curiosity, delight, and the desire to do something impressive.\").\n- Curiosity and originality are linked: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\" It also \"feeds originality by giving it new things to work on.\"\n- To find overlooked problems, you find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems.\n- Young people can use their time on curiosity-driven things, e.g. \"to learn about something you don't need to know about, just out of curiosity.\""
-      },
-      {
-        "heading": "Source",
-        "body": "All of this comes from the page itself (found by searching it, so the exact passages are quoted from the text)."
+        "heading": "Other main points",
+        "body": "- Curiosity is one of the three most powerful motives, with delight and the desire to do something impressive. (\"The three most powerful motives are curiosity, delight, and the desire to do something impressive.\")\n- Curiosity is a form of originality: \"Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers.\"\n- It finds overlooked problems: you find them \"by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on 'important' problems.\"\n- Young people can use free time for curiosity, e.g. learning something \"just out of curiosity.\""
       }
     ],
     "sources": [
       {
         "title": "How to Do Great Work",
-        "url": "https…
+        "url": "https://paulgraham.com/greatwork.html"
+      }
+    ],
+    "from_page": true,
+    "follow_ups": [
+      "How does the essay connect curiosity to finding overlooked problems?",
+      "What does the essay say about the 'little voice' that says to work o…
 ```
 
 </details>
 
-- `give_answer` {"title":"What the essay says about curiosity","sections":[{"heading":"Key line","body":"The central line is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work.…
+- `give_answer` (extension) {"title":"What the essay says about curiosity","sections":[{"heading":"Key line","body":"The central line is: \"There's a kind of excited curiosity that's both the engine and the rudder of great work.…
   → ok: {"shown_to_user":true}
 
 ## Answer
@@ -129,22 +128,18 @@ The `.json` file next to this one has every request and response in full (`steps
 
 The central line is: "There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on."
 
-**Main points**
+**Other main points**
 
-- Curiosity is one of the three most powerful motives, along with delight and the desire to do something impressive ("The three most powerful motives are curiosity, delight, and the desire to do something impressive.").
-- Curiosity and originality are linked: "Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers." It also "feeds originality by giving it new things to work on."
-- To find overlooked problems, you find them by "letting your curiosity have its way" and tuning out the voice that says you should only work on "important" problems.
-- Young people can use their time on curiosity-driven things, e.g. "to learn about something you don't need to know about, just out of curiosity."
-
-**Source**
-
-All of this comes from the page itself (found by searching it, so the exact passages are quoted from the text).
+- Curiosity is one of the three most powerful motives, with delight and the desire to do something impressive. ("The three most powerful motives are curiosity, delight, and the desire to do something impressive.")
+- Curiosity is a form of originality: "Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers."
+- It finds overlooked problems: you find them "by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you should only be working on 'important' problems."
+- Young people can use free time for curiosity, e.g. learning something "just out of curiosity."
 
 Sources:
 - [How to Do Great Work](https://paulgraham.com/greatwork.html)
 
 Follow-ups:
 - How does the essay connect curiosity to finding overlooked problems?
-- What does the essay say about delight as a motive for great work?
-- What does the essay say about the advantages young people have, like time?
+- What does the essay say about the 'little voice' that says to work only on important problems?
+- How does the essay describe the advantages the young have over the old?
 

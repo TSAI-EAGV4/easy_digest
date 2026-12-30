@@ -3,7 +3,7 @@
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 8.3 s · model cost: $0.0003
+- Time: 8.2 s · model cost: $0.0003
 - Tools used: search_page, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.7 s)
+**Step 1 · model** (1.5 s)
 
-<details><summary>Request: system prompt + 5 tools + 1 message(s) · 1160 tokens read</summary>
+<details><summary>Request: system prompt + 11 tools + 1 message(s) · 2405 tokens read</summary>
 
 ```json
 {
@@ -27,7 +27,8 @@ The `.json` file next to this one has every request and response in full (`steps
       "url": "https://paulgraham.com/greatwork.html",
       "site": "paulgraham.com",
       "words": 10536
-    }
+    },
+    "server": "connected"
   }
 }
 ```
@@ -35,27 +36,27 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 24 tokens out</summary>
+<details><summary>Response · 25 tokens out</summary>
 
 ```json
 {
   "type": "call",
   "name": "search_page",
   "content": {
-    "query": "curiosity",
-    "max_results": 5
+    "query": "curiosity curious",
+    "max_results": 4
   }
 }
 ```
 
 </details>
 
-- `search_page` {"query":"curiosity","max_results":5}
-  → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
+- `search_page` (extension) {"query":"curiosity curious","max_results":4}
+  → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"That doesn't translate directly to advice. It's not enough just to be curious, and you can't command curiosity anyway. But you can nurture it and let it drive you.","where":"about 82% into the page"},{"passage":"Partly my goal was to create…
 
-**Step 2 · model** (3.4 s)
+**Step 2 · model** (3.1 s)
 
-<details><summary>Request: 5 tools + 1 message(s) · continues from resp_03b492d… · 1606 tokens read</summary>
+<details><summary>Request: 11 tools + 1 message(s) · continues from resp_051ef64… · 2672 tokens read</summary>
 
 ```json
 {
@@ -66,25 +67,31 @@ The `.json` file next to this one has every request and response in full (`steps
       "page_title": "How to Do Great Work",
       "matches": [
         {
+          "passage": "That doesn't translate directly to advice. It's not enough just to be curious, and you can't command curiosity anyway. But you can nurture it and let it drive you.",
+          "where": "about 82% into the page"
+        },
+        {
+          "passage": "Partly my goal was to create a guide that could be used by someone working in any field. But I was also curious about the shape of the intersection. And one thing this exercise shows is that it does have a definite shape; it's not just a point labelled \"work hard.\"",
+          "where": "about 0% into the page"
+        },
+        {
           "passage": "There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.",
           "where": "about 4% into the page"
         },
         {
-          "passage": "The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.",
-          "where": "about 7% into the page"
-        },
-        {
-          "passage": "Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.",
-          "where": "about 41% into the page"
-        },
-        {
-          "passage": "But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you …
+          "passage": "What are you excessively curious about — curious to a degree that would bore most other people? That's what you're looking for.",
+          "where": "about 4% into the page"
+        }
+      ]
+    }
+  }
+}
 ```
 
 </details>
 
 
-<details><summary>Response · 148 tokens out</summary>
+<details><summary>Response · 165 tokens out</summary>
 
 ```json
 {
@@ -93,20 +100,20 @@ The `.json` file next to this one has every request and response in full (`steps
     "title": "Curiosity in the essay",
     "sections": [
       {
-        "heading": "Key line",
-        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+        "heading": "Key idea",
+        "body": "The essay presents curiosity as both the force that drives great work and a guide to what you should work on. Its key line is: **“There's a kind of excited curiosity that's both the engine and the rudder of great work.”**"
       },
       {
-        "heading": "What it means",
-        "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
+        "heading": "Practical takeaway",
+        "body": "Graham suggests noticing what you’re unusually curious about: “What are you excessively curious about — curious to a degree that would bore most other people? That's what you're looking for.”"
       }
     ],
     "sources": [],
     "from_page": true,
     "follow_ups": [
-      "How does the essay connect curiosity to originality?",
-      "What are the other powerful motives for doing great work?",
-      "Why does Graham say to let curiosity have its way?"
+      "What does the essay say about choosing what to work on?",
+      "How does the essay connect curiosity with hard work?",
+      "What does Graham recommend doing when curiosity fades?"
     ]
   }
 }
@@ -115,9 +122,9 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-**Step 3 · model** (3.2 s)
+**Step 3 · model** (3.5 s)
 
-<details><summary>Request: 5 tools + 1 message(s) · continues from resp_03b492d… · 1778 tokens read</summary>
+<details><summary>Request: 11 tools + 1 message(s) · continues from resp_051ef64… · 2861 tokens read</summary>
 
 ```json
 {
@@ -131,7 +138,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 175 tokens out</summary>
+<details><summary>Response · 226 tokens out</summary>
 
 ```json
 {
@@ -146,19 +153,19 @@ The `.json` file next to this one has every request and response in full (`steps
     "sections": [
       {
         "heading": "Key line",
-        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
+        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work.”"
       },
       {
-        "heading": "What it means",
-        "body": "Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing."
+        "heading": "Meaning",
+        "body": "Graham says curiosity can both motivate your work and point you toward what to work on. He adds: “What are you excessively curious about — curious to a degree that would bore most other people? That's what you're looking for.”"
       }
     ],
     "sources": [],
     "from_page": true,
     "follow_ups": [
-      "How does the essay connect curiosity to originality?",
-      "What are the other powerful motives for doing great work?",
-      "Why does Graham say to let curiosity have its way?"
+      "What does the essay say about choosing what to work on?",
+      "How does curiosity guide great work?",
+      "What does Graham say about nurturing curiosity?"
     ]
   }
 }
@@ -166,7 +173,7 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` {"title":"Curiosity in the essay","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if…
+- `give_answer` (extension) {"title":"Curiosity in the essay","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work.”"},{"heading":"Meaning","body":"Gr…
   → ok: {"shown_to_user":true}
 
 ## Answer
@@ -175,14 +182,14 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Key line**
 
-“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”
+“There's a kind of excited curiosity that's both the engine and the rudder of great work.”
 
-**What it means**
+**Meaning**
 
-Graham presents curiosity as both motivation and guidance: it energizes your work and helps reveal what’s worth pursuing.
+Graham says curiosity can both motivate your work and point you toward what to work on. He adds: “What are you excessively curious about — curious to a degree that would bore most other people? That's what you're looking for.”
 
 Follow-ups:
-- How does the essay connect curiosity to originality?
-- What are the other powerful motives for doing great work?
-- Why does Graham say to let curiosity have its way?
+- What does the essay say about choosing what to work on?
+- How does curiosity guide great work?
+- What does Graham say about nurturing curiosity?
 

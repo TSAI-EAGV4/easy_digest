@@ -164,11 +164,11 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 | `content` script | Extraction, overlay UI in Shadow DOM, zoom gestures, jump-to-source highlighting. Talks to background via `chrome.runtime` messages. |
 | `options` page | Settings (same component as the in-overlay settings). |
 
-**API keys:** read from `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `EXA_API_KEY`) and injected into the
+**API keys:** read from `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`; the server reads `EXA_API_KEY`) and injected into the
 background bundle only, at build time. The settings override, if set, takes precedence for its provider.
 `.env` and `dist/` are git-ignored. No key reaches the content script or the page.
 
-**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `https://api.exa.ai/*`,
+**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `http://127.0.0.1:8765/*` (the MCP server),
 plus `file:///*` for local PDFs, which Chrome ignores until the user turns on "Allow access to file URLs".
 No "read and change all your data on all websites" warning.
 
@@ -372,7 +372,7 @@ belongs to the chat, and New chat goes back to medium. Switching the Ask model s
 replies are replayed only to that provider) and is saved as `askModel`.
 
 **Loop** (`src/background/agent.ts`, over the `ask` port):
-- Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`,
+- Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}, "server"}`,
   appended to the earlier turns of the chat. The UI holds the conversation and sends it with each question,
   so the service worker keeps no state and survives being restarted.
 - Every tool call in a reply is run and its JSON result appended; then the model is called again. The model
@@ -390,12 +390,12 @@ replies are replayed only to that provider) and is saved as `askModel`.
   since a different schema or effort misses the cache; other digest calls are never repeated and not cached.
 - The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
   (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, 3–4 `follow_ups`). Validation errors
-  go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 8 model calls;
+  go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 10 model calls;
   the last one is told to answer with what it has.
 - Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with
   arguments, result and timing).
 
-**Tools** (`src/background/tools.ts`). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
+**Tools** (`search_page` and `list_page_links` in `src/background/tools.ts`; since Assignment 4 the web tools are on the MCP server, section 18). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
 
 | Tool | Arguments | Result |
 |---|---|---|
@@ -475,3 +475,28 @@ where each PDF page or stretch of video starts in the text.
 
 **Tests.** Unit: `tests/unit/read.test.ts`. End-to-end: `tests/e2e/pdf.spec.ts` (digest, page numbers, Ask, local,
 scanned and locked files). YouTube depends on the live site, so it is in `scripts/sites-check.mjs` instead.
+
+## 18. The MCP server (assignment 4)
+
+**What.** `server/` is a FastMCP server with web tools, a research library (CRUD on one JSON file) and a Prefab
+dashboard. Ask connects to it at the start of every question, so its tools always match what is running.
+
+**Protocol.** Streamable HTTP on `127.0.0.1:8765/mcp`, protocol `2026-07-28` (stateless: `tools/list`, then
+`tools/call`). The client is `src/background/mcp.ts`, about 120 lines without a library. `python server/main.py --stdio`
+serves the same tools to other MCP hosts.
+
+**Access.** Two random tokens in `server/data/tokens.json` (owner-only, git-ignored): `full` and `read`. The build puts
+them in the background worker; the Library access setting picks one. The server gives write tools only to `full` and
+answers a read-only caller with an explanation. Requests with a website's `Origin` get 403; extensions are allowed.
+
+**Approval.** A server tool runs without asking only if it says `readOnlyHint: true`. For any other the loop emits an
+`approval` step (with the current finding for update and delete) and waits for `decide` on the `ask` port. The worker is
+kept awake while it waits. Declining returns an error result to the model; Stop aborts the loop, so nothing is sent.
+
+**Results.** A failed read says the server isn't answering. A failed change says it may or may not have been made, and
+tells the model to look before repeating it. `show_dashboard` returns the Prefab view to MCP hosts, and in `_meta` the
+address of the same page; the extension opens only addresses of its own server.
+
+**Tests.** `server/test_contract.py` (33, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
+`tests/e2e/mcp.spec.ts` (both models: the one prompt, declining, read-only, waiting 40 s with the panel closed, Stop,
+off, hidden instructions on a page).
