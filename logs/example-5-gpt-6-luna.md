@@ -1,10 +1,10 @@
-# gpt-6-luna · en.wikipedia.org
+# gpt-6-luna · paulgraham.com
 
-- Page: https://en.wikipedia.org/wiki/Sourdough
+- Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
-- Question: Check three main claims on this page against the web, save the findings to my library, and show me a dashboard.
-- Time: 35.2 s · model cost: $0.0033
-- Tools used: search_page, list_page_links, web_search, read_url, save_findings, show_dashboard, give_answer
+- Question: Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.
+- Time: 31.2 s · model cost: $0.0031
+- Tools used: read_page, list_debates, web_search, read_url, save_debate, show_debate, give_answer
 
 ## Reasoning chain
 
@@ -14,19 +14,19 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Step 1 · model** (1.8 s)
 
-<details><summary>Request: system prompt + 11 tools + 1 message(s) · 2410 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3225 tokens read</summary>
 
 ```json
 {
   "type": "user",
   "content": {
-    "question": "Check three main claims on this page against the web, save the findings to my library, and show me a dashboard.",
+    "question": "Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.",
     "selected_text": "",
     "page": {
-      "title": "Sourdough",
-      "url": "https://en.wikipedia.org/wiki/Sourdough",
-      "site": "en.wikipedia.org",
-      "words": 7669
+      "title": "Founder Mode",
+      "url": "https://paulgraham.com/foundermode.html",
+      "site": "paulgraham.com",
+      "words": 1057
     },
     "server": "connected"
   }
@@ -36,7 +36,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 66 tokens out</summary>
+<details><summary>Response · 80 tokens out</summary>
 
 ```json
 {
@@ -45,22 +45,28 @@ The `.json` file next to this one has every request and response in full (`steps
 }
 {
   "type": "call",
-  "name": "search_page",
+  "name": "read_page",
+  "content": {}
+}
+{
+  "type": "call",
+  "name": "list_debates",
   "content": {
-    "query": "fermentation lactic acid bacteria yeast",
-    "max_results": 5
+    "page_url": "https://paulgraham.com/foundermode.html"
   }
 }
 ```
 
 </details>
 
-- `search_page` (extension) {"query":"fermentation lactic acid bacteria yeast","max_results":5}
-  → ok: {"page_title":"Sourdough","matches":[{"passage":"Sourdough is a leavening agent containing naturally occurring yeast and lactobacillus bacteria. The term is used to describe bread baked with sourdough, while the sourdough itself is referred to as a starter. In addition to leavening the bread, the fe…
+- `read_page` (extension) {}
+  → ok: {"page_title":"Founder Mode","text":"At a YC event last week Brian Chesky gave a talk that everyone who was there will remember. Most founders I talked to afterward said it was the best they'd ever heard. Ron Conway, for the first time in his life, forgot to take notes. I'm not going to try to repro…
+- `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
+  → ok: {"total":0,"debates":[]}
 
-**Step 2 · model** (3.5 s)
+**Step 2 · model** (3.4 s)
 
-<details><summary>Request: 11 tools + 1 message(s) · continues from resp_0eeb6d9… · 3065 tokens read</summary>
+<details><summary>Request: 12 tools + 2 message(s) · continues from resp_0f58090… · 4574 tokens read</summary>
 
 ```json
 {
@@ -68,25 +74,24 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "page_title": "Sourdough",
-      "matches": [
-        {
-          "passage": "Sourdough is a leavening agent containing naturally occurring yeast and lactobacillus bacteria. The term is used to describe bread baked with sourdough, while the sourdough itself is referred to as a starter. In addition to leavening the bread, the fermentation process produces lactic acid, which gives the bread its distinctive sour taste and improves its keeping qualities.[1][2]",
-          "where": "about 4% into the page"
-        },
-        {
-          "passage": "Sourdough is a stable culture of lactic acid bacteria and yeast in a mixture of flour and water. Broadly speaking, the yeast produces gas (carbon dioxide) which leavens the dough, and the lactic acid bacteria produce lactic acid, which contributes flavor in the form of sourness. The lactic acid bacteria metabolize sugars that the yeast cannot, while the yeast metabolizes the by-products of lactic acid fermentation.",
-          "where": "about 29% into the page"
-        },
-        {
-          "passage": "A drier and cooler starter has less bacterial activity and more yeast growth, which results in the production of more acetic acid relative to lactic acid. Conversely, a wetter and warmer starter has more bacterial activity and less yeast growth, with more lactic acid relative to acetic acid.[37] The yeasts produce mainly CO2 and ethanol.",
-          "where": "about …
+      "page_title": "Founder Mode",
+      "text": "At a YC event last week Brian Chesky gave a talk that everyone who was there will remember. Most founders I talked to afterward said it was the best they'd ever heard. Ron Conway, for the first time in his life, forgot to take notes. I'm not going to try to reproduce it here. Instead I want to talk about a question it raised.\nThe theme of Brian's talk was that the conventional wisdom about how to run larger companies is mistaken. As Airbnb grew, well-meaning people advised him that he had to run the company in a certain way for it to scale. Their advice could be optimistically summarized as \"hire good people and give them room to do their jobs.\" He followed this advice and the results were disastrous. So he had to figure out a better way on his own, which he did partly by studying how Steve Jobs ran Apple. So far it seems to be working. Airbnb's free cash flow margin is now among the best in Silicon Valley.\nThe audience at this event included a lot of the most successful founders we've funded, and one after another said that the same thing had happened to them. They'd been given the same advice about how to run their companies as they grew, but instead of helping their companies, it had damaged them.\nWhy was everyone telling these founders the wrong thing? That was the big mystery to me. And after mulling it over for a bit I figured out the answer: what t…
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "total": 0,
+      "debates": []
+    }
+  }
+}
 ```
 
 </details>
 
 
-<details><summary>Response · 191 tokens out</summary>
+<details><summary>Response · 169 tokens out</summary>
 
 ```json
 {
@@ -95,51 +100,39 @@ The `.json` file next to this one has every request and response in full (`steps
 }
 {
   "type": "call",
-  "name": "search_page",
+  "name": "web_search",
   "content": {
-    "query": "phytate mineral bioavailability",
-    "max_results": 3
+    "query": "critique Paul Graham Founder Mode article CEO micromanagement delegation founder mode disagreement"
   }
 }
 {
   "type": "call",
-  "name": "search_page",
+  "name": "web_search",
   "content": {
-    "query": "glycemic index blood glucose",
-    "max_results": 3
+    "query": "research founder CEO company performance professional CEO organizational scaling study founder leadership"
   }
 }
 {
   "type": "call",
-  "name": "search_page",
+  "name": "web_search",
   "content": {
-    "query": "gluten celiac disease",
-    "max_results": 3
-  }
-}
-{
-  "type": "call",
-  "name": "list_page_links",
-  "content": {
-    "filter": "references"
+    "query": "Harvard Business Review CEO delegation micromanagement scaling company founder mode criticism"
   }
 }
 ```
 
 </details>
 
-- `search_page` (extension) {"query":"phytate mineral bioavailability","max_results":3}
-  → ok: {"page_title":"Sourdough","matches":[{"passage":"Sourdough bread has a relatively low glycemic index compared with other types of bread.[96][97][98] The activity of cereal enzymes during sourdough fermentation hydrolyses phytates, which improves the absorption of some dietary minerals[98] and vitami…
-- `search_page` (extension) {"query":"glycemic index blood glucose","max_results":3}
-  → ok: {"page_title":"Sourdough","matches":[{"passage":"Sourdough bread has a relatively low glycemic index compared with other types of bread.[96][97][98] The activity of cereal enzymes during sourdough fermentation hydrolyses phytates, which improves the absorption of some dietary minerals[98] and vitami…
-- `search_page` (extension) {"query":"gluten celiac disease","max_results":3}
-  → ok: {"page_title":"Sourdough","matches":[{"passage":"The term sourfaux has been applied to such breads by the Real Bread Campaign, an initiative that has advised against the consumption of most modern breads (sourdough and otherwise) because of such preparation techniques plus the inclusion of leavening…
-- `list_page_links` (extension) {"filter":"references"}
-  → error: {"error":"No link text or URL contains \"references\".","hint":"Try a shorter filter, or call with {\"filter\": \"\"} to see all links."}
+- `web_search` (MCP server) {"query":"critique Paul Graham Founder Mode article CEO micromanagement delegation founder mode disagreement"}
+  → ok: {"query":"critique Paul Graham Founder Mode article CEO micromanagement delegation founder mode disagreement","results":[{"title":"The Founder Mode Tradeoff - by Kent Beck","url":"https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff","published":"2024-09-05","extract":"The Founder Mode Tradeo…
+- `web_search` (MCP server) {"query":"research founder CEO company performance professional CEO organizational scaling study founder leadership"}
+  → ok: {"query":"research founder CEO company performance professional CEO organizational scaling study founder leadership","results":[{"title":"Professionalizing entrepreneurial firms: Managing the challenges and outcomes of founder‐CEO succession","url":"https://doi.org/10.1002/sej.1329","published":"201…
+- `web_search` (MCP server) {"query":"Harvard Business Review CEO delegation micromanagement scaling company founder mode criticism"}
+  → ok: {"query":"Harvard Business Review CEO delegation micromanagement scaling company founder mode criticism","results":[{"title":"Are You the Bottleneck in Your Organization?","url":"https://hbr.org/2009/12/are-you-the-bottleneck-in-your","published":"2009-12-08","extract":"Are You the Bottleneck in You…
 
-**Step 3 · model** (3.3 s)
+**Step 3 · model** (4.4 s)
 
-<details><summary>Request: 11 tools + 4 message(s) · continues from resp_0eeb6d9… · 4193 tokens read</summary>
+<details><summary>Request: 12 tools + 3 message(s) · continues from resp_0f58090… · 7796 tokens read</summary>
 
 ```json
 {
@@ -147,17 +140,126 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "page_title": "Sourdough",
-      "matches": [
+      "query": "critique Paul Graham Founder Mode article CEO micromanagement delegation founder mode disagreement",
+      "results": [
         {
-          "passage": "Sourdough bread has a relatively low glycemic index compared with other types of bread.[96][97][98] The activity of cereal enzymes during sourdough fermentation hydrolyses phytates, which improves the absorption of some dietary minerals[98] and vitamins, most of which are found in the bran.",
-          "where": "about 42% into the page"
+          "title": "The Founder Mode Tradeoff - by Kent Beck",
+          "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+          "published": "2024-09-05",
+          "extract": "The Founder Mode Tradeoff - by Kent Beck # The Founder Mode Tradeoff Kent Beck Sep 05, 2024 Okay, everybody is weighing in but I have a thing to say I haven’t seen elsewhere so I’ll just say it. To recap, Paul Graham says that the orthodoxy for CEOs of “hire good people & let them do their jobs” is wrong. Founder Mode is the alternative—stay involved in all the details of the business. Micro-manage. Wander around. Talk to everybody. Circumvent all the channels. Correct the details. First, I think Paul is essentially right but that the way he expresses his idea is shallow, ineffective, & prone to cause unneeded suffering. (Before I go further, I’ll point out that my experience is as one of the led, not one of the leaders. The times I’ve been the leader—patterns, JUnit, TDD, XP—my constraints & incentives were very different from those of commercial CEOs. Apply grains of salt.) Purp"
         },
         {
-          "passage": "Bakers have devised several ways of encouraging a stable culture of microorganisms in the starter. Unbleached, unbromated flour contains more microorganisms than more processed flours. Bran-containing (wholemeal) flour provides the greatest variety of organisms and additional minerals, though some cultures use an initial mixture of white flour and rye or whole wheat flour or \"seed\" the culture using unwashed organic grapes (for the wild yeasts on their skins).",
-          "where": "about 17% into the page"
-        }
-      ]
+          "title": "Apple with worms: why “founder mode” is a rebranding for micromanaging, top-down leaders",
+          "url": "https://www.paolo.pm/post/apple-with-wor…
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "query": "research founder CEO company performance professional CEO organizational scaling study founder leadership",
+      "results": [
+        {
+          "title": "Professionalizing entrepreneurial firms: Managing the challenges and outcomes of founder‐CEO succession",
+          "url": "https://doi.org/10.1002/sej.1329",
+          "published": "2019-08-06",
+          "extract": "# Professionalizing entrepreneurial firms: Managing the challenges and outcomes of founder‐CEO succession Strategic Entrepreneurship Journal. Published: 2019-08-06. 68 citations. ## Identifiers - DOI: https://doi.org/10.1002/sej.1329 ## Abstract Research summary The transition from a founder‐led start‐up to a professionally managed firm entails significant change in the firm's organizational design. This transition can constitute a critical juncture for the entrepreneurial firm, and there is a risk of losing key talent. We posit that limiting the disruptive effect of changing organizational structures requires organizational members to not only adopt new roles but also embrace new behavioral norms regarding how the firm operates. We use an inductive multicase study paired with exogenous data on company morale to explore outcome variation in such transitional processes and elicit man"
+        },
+        {
+          "title": "New Firm Performance and the Replacement of Founder‐ CEOs",
+          "url": "https://doi.org/10.1002/se…
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "query": "Harvard Business Review CEO delegation micromanagement scaling company founder mode criticism",
+      "results": [
+        {
+          "title": "Are You the Bottleneck in Your Organization?",
+          "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your",
+          "published": "2009-12-08",
+          "extract": "Are You the Bottleneck in Your Organization? # Are You the Bottleneck in Your Organization? by Brett Martin and Thanos Papadimitriou December 8, 2009 You may be the reason your company isn’t growing. You are micromanaging — and it’s stifling the organization you are trying to build. Brett Martin and Thanos Papadimitriou Brett Martin has been an investment banker, sailboat captain, and Fulbright Scholar. Currently, he is building a better way to find new restaurants at www.thedataowl.com. Thanos Papadimitriou is an academic and a serial entrepreneur. He teaches at SDA Bocconi in Milan. For more winning recipes from successful entrepreneurs, check out their blog at www.chefsnotbakers.com. Copyright ©2026 Harvard Business School Publishing. All rights reserved. Harvard Business Publishing is an affiliate of Harvard Business School."
+        },
+        {
+          "title": "Entrepreneur, Fire Thyself",
+          "url": "https://hbr.org/2013/10/entrepreneur-fire-thyself",
+          "published": "2013-10-07",
+          "extract": "Entrepreneur, Fire Thyself # Entrepreneur, Fire Th…
+```
+
+</details>
+
+
+<details><summary>Response · 394 tokens out</summary>
+
+```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
+  "type": "call",
+  "name": "read_url",
+  "content": {
+    "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff"
+  }
+}
+{
+  "type": "call",
+  "name": "read_url",
+  "content": {
+    "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your"
+  }
+}
+{
+  "type": "call",
+  "name": "read_url",
+  "content": {
+    "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false"
+  }
+}
+{
+  "type": "call",
+  "name": "read_url",
+  "content": {
+    "url": "https://hbr.org/2013/10/entrepreneur-fire-thyself"
+  }
+}
+```
+
+</details>
+
+- `read_url` (MCP server) {"url":"https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff"}
+  → ok: {"title":"The Founder Mode Tradeoff - by Kent Beck","url":"https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff","text":"The Founder Mode Tradeoff - by Kent Beck\n\n# The Founder Mode Tradeoff\n\nKent Beck\n\nSep 05, 2024\n\nOkay, everybody is weighing in but I have a thing to say I haven’t s…
+- `read_url` (MCP server) {"url":"https://hbr.org/2009/12/are-you-the-bottleneck-in-your"}
+  → ok: {"title":"Are You the Bottleneck in Your Organization?","url":"https://hbr.org/2009/12/are-you-the-bottleneck-in-your","text":"Are You the Bottleneck in Your Organization?\n\n# Are You the Bottleneck in Your Organization?\n\n by Brett Martin and Thanos Papadimitriou\n\nDecember 8, 2009\n\nYou may be…
+- `read_url` (MCP server) {"url":"https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false"}
+  → ok: {"title":"Founder Replacement and Startup Performance | The Review of Financial Studies | Oxford Academic","url":"https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false","text":"Founder Replacement and Startup Performance | The Review o…
+- `read_url` (MCP server) {"url":"https://hbr.org/2013/10/entrepreneur-fire-thyself"}
+  → ok: {"title":"Entrepreneur, Fire Thyself","url":"https://hbr.org/2013/10/entrepreneur-fire-thyself","text":"Entrepreneur, Fire Thyself\n\n# Entrepreneur, Fire Thyself\n\n by Kerrie MacPherson\n\nOctober 7, 2013\n\nWhen entrepreneurs first start their businesses, they are usually involved in everything: …
+
+**Step 4 · model** (10.8 s)
+
+<details><summary>Request: 12 tools + 4 message(s) · continues from resp_0f58090… · 11489 tokens read</summary>
+
+```json
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "title": "The Founder Mode Tradeoff - by Kent Beck",
+      "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+      "text": "The Founder Mode Tradeoff - by Kent Beck\n\n# The Founder Mode Tradeoff\n\nKent Beck\n\nSep 05, 2024\n\nOkay, everybody is weighing in but I have a thing to say I haven’t seen elsewhere so I’ll just say it.\n\nTo recap, Paul Graham says that the orthodoxy for CEOs of “hire good people & let them do their jobs” is wrong. Founder Mode is the alternative—stay involved in all the details of the business. Micro-manage. Wander around. Talk to everybody. Circumvent all the channels. Correct the details.\n\nFirst, I think Paul is essentially right but that the way he expresses his idea is shallow, ineffective, & prone to cause unneeded suffering. (Before I go further, I’ll point out that my experience is as one of the led, not one of the leaders. The times I’ve been the leader—patterns, JUnit, TDD, XP—my constraints & incentives were very different from those of commercial CEOs. Apply grains of salt.)\n\nPurpose: Survival\n\nFirst, the primary purpose of the kind of leadership Paul discusses is the continued existence of the business. Everything bows to survival. As I discussed previously, game over absorbs future winnings.\n\nSurvival is an asymmetrical game. There are many ways to die, a few ways to win. And those few ways are the result of long chains of not-dying dec…
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "title": "Are You the Bottleneck in Your Organization?",
+      "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your",
+      "text": "Are You the Bottleneck in Your Organization?\n\n# Are You the Bottleneck in Your Organization?\n\n by Brett Martin and Thanos Papadimitriou\n\nDecember 8, 2009\n\nYou may be the reason your company isn’t growing. You are micromanaging — and it’s stifling the organization you are trying to build.\n\nBrett Martin and Thanos Papadimitriou Brett Martin has been an investment banker, sailboat captain, and Fulbright Scholar. Currently, he is building a better way to find new restaurants at www.thedataowl.com. Thanos Papadimitriou is an academic and a serial entrepreneur. He teaches at SDA Bocconi in Milan. For more winning recipes from successful entrepreneurs, check out their blog at www.chefsnotbakers.com.\n\nCopyright ©2026 Harvard Business School Publishing. All rights reserved. Harvard Business Publishing is an affiliate of Harvard Business School.",
+      "truncated": false
     }
   }
 }
@@ -166,41 +268,19 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "page_title": "Sourdough",
-      "matches": [
-        {
-          "passage": "Sourdough bread has a relatively low glycemic index compared with other types of bread.[96][97][98] The activity of cereal enzymes during sourdough fermentation hydrolyses phytates, which improves the absorption of some dietary minerals[98] and vitamins, most of which are found in the bran.",
-          "where": "about 42% into the page"
-        },
-        {
-          "passage": "To initially create the pre-ferment, water and flour are mixed and left in a warm place for a week or two.[19] When wheat flour comes into contact with water, the naturally occurring enzyme amylase breaks down the starch into the sugars glucose and maltose, which sourdough's natural yeast can metabolize.[20] With sufficient time, temperature, and refreshments with new or fresh dough, the mixture develops a stable culture.[17][21] This culture will cause a dough to rise.",
-          "where": "about 9% into the page"
-        },
-        {
-          "passage": "In order to produce acetic acid, F. sanfrancisensis needs maltose and fructose.[78] Wheat dough contains abundant starch and some polyfructosanes, which enzymes degrade to \"maltose, fructose and little glucose.\"[79] The terms \"fructosan, glucofructan, sucrosyl fructan, polyfructan, and polyfructosan\" are all used to describe a class of compounds that are \"structurally and metabolically\" related…
+      "title": "Founder Replacement and Startup Performance | The Review of Financial Studies | Oxford Academic",
+      "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false",
+      "text": "Founder Replacement and Startup Performance | The Review of Financial Studies | Oxford Academic\n\n## Article Contents\n\n- Abstract \n- 1. Data \n- 2. Does Founder Replacement Affect Performance? \n- 3. Instrumental Variables \n- 4. Decomposing the Positive Impact of Replacement on Venture Outcomes \n- 5. Robustness and Identification Assumptions \n- 6. Discussion and Conclusion \n- Footnotes \n- References \n- Supplementary data \n\n# Founder Replacement and Startup Performance \n\nMichael Ewens⁠, \n\n Michael Ewens \n\nCalifornia Institute of Technology\n\nSend correspondence to Michael Ewens, California Institute of Technology D.H.S.S. (MC 228-77), 1200 East California Blvd., Pasadena, CA 91125; telephone 619-512-3820. E-mail: mewens@caltech.edu.\n\nMatt Marx\n\n Matt Marx \n\nBoston University\n\nThe Review of Financial Studies, Volume 31, Issue 4, April 2018, Pages 1532–1565, https://doi.org/10.1093/rfs/hhx130\n\nPublished: 08 November 2017\n\n## Abstract\n\nWe provide causal evidence that venture capitalists (VCs) improve the performance of their portfolio companies by replacing founders. Using a database of venture capital financings augmented…
 {
   "type": "result",
   "content": {
     "ok": true,
     "data": {
-      "page_title": "Sourdough",
-      "matches": [
-        {
-          "passage": "The term sourfaux has been applied to such breads by the Real Bread Campaign, an initiative that has advised against the consumption of most modern breads (sourdough and otherwise) because of such preparation techniques plus the inclusion of leavening agents, such as baking soda and baking powder, which may be linked to celiac disease.[medical citation needed][13][14][15][16]",
-          "where": "about 8% into the page"
-        },
-        {
-          "passage": "Sourdough fermentation reduces wheat components that may contribute to non-celiac wheat sensitivity and irritable bowel syndrome.[98][99][100] Sourdough fermentation and lactic acid bacteria may be useful to improve the quality of gluten-free breads, such as by enhancing texture, aroma, and shelf life.[101][102]",
-          "where": "about 42% into the page"
-        },
-        {
-          "passage": "Obtaining a satisfactory rise from sourdough takes longer than a dough leavened with baker's yeast because the yeast in a sourdough is less vigorous.[54][55] In the presence of lactic acid bacteria, however, some sourdough yeasts have been observed to produce twice the gas of baker's yeast.[56] The acidic conditions in sourdough, along with the bacteria also producing enzymes that break down proteins, result in weaker gluten and may produce a denser finished product.[57]",…
-{
-  "type": "result",
-  "content": {
-    "ok": false,
-    "error": "No link text or URL contains \"references\".",
-    "hint": "Try a shorter filter, or call with {\"filter\": \"\"} to see all links."
+      "title": "Entrepreneur, Fire Thyself",
+      "url": "https://hbr.org/2013/10/entrepreneur-fire-thyself",
+      "text": "Entrepreneur, Fire Thyself\n\n# Entrepreneur, Fire Thyself\n\n by Kerrie MacPherson\n\nOctober 7, 2013\n\nWhen entrepreneurs first start their businesses, they are usually involved in everything: running operations, keeping the books, and making sales calls. But as a company grows, one of the smartest things an owner can do is to fire herself from role after role. Letting go of anything critical to business outcomes is a challenge, but successful entrepreneurs have all learned to replace themselves – and serial entrepreneurs even develop it as a skill.\n\nKerrie MacPherson is a principal at Ernst & Young LLP and executive sponsor of its Entrepreneurial Winning Women program. She has served on EY’s Gender Equity Task Force, is an active leader in its Professional Women’s Network, and is the Diversity and Inclusiveness Champion in the Financial Services Office Advisory Practice.\n\nCopyright ©2026 Harvard Business School Publishing. All rights reserved. Harvard Business Publishing is an affiliate of Harvard Business School.",
+      "truncated": false
+    }
   }
 }
 ```
@@ -208,7 +288,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 176 tokens out</summary>
+<details><summary>Response · 1623 tokens out</summary>
 
 ```json
 {
@@ -216,299 +296,75 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
 }
 {
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "sourdough fermentation yeast lactic acid bacteria carbon dioxide acid review microbiology sourdough bread",
-    "num_results": 4
-  }
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "sourdough bread glycemic index compared conventional bread systematic review clinical study evidence",
-    "num_results": 4
-  }
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "sourdough fermentation phytate degradation mineral bioavailability human absorption evidence review",
-    "num_results": 4
-  }
-}
-```
-
-</details>
-
-- `web_search` (MCP server) {"query":"sourdough fermentation yeast lactic acid bacteria carbon dioxide acid review microbiology sourdough bread","num_results":4}
-  → ok: {"query":"sourdough fermentation yeast lactic acid bacteria carbon dioxide acid review microbiology sourdough bread","results":[{"title":"Thirty years of knowledge on sourdough fermentation: A systematic review","url":"https://doi.org/10.1016/j.tifs.2020.12.008","published":"2020-12-16","extract":"#…
-- `web_search` (MCP server) {"query":"sourdough bread glycemic index compared conventional bread systematic review clinical study evidence","num_results":4}
-  → ok: {"query":"sourdough bread glycemic index compared conventional bread systematic review clinical study evidence","results":[{"title":"Nutritional benefits of sourdoughs: A systematic review","url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/","published":"2022-12-16","extract":"# Nutritional b…
-- `web_search` (MCP server) {"query":"sourdough fermentation phytate degradation mineral bioavailability human absorption evidence review","num_results":4}
-  → ok: {"query":"sourdough fermentation phytate degradation mineral bioavailability human absorption evidence review","results":[{"title":"Frontiers | Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic revi…
-
-**Step 4 · model** (3.5 s)
-
-<details><summary>Request: 11 tools + 3 message(s) · continues from resp_0eeb6d9… · 7636 tokens read</summary>
-
-```json
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "sourdough fermentation yeast lactic acid bacteria carbon dioxide acid review microbiology sourdough bread",
-      "results": [
-        {
-          "title": "Thirty years of knowledge on sourdough fermentation: A systematic review",
-          "url": "https://doi.org/10.1016/j.tifs.2020.12.008",
-          "published": "2020-12-16",
-          "extract": "# Thirty years of knowledge on sourdough fermentation: A systematic review Trends in Food Science & Technology. Published: 2020-12-16. Review. 458 citations. ## Identifiers - DOI: https://doi.org/10.1016/j.tifs.2020.12.008 ## Abstract Sourdough is one of the oldest examples of natural starters, mostly used for making fermented baked goods as an alternative to baker's yeast and chemical leavening. Almost 30 years of research have accumulated showing its performance. Time is mature to elaborate collectively these data and to draw conclusions, which would represent milestones for scientists, industries and consumers. With the scope of highlighting its microbiological, biochemical, technological and nutritional potential, we used “sourdough” as the only keyword and the PRISMA flow diagram to retrieve, select and systematically review 1230 peer reviewed research articles from four databa"
-        },
-        {
-          "title": "Frontiers | Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking: Evaluation of postbiotic-li…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "sourdough bread glycemic index compared conventional bread systematic review clinical study evidence",
-      "results": [
-        {
-          "title": "Nutritional benefits of sourdoughs: A systematic review",
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/",
-          "published": "2022-12-16",
-          "extract": "# Nutritional benefits of sourdoughs: A systematic review Advances in Nutrition. Published: 2022-12-16. Review. 65 citations. ## Identifiers - DOI: https://doi.org/10.1016/j.advnut.2022.10.003 - PMID: 36811591 - PMCID: PMC10103004 ## Abstract Food fermentation using sourdough—i.e., consortia of lactic bacteria and yeasts—is increasingly considered among the public as a natural transformation yielding nutritional benefits; however, it is unclear whether its alleged properties are validated by science. The aim of this study was to systematically review the clinical evidence related to the effect of sourdough bread on health. Bibliographic searches were performed in 2 different databases (The Lens and PubMed) up to February 2022. Eligible studies were randomized controlled trials involving adults, healthy or not, given any type of sourdough bread compared with those given any type of y"
-        },
-        {
-          "title": "Consumption of sourdough bread and changes in the glycemic control and satiety: A systematic review: Critical Reviews in Food Science and N…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "sourdough fermentation phytate degradation mineral bioavailability human absorption evidence review",
-      "results": [
-        {
-          "title": "Frontiers | Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic review of intervention studies",
-          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.1778997/full",
-          "published": "2026-05-05",
-          "extract": "Frontiers | Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic review of intervention studies ## SYSTEMATIC REVIEW article Front. Nutr., 05 May 2026 Sec. Nutrition and Microbes ### Editor & Reviewers Edited by M J Maria João Fraqueza Reviewed by Dr. Dina Mostafa Mohammed Imane EL HOUSSNI Figures and Tables - Figure 1 View in article - Figure 2 View in article - Figure 3 View in article - Table 1 Acute postprandial bioavailability studies. View in article - Table 2 Long-term bioavailability studies. View in article ## SYSTEMATIC REVIEW article Front. Nutr., 05 May 2026 Sec. Nutrition and Microbes # Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic review of i"
-        },
-        {
-          "…
-```
-
-</details>
-
-
-<details><summary>Response · 225 tokens out</summary>
-
-```json
-{
   "type": "thinking",
   "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
 }
 {
   "type": "call",
-  "name": "read_url",
+  "name": "save_debate",
   "content": {
-    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/"
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/"
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full"
-  }
-}
-```
-
-</details>
-
-- `read_url` (MCP server) {"url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/"}
-  → ok: {"title":"Nutritional benefits of sourdoughs: A systematic review","url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/","text":"# Nutritional benefits of sourdoughs: A systematic review\n\nPMC10103004. Advances in Nutrition, 14(1):22–29. Published 2022-12-16.\n\n## Authors\n\nLéa Ribet, Robin …
-- `read_url` (MCP server) {"url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/"}
-  → ok: {"title":"Does sourdough bread provide clinically relevant health benefits?","url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/","text":"# Does sourdough bread provide clinically relevant health benefits?\n\nPMC10399781. Frontiers in Nutrition, 10:1230043. Published 2023-07-20.\n\n## Authors\…
-- `read_url` (MCP server) {"url":"https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full"}
-  → ok: {"title":"Frontiers | Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking: Evaluation of postbiotic-like components and health benefits","url":"https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full","text":"Frontiers | Role of lact…
-
-**Step 5 · model** (4.4 s)
-
-<details><summary>Request: 11 tools + 3 message(s) · continues from resp_0eeb6d9… · 11886 tokens read</summary>
-
-```json
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "Nutritional benefits of sourdoughs: A systematic review",
-      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/",
-      "text": "# Nutritional benefits of sourdoughs: A systematic review\n\nPMC10103004. Advances in Nutrition, 14(1):22–29. Published 2022-12-16.\n\n## Authors\n\nLéa Ribet, Robin Dessalles, Corinne Lesens, Nele Brusselaers, Mickaël Durand-Dubief\n\n## Details\n\n- DOI: https://doi.org/10.1016/j.advnut.2022.10.003\n- PMID: 36811591 (https://pubmed.ncbi.nlm.nih.gov/36811591/)\n- PMCID: PMC10103004\n- License: https://creativecommons.org/licenses/by/4.0/\n\n---\n\n## Abstract\n\nFood fermentation using sourdough—i.e., consortia of lactic bacteria and yeasts—is increasingly considered among the public as a natural transformation yielding nutritional benefits; however, it is unclear whether its alleged properties are validated by science. The aim of this study was to systematically review the clinical evidence related to the effect of sourdough bread on health. Bibliographic searches were performed in 2 different databases (The Lens and PubMed) up to February 2022. Eligible studies were randomized controlled trials involving adults, healthy or not, given any type of sourdough bread compared with those given any type of yeast bread. A total of 573 articles were retrieved and investigated, of which 25 clinical trials met the inclusion criteria. The 25 clinical trials included …
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "Does sourdough bread provide clinically relevant health benefits?",
-      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/",
-      "text": "# Does sourdough bread provide clinically relevant health benefits?\n\nPMC10399781. Frontiers in Nutrition, 10:1230043. Published 2023-07-20.\n\n## Authors\n\nVera D’Amico, Michael Gänzle, Lisa Call, Benjamin Zwirzitz, Heinrich Grausgruber, Stefano D’Amico, Fred Brouns\n\n## Details\n\n- DOI: https://doi.org/10.3389/fnut.2023.1230043\n- PMID: 37545587 (https://pubmed.ncbi.nlm.nih.gov/37545587/)\n- PMCID: PMC10399781\n- License: https://creativecommons.org/licenses/by/4.0/\n\n---\n\n## Abstract\n\nDuring the last decade, scientific interest in and consumer attention to sourdough fermentation in bread making has increased. On the one hand, this technology may favorably impact product quality, including flavor and shelf-life of bakery products; on the other hand, some cereal components, especially in wheat and rye, which are known to cause adverse reactions in a small subset of the population, can be partially modified or degraded. The latter potentially reduces their harmful effects, but depends strongly on the composition of sourdough microbiota, processing conditions and the resulting acidification. Tolerability, nutritional composition, potential health effects and consumer acceptance of sourdough bread are often suggested to be superior compared…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "Frontiers | Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking: Evaluation of postbiotic-like components and health benefits",
-      "url": "https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full",
-      "text": "Frontiers | Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking: Evaluation of postbiotic-like components and health benefits\n\n## REVIEW article\n\nFront. Microbiol., 08 September 2022\n\n Sec. Food Microbiology\n\n### Editor & Reviewers\n\nEdited by\n\nG S\n\nGiuseppe Spano\n\nUniversity of Foggia, Italy\n\nReviewed by\n\nM F\n\nMariagiovanna Fragasso\n\nUniversity of Foggia, Italy\n\nM T\n\nMercedes Tamame\n\nOther, Spain\n\nFigures and Tables \n\n- Figure 1\n\nView in article \n- Table 1\n\nLactic acid bacteria (LAB) and yeasts found in different types of sourdough.\n\nView in article \n- Table 2\n\nHealth benefits and characteristics of the main postbiotic components.\n\nView in article \n- Table 3\n\nCompounds synthetized during sourdough fermentation and in the final bread.\n\nView in article \n- Table 4\n\nEvaluation of the benefits of sourdough bread in human health and disease.\n\nView in article \n\n## REVIEW article\n\nFront. Microbiol., 08 September 2022\n\n Sec. Food Microbiology\n\n# Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking: E…
-```
-
-</details>
-
-
-<details><summary>Response · 359 tokens out</summary>
-
-```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "sourdough fermentation phytate mineral absorption human randomized trial mineral bioavailability sourdough review clinical evidence phytate",
-    "num_results": 4
-  }
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "sourdough bread glycemic index meta-analysis no convincing evidence lower GI bread 2023 review clinical trials",
-    "num_results": 4
-  }
-}
-```
-
-</details>
-
-- `web_search` (MCP server) {"query":"sourdough fermentation phytate mineral absorption human randomized trial mineral bioavailability sourdough review clinical evidence phytate","num_results":4}
-  → ok: {"query":"sourdough fermentation phytate mineral absorption human randomized trial mineral bioavailability sourdough review clinical evidence phytate","results":[{"title":"Frontiers | Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and …
-- `web_search` (MCP server) {"query":"sourdough bread glycemic index meta-analysis no convincing evidence lower GI bread 2023 review clinical trials","num_results":4}
-  → ok: {"query":"sourdough bread glycemic index meta-analysis no convincing evidence lower GI bread 2023 review clinical trials","results":[{"title":"Does sourdough bread provide clinically relevant health benefits?","url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/","published":"2023-07-20","extra…
-
-**Step 6 · model** (5.5 s)
-
-<details><summary>Request: 11 tools + 2 message(s) · continues from resp_0eeb6d9… · 14529 tokens read</summary>
-
-```json
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "sourdough fermentation phytate mineral absorption human randomized trial mineral bioavailability sourdough review clinical evidence phytate",
-      "results": [
-        {
-          "title": "Frontiers | Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic review of intervention studies",
-          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.1778997/full",
-          "published": "2026-05-05",
-          "extract": "Frontiers | Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic review of intervention studies ## SYSTEMATIC REVIEW article Front. Nutr., 05 May 2026 Sec. Nutrition and Microbes ### Editor & Reviewers Edited by M J Maria João Fraqueza Reviewed by Dr. Dina Mostafa Mohammed Imane EL HOUSSNI Figures and Tables - Figure 1 View in article - Figure 2 View in article - Figure 3 View in article - Table 1 Acute postprandial bioavailability studies. View in article - Table 2 Long-term bioavailability studies. View in article ## SYSTEMATIC REVIEW article Front. Nutr., 05 May 2026 Sec. Nutrition and Microbes # Effects of sourdough- or regular-bread fermentation, and phytate reduction on iron bioavailability, absorption, and iron status in humans: a systematic revie…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "sourdough bread glycemic index meta-analysis no convincing evidence lower GI bread 2023 review clinical trials",
-      "results": [
-        {
-          "title": "Does sourdough bread provide clinically relevant health benefits?",
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/",
-          "published": "2023-07-20",
-          "extract": "# Does sourdough bread provide clinically relevant health benefits? Frontiers in Nutrition. Published: 2023-07-20. Review. 81 citations. ## Identifiers - DOI: https://doi.org/10.3389/fnut.2023.1230043 - PMID: 37545587 - PMCID: PMC10399781 ## Abstract During the last decade, scientific interest in and consumer attention to sourdough fermentation in bread making has increased. On the one hand, this technology may favorably impact product quality, including flavor and shelf-life of bakery products; on the other hand, some cereal components, especially in wheat and rye, which are known to cause adverse reactions in a small subset of the population, can be partially modified or degraded. The latter potentially reduces their harmful effects, but depends strongly on the composition of sourdough microbiota, processing conditions and the resulting acidification. Tolerability, nutritional com"
-        },
-        {
-          "title": "Consumption of sourdough bread and changes in the glycemic control and satiety: A systematic review: Critical Reviews i…
-```
-
-</details>
-
-
-<details><summary>Response · 633 tokens out</summary>
-
-```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
-{
-  "type": "call",
-  "name": "save_findings",
-  "content": {
-    "page_title": "Sourdough",
-    "page_url": "https://en.wikipedia.org/wiki/Sourdough",
-    "findings": [
+    "question": "Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?",
+    "page_title": "Founder Mode",
+    "page_url": "https://paulgraham.com/foundermode.html",
+    "page_side": "for",
+    "page_position": "Graham argues that conventional delegation can harm growing startups, while founders can run larger companies better by staying engaged beyond their direct reports and adjusting autonomy as the company matures.",
+    "arguments": [
+      "Conventional advice to hire good people and leave them alone can damage startups, so founders need an alternative to professional-manager mode.",
+      "Founders should engage directly across organizational levels, including through skip-level meetings, to spot problems and keep the company connected to its important work.",
+      "Founder-led companies still need delegation, but the boundaries of autonomy should be flexible and can vary as managers earn trust."
+    ],
+    "sources": [
       {
-        "claim": "Sourdough is a stable culture of lactic acid bacteria and yeast: yeasts and some bacteria leaven dough, while lactic acid bacteria acidify it and contribute sour flavor.",
-        "verdict": "supported",
-        "evidence": "A 2022 review describes sourdough as flour and water fermented by lactic acid bacteria and yeasts, with acidification mainly by bacteria and leavening by yeasts and heterofermentative bacteria. This supports the page’s core description of the organisms’ roles.",
+        "title": "The Founder Mode Tradeoff",
+        "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+        "side": "mixed",
+        "position": "Beck agrees that founders can have distinctive advantages, but argues that intervening broadly has organizational costs. He favors targeted involvement when a founder is especially well placed to notice dangerous interactions.",
+        "replies": [
+          {
+ …
+```
+
+</details>
+
+- **Waits for approval:** `save_debate`
+- `save_debate` (MCP server, approved by the user) {"question":"Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.…
+  → ok: {"saved":{"id":"D-1","question":"Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Founder Mode Tradeoff","url":"h…
+
+**Step 5 · model** (2.7 s)
+
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0f58090… · 13345 tokens read</summary>
+
+```json
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "saved": {
+        "id": "D-1",
+        "question": "Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?",
+        "page_title": "Founder Mode",
+        "page_url": "https://paulgraham.com/foundermode.html",
+        "page_side": "for",
         "sources": [
           {
-            "title": "Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking",
-            "url": "https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full"
+            "title": "The Founder Mode Tradeoff",
+            "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+            "side": "mixed"
+          },
+          {
+            "title": "Are You the Bottleneck in Your Organization?",
+            "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your",
+            "side": "against"
+          },
+          {
+            "title": "Founder Replacement and Startup Performance",
+            "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false",
+            "side": "against"
           }
-        ]
-      },
-      {
-        "claim": "Sourdough bread has a relatively low glycemic index compared with other types of bread.",
-        "verdict": "disputed",
-        "evidence": "A 2023 critical review reports that a meta-analysis found no convincing evidence that sourdough itself lowers bread GI or improves glucose homeostasis. A 2022 systematic review of 25 clinical trials likewise found no clear consensus, though some specific strains and fermentation conditions improved glycemic-response measures. The broad comparison on the page is …
-```
-
-</details>
-
-- **Waits for approval:** `save_findings`
-- `save_findings` (MCP server, approved by the user) {"page_title":"Sourdough","page_url":"https://en.wikipedia.org/wiki/Sourdough","findings":[{"claim":"Sourdough is a stable culture of lactic acid bacteria and yeast: yeasts and some bacteria leaven do…
-  → ok: {"saved":[{"id":"F-1","claim":"Sourdough is a stable culture of lactic acid bacteria and yeast: yeasts and some bacteria leaven dough, while lactic acid bacteria acidify it and contribute sour flavor."},{"id":"F-2","claim":"Sourdough bread has a relatively low glycemic index compared with other type…
-
-**Step 7 · model** (2.8 s)
-
-<details><summary>Request: 11 tools + 1 message(s) · continues from resp_0eeb6d9… · 15290 tokens read</summary>
-
-```json
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "saved": [
-        {
-          "id": "F-1",
-          "claim": "Sourdough is a stable culture of lactic acid bacteria and yeast: yeasts and some bacteria leaven dough, while lactic acid bacteria acidify it and contribute sour flavor."
-        },
-        {
-          "id": "F-2",
-          "claim": "Sourdough bread has a relatively low glycemic index compared with other types of bread."
-        },
-        {
-          "id": "F-3",
-          "claim": "Sourdough fermentation hydrolyzes phytates and thereby improves absorption of some minerals and vitamins."
-        }
-      ],
-      "already_saved": []
+        ],
+        "updated": "2026-12-30T11:03:00+00:00"
+      }
     }
   }
 }
@@ -517,27 +373,30 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 35 tokens out</summary>
+<details><summary>Response · 34 tokens out</summary>
 
 ```json
 {
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
   "type": "call",
-  "name": "show_dashboard",
+  "name": "show_debate",
   "content": {
-    "title": "Sourdough claim check",
-    "page_url": "https://en.wikipedia.org/wiki/Sourdough"
+    "debate_id": "D-1"
   }
 }
 ```
 
 </details>
 
-- `show_dashboard` (MCP server) {"title":"Sourdough claim check","page_url":"https://en.wikipedia.org/wiki/Sourdough"}
-  → ok: {"shown_to_user":true,"findings_shown":3}
+- `show_debate` (MCP server) {"debate_id":"D-1"}
+  → ok: {"shown_to_user":true,"showing":"D-1"}
 
-**Step 8 · model** (4.4 s)
+**Step 6 · model** (4.5 s)
 
-<details><summary>Request: 11 tools + 1 message(s) · continues from resp_0eeb6d9… · 15356 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0f58090… · 13411 tokens read</summary>
 
 ```json
 {
@@ -546,7 +405,7 @@ The `.json` file next to this one has every request and response in full (`steps
     "ok": true,
     "data": {
       "shown_to_user": true,
-      "findings_shown": 3
+      "showing": "D-1"
     }
   }
 }
@@ -555,7 +414,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 425 tokens out</summary>
+<details><summary>Response · 421 tokens out</summary>
 
 ```json
 {
@@ -566,57 +425,62 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Sourdough claim check",
+    "title": "Debate saved and shown",
     "sections": [
       {
-        "heading": "Results",
-        "body": "I checked three claims and saved all three findings to your library; the dashboard is now open.\n- **Microbes and fermentation — Supported.** Research backs the page’s description: lactic acid bacteria acidify sourdough, while yeasts and some bacteria help leaven it.\n- **Low glycemic index — Disputed.** Reviews find no convincing general evidence that sourdough itself lowers bread’s glycemic index; results depend on the bread and fermentation conditions.\n- **Phytates and nutrient absorption — Unclear.** Sourdough can reduce phytates and improve nutrient bioaccessibility, but whether that reliably improves absorption in people is not established."
+        "heading": "What’s in it",
+        "body": "I saved the debate to your library and opened it. It compares Graham’s case for founder-led, hands-on management with three counterpoints: Kent Beck’s caution about the costs of intervening too broadly, an HBR warning about micromanagement bottlenecks, and an academic study finding that founder replacement can improve performance in some ventures."
       },
       {
-        "heading": "Context",
-        "body": "The first claim is about fermentation biology; the other two are health-related claims, where laboratory findings do not always translate into proven human benefits."
+        "heading": "Important caveat",
+        "body": "The academic study examines replacing founders, not “founder mode” practices such as skip-level meetings. None of these sources directly tests whether Graham’s proposed approach works better overall."
       }
     ],
     "sources": [
       {
-        "title": "Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking",
-        "url": "https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full"
+        "title": "The Founder Mode Tradeoff",
+        "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff"
       },
       {
-        "title": "Does sourdough bread provide clinically relevant health benefits?",
-        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/"
+        "title": "Are You the Bottleneck in Your Organization?",
+        "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your"
       },
       {
- …
+        "title": "Founder Replacement and Startup Performance",
+        "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false"
+      }
+    ],
+    "from_page": true,
+    "follow_ups": [
+      "What are the strongest arguments for founder mode?",
+      "What does Kent Beck suggest founders sh…
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"Sourdough claim check","sections":[{"heading":"Results","body":"I checked three claims and saved all three findings to your library; the dashboard is now open.\n- **Microbes and fermentation…
+- `give_answer` (extension) {"title":"Debate saved and shown","sections":[{"heading":"What’s in it","body":"I saved the debate to your library and opened it. It compares Graham’s case for founder-led, hands-on management with th…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Sourdough claim check
+### Debate saved and shown
 
-**Results**
+**What’s in it**
 
-I checked three claims and saved all three findings to your library; the dashboard is now open.
-- **Microbes and fermentation — Supported.** Research backs the page’s description: lactic acid bacteria acidify sourdough, while yeasts and some bacteria help leaven it.
-- **Low glycemic index — Disputed.** Reviews find no convincing general evidence that sourdough itself lowers bread’s glycemic index; results depend on the bread and fermentation conditions.
-- **Phytates and nutrient absorption — Unclear.** Sourdough can reduce phytates and improve nutrient bioaccessibility, but whether that reliably improves absorption in people is not established.
+I saved the debate to your library and opened it. It compares Graham’s case for founder-led, hands-on management with three counterpoints: Kent Beck’s caution about the costs of intervening too broadly, an HBR warning about micromanagement bottlenecks, and an academic study finding that founder replacement can improve performance in some ventures.
 
-**Context**
+**Important caveat**
 
-The first claim is about fermentation biology; the other two are health-related claims, where laboratory findings do not always translate into proven human benefits.
+The academic study examines replacing founders, not “founder mode” practices such as skip-level meetings. None of these sources directly tests whether Graham’s proposed approach works better overall.
 
 Sources:
-- [Role of lactic acid bacteria and yeasts in sourdough fermentation during breadmaking](https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2022.969460/full)
-- [Does sourdough bread provide clinically relevant health benefits?](https://pmc.ncbi.nlm.nih.gov/articles/PMC10399781/)
-- [Nutritional benefits of sourdoughs: A systematic review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10103004/)
+- [The Founder Mode Tradeoff](https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff)
+- [Are You the Bottleneck in Your Organization?](https://hbr.org/2009/12/are-you-the-bottleneck-in-your)
+- [Founder Replacement and Startup Performance](https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false)
 
 Follow-ups:
-- Which sourdough health claims have the strongest human evidence?
-- Why does sourdough sometimes produce a lower glucose response?
-- How do fermentation time and flour type affect phytate breakdown?
+- What are the strongest arguments for founder mode?
+- What does Kent Beck suggest founders should do instead of intervening everywhere?
+- What did the founder-replacement study actually measure?
+- Which parts of Graham’s essay lack direct evidence?
 

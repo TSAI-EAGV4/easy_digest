@@ -3,7 +3,7 @@
 - Page: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching
 - Selected text: "stale-while-revalidate"
 - Question: Is this supported in all major browsers today?
-- Time: 9.7 s · model cost: $0.0012
+- Time: 9.9 s · model cost: $0.0013
 - Tools used: search_page, web_search, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.4 s)
+**Step 1 · model** (1.8 s)
 
-<details><summary>Request: system prompt + 11 tools + 1 message(s) · 4811 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6251 tokens read</summary>
 
 ```json
 {
@@ -36,7 +36,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 206 tokens out</summary>
+<details><summary>Response · 209 tokens out</summary>
 
 ```json
 {
@@ -55,7 +55,7 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "web_search",
   "content": {
-    "query": "Cache-Control stale-while-revalidate browser support MDN compatibility",
+    "query": "stale-while-revalidate Cache-Control browser compatibility MDN caniuse",
     "num_results": 4
   }
 }
@@ -65,12 +65,12 @@ The `.json` file next to this one has every request and response in full (`steps
 
 - `search_page` (extension) {"query":"stale-while-revalidate","max_results":5}
   → ok: {"page_title":"HTTP caching - HTTP | MDN","matches":[{"passage":"Stored HTTP responses have two states: fresh and stale. The fresh state usually indicates that the response is still valid and can be reused, while the stale state means that the cached response has already expired.","where":"about 14%…
-- `web_search` (MCP server) {"query":"Cache-Control stale-while-revalidate browser support MDN compatibility","num_results":4}
-  → ok: {"query":"Cache-Control stale-while-revalidate browser support MDN compatibility","results":[{"title":"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc","url":"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate","pub…
+- `web_search` (MCP server) {"query":"stale-while-revalidate Cache-Control browser compatibility MDN caniuse","num_results":4}
+  → ok: {"query":"stale-while-revalidate Cache-Control browser compatibility MDN caniuse","results":[{"title":"headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc","url":"https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate","pub…
 
-**Step 2 · model** (6.8 s)
+**Step 2 · model** (7.5 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXjc… · 7292 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXo8… · 8738 tokens read</summary>
 
 ```json
 {
@@ -103,7 +103,7 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "query": "Cache-Control stale-while-revalidate browser support MDN compatibility",
+      "query": "stale-while-revalidate Cache-Control browser compatibility MDN caniuse",
       "results": [
         {
           "title": "headers HTTP header: Cache-Control: stale-while-revalidate | Can I use... Support tables for HTML5, CSS3, etc",
@@ -121,7 +121,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 1334 tokens out</summary>
+<details><summary>Response · 1552 tokens out</summary>
 
 ```json
 {
@@ -136,24 +136,24 @@ The `.json` file next to this one has every request and response in full (`steps
     "sections": [
       {
         "heading": "Short answer",
-        "body": "Mostly yes, but not literally every browser. Caniuse lists the `stale-while-revalidate` Cache-Control directive as supported in current Chrome, Edge, Firefox and Safari. Its data marks Opera as not supported, which is probably out of date for a Chromium-based browser, so I could not confirm Opera either way."
+        "body": "Mostly yes, but not literally all. Current versions of Chrome, Edge, Firefox and Safari support the `stale-while-revalidate` Cache-Control directive. The main exception in the latest Can I use data is Opera 142, which is listed as not supported. Internet Explorer never supported it."
       },
       {
-        "heading": "Current versions (per Can I use)",
-        "body": "- **Chrome:** supported from 75 onward.\n- **Edge:** supported from 79 onward.\n- **Firefox:** supported from 68 onward.\n- **Safari:** supported from 14 onward.\n- **Opera:** listed as not supported, including version 142. This looks like a data lag, so check Opera directly.\n- **Internet Explorer:** not supported (6 to 11)."
+        "heading": "Support by browser",
+        "body": "- **Chrome:** supported from 75 onward, including 160 to 162 in the table.\n- **Edge:** supported from 79 onward.\n- **Firefox:** supported from 68 onward, including 163 to 165.\n- **Safari:** supported from 14 onward (Safari 14 to 27.2 in the table, plus 27.4 Technology Preview).\n- **Opera:** listed as not supported in 10 to 142.\n- **IE 6 to 11:** not supported."
       },
       {
-        "heading": "What the page says",
-        "body": "The MDN caching guide does not give a browser support table for this directive. Its search hits only cover the fresh and stale states and the `max-age` and `must-revalidate` directives. The 'Baseline: Widely available' badge on MDN's Cache-Control reference applies to the header as a whole, not to this one directive."
+        "heading": "What the MDN page says",
+        "body": "The page you are reading does not seem to describe this directive by name; my search of it found no match for the phrase. The MDN Cache-Control page shows \"Baseline: Widely available\", but that applies to the header as a whole (since July 2015), not to this individual directive. The Can I use data is the better guide here."
       },
       {
         "heading": "Caveats",
-        "body": "- Support here means the browser's own HTTP cache honours the directive. CDNs and proxies support it more widely,…
+        "body": "Support data changes often, and the Can I use snapshot I read has no clear date. Check the Can I use …
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"stale-while-revalidate browser support today","sections":[{"heading":"Short answer","body":"Mostly yes, but not literally every browser. Caniuse lists the `stale-while-revalidate` Cache-Cont…
+- `give_answer` (extension) {"title":"stale-while-revalidate browser support today","sections":[{"heading":"Short answer","body":"Mostly yes, but not literally all. Current versions of Chrome, Edge, Firefox and Safari support th…
   → ok: {"shown_to_user":true}
 
 ## Answer
@@ -162,34 +162,33 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Short answer**
 
-Mostly yes, but not literally every browser. Caniuse lists the `stale-while-revalidate` Cache-Control directive as supported in current Chrome, Edge, Firefox and Safari. Its data marks Opera as not supported, which is probably out of date for a Chromium-based browser, so I could not confirm Opera either way.
+Mostly yes, but not literally all. Current versions of Chrome, Edge, Firefox and Safari support the `stale-while-revalidate` Cache-Control directive. The main exception in the latest Can I use data is Opera 142, which is listed as not supported. Internet Explorer never supported it.
 
-**Current versions (per Can I use)**
+**Support by browser**
 
-- **Chrome:** supported from 75 onward.
+- **Chrome:** supported from 75 onward, including 160 to 162 in the table.
 - **Edge:** supported from 79 onward.
-- **Firefox:** supported from 68 onward.
-- **Safari:** supported from 14 onward.
-- **Opera:** listed as not supported, including version 142. This looks like a data lag, so check Opera directly.
-- **Internet Explorer:** not supported (6 to 11).
+- **Firefox:** supported from 68 onward, including 163 to 165.
+- **Safari:** supported from 14 onward (Safari 14 to 27.2 in the table, plus 27.4 Technology Preview).
+- **Opera:** listed as not supported in 10 to 142.
+- **IE 6 to 11:** not supported.
 
-**What the page says**
+**What the MDN page says**
 
-The MDN caching guide does not give a browser support table for this directive. Its search hits only cover the fresh and stale states and the `max-age` and `must-revalidate` directives. The 'Baseline: Widely available' badge on MDN's Cache-Control reference applies to the header as a whole, not to this one directive.
+The page you are reading does not seem to describe this directive by name; my search of it found no match for the phrase. The MDN Cache-Control page shows "Baseline: Widely available", but that applies to the header as a whole (since July 2015), not to this individual directive. The Can I use data is the better guide here.
 
 **Caveats**
 
-- Support here means the browser's own HTTP cache honours the directive. CDNs and proxies support it more widely, and MDN's browser-compat-data notes that `stale-if-error` has little browser support.
-- The Can I use table is a snapshot and was not checked against live browser releases.
+Support data changes often, and the Can I use snapshot I read has no clear date. Check the Can I use page before relying on it. Also, the directive is a response header that the browser's HTTP cache acts on, so the server or CDN must send it. CDNs support it more widely than browsers do, according to an MDN data discussion.
 
 Sources:
-- [headers HTTP header: Cache-Control: stale-while-revalidate | Can I use](https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate)
+- [Cache-Control: stale-while-revalidate | Can I use](https://caniuse.com/mdn-http_headers_cache-control_stale-while-revalidate)
 - [Keeping things fresh with stale-while-revalidate | web.dev](https://web.dev/articles/stale-while-revalidate)
-- [HTTP Cache-Control stale-while-revalidate is standard (mdn/browser-compat-data #26895)](https://github.com/mdn/browser-compat-data/pull/26895)
-- [Cache-Control header - HTTP | MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control)
+- [HTTP Cache-Control stale-while-revalidate is standard | mdn/browser-compat-data PR #26895](https://github.com/mdn/browser-compat-data/pull/26895)
+- [Cache-Control header | MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control)
 
 Follow-ups:
-- How do I set stale-while-revalidate alongside max-age in a response?
-- Does stale-while-revalidate also work with service worker caching or the Cache API?
-- What does stale-if-error do, and which browsers support it?
+- How do I set stale-while-revalidate alongside max-age on my server or CDN?
+- What does stale-if-error do, and is it supported by browsers?
+- How does a service worker with the Cache API compare to this directive?
 

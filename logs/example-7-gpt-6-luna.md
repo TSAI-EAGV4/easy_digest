@@ -1,10 +1,10 @@
 # gpt-6-luna · paulgraham.com
 
-- Page: https://paulgraham.com/greatwork.html
+- Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
-- Question: Save the key line about curiosity to my library as an unchecked note.
-- Time: 7.7 s · model cost: $0.0003
-- Tools used: search_page, save_findings, give_answer
+- Question: Delete this debate from my library.
+- Time: 7.6 s · model cost: $0.0002
+- Tools used: list_debates, delete_debate, give_answer
 
 ## Reasoning chain
 
@@ -12,21 +12,21 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.5 s)
+**Step 1 · model** (1.7 s)
 
-<details><summary>Request: system prompt + 11 tools + 1 message(s) · 2406 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3203 tokens read</summary>
 
 ```json
 {
   "type": "user",
   "content": {
-    "question": "Save the key line about curiosity to my library as an unchecked note.",
+    "question": "Delete this debate from my library.",
     "selected_text": "",
     "page": {
-      "title": "How to Do Great Work",
-      "url": "https://paulgraham.com/greatwork.html",
+      "title": "Founder Mode",
+      "url": "https://paulgraham.com/foundermode.html",
       "site": "paulgraham.com",
-      "words": 10536
+      "words": 1057
     },
     "server": "connected"
   }
@@ -36,27 +36,30 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 24 tokens out</summary>
+<details><summary>Response · 47 tokens out</summary>
 
 ```json
 {
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
   "type": "call",
-  "name": "search_page",
+  "name": "list_debates",
   "content": {
-    "query": "curiosity",
-    "max_results": 5
+    "page_url": "https://paulgraham.com/foundermode.html"
   }
 }
 ```
 
 </details>
 
-- `search_page` (extension) {"query":"curiosity","max_results":5}
-  → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
+- `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
+  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Founder Mode Trade…
 
-**Step 2 · model** (3.0 s)
+**Step 2 · model** (2.9 s)
 
-<details><summary>Request: 11 tools + 1 message(s) · continues from resp_014c1c3… · 2852 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0e14de2… · 3530 tokens read</summary>
 
 ```json
 {
@@ -64,69 +67,76 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "page_title": "How to Do Great Work",
-      "matches": [
+      "total": 1,
+      "debates": [
         {
-          "passage": "There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.",
-          "where": "about 4% into the page"
-        },
-        {
-          "passage": "The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.",
-          "where": "about 7% into the page"
-        },
-        {
-          "passage": "Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.",
-          "where": "about 41% into the page"
-        },
-        {
-          "passage": "But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you …
-```
-
-</details>
-
-
-<details><summary>Response · 153 tokens out</summary>
-
-```json
-{
-  "type": "call",
-  "name": "save_findings",
-  "content": {
-    "page_title": "How to Do Great Work",
-    "page_url": "https://paulgraham.com/greatwork.html",
-    "findings": [
-      {
-        "claim": "Curiosity can both motivate great work and help direct what to work on.",
-        "verdict": "unchecked",
-        "evidence": "The page says: “There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.” Saved as an unchecked note, not independently verified.",
-        "sources": [
-          {
-            "title": "How to Do Great Work",
-            "url": "https://paulgraham.com/greatwork.html"
-          }
-        ]
-      }
-    ]
+          "id": "D-1",
+          "question": "Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?",
+          "page_title": "Founder Mode",
+          "page_url": "https://paulgraham.com/foundermode.html",
+          "page_side": "for",
+          "sources": [
+            {
+              "title": "The Founder Mode Tradeoff",
+              "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+              "side": "mixed"
+            },
+            {
+              "title": "Are You the Bottleneck in Your Organization?",
+              "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your",
+              "side": "against"
+            },
+            {
+              "title": "Founder Replacement and Startup Performance",
+              "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false",
+              "side": "against"
+            },
+            {
+              "title": "Preparing for scaling: A study on founder role evolution",
+              "url": "https://doi.org/10.1016/j.jbusvent.2023.106315",
+              "side": "mixed"
+            }
+          ],
+          "updated": "2026-12-30T11:03:24+00:00"
+        }
+      ]
+    }
   }
 }
 ```
 
 </details>
 
-- `save_findings` (MCP server) {"page_title":"How to Do Great Work","page_url":"https://paulgraham.com/greatwork.html","findings":[{"claim":"Curiosity can both motivate great work and help direct what to work on.","verdict":"unchec…
-  → error: {"error":"Permission denied: this connection may only read the library. Nothing was changed. Do not try again. Tell the user to set Library access to Full in the EasyDigest settings.","hint":"Follow the advice in the error."}
 
-**Step 3 · model** (3.2 s)
+<details><summary>Response · 23 tokens out</summary>
 
-<details><summary>Request: 11 tools + 1 message(s) · continues from resp_014c1c3… · 3069 tokens read</summary>
+```json
+{
+  "type": "call",
+  "name": "delete_debate",
+  "content": {
+    "debate_id": "D-1"
+  }
+}
+```
+
+</details>
+
+- **Waits for approval:** `delete_debate`
+- `delete_debate` (MCP server, declined by the user) {"debate_id":"D-1"}
+  → error: {"error":"The user declined this change. Nothing was changed.","hint":"Do not try it again. Finish the rest, and say in the answer that this was not done."}
+
+**Step 3 · model** (3.0 s)
+
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0e14de2… · 3606 tokens read</summary>
 
 ```json
 {
   "type": "result",
   "content": {
     "ok": false,
-    "error": "Permission denied: this connection may only read the library. Nothing was changed. Do not try again. Tell the user to set Library access to Full in the EasyDigest settings.",
-    "hint": "Follow the advice in the error."
+    "error": "The user declined this change. Nothing was changed.",
+    "hint": "Do not try it again. Finish the rest, and say in the answer that this was not done."
   }
 }
 ```
@@ -134,26 +144,30 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 164 tokens out</summary>
+<details><summary>Response · 106 tokens out</summary>
 
 ```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
 {
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Couldn’t Save the Note",
+    "title": "Debate not deleted",
     "sections": [
       {
-        "heading": "Library access needed",
-        "body": "I found the key line: “There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.” Nothing was changed because this connection only has read access. Set **Library access** to **Full** in EasyDigest settings to save it."
+        "heading": "Nothing changed",
+        "body": "The deletion was declined, so the “Founder Mode” debate remains in your library."
       }
     ],
     "sources": [],
-    "from_page": true,
+    "from_page": false,
     "follow_ups": [
-      "Would you like the other key lines about curiosity?",
-      "What does Graham mean by curiosity as an “engine and rudder”?",
-      "How does the essay connect curiosity with originality?"
+      "Show me the debate",
+      "What arguments are in the debate?",
+      "Find another saved debate"
     ]
   }
 }
@@ -161,19 +175,19 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Couldn’t Save the Note","sections":[{"heading":"Library access needed","body":"I found the key line: “There's a kind of excited curiosity that's both the engine and the rudder of great work.…
+- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"Nothing changed","body":"The deletion was declined, so the “Founder Mode” debate remains in your library."}],"sources":[],"from_page":false,"follo…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Couldn’t Save the Note
+### Debate not deleted
 
-**Library access needed**
+**Nothing changed**
 
-I found the key line: “There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.” Nothing was changed because this connection only has read access. Set **Library access** to **Full** in EasyDigest settings to save it.
+The deletion was declined, so the “Founder Mode” debate remains in your library.
 
 Follow-ups:
-- Would you like the other key lines about curiosity?
-- What does Graham mean by curiosity as an “engine and rudder”?
-- How does the essay connect curiosity with originality?
+- Show me the debate
+- What arguments are in the debate?
+- Find another saved debate
 

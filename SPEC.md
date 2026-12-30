@@ -390,12 +390,12 @@ replies are replayed only to that provider) and is saved as `askModel`.
   since a different schema or effort misses the cache; other digest calls are never repeated and not cached.
 - The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
   (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, 3–4 `follow_ups`). Validation errors
-  go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 10 model calls;
+  go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 12 model calls;
   the last one is told to answer with what it has.
 - Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with
   arguments, result and timing).
 
-**Tools** (`search_page` and `list_page_links` in `src/background/tools.ts`; since Assignment 4 the web tools are on the MCP server, section 18). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
+**Tools** (`read_page`, `search_page` and `list_page_links` in `src/background/tools.ts`; since Assignment 4 the web tools are on the MCP server, section 18). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
 
 | Tool | Arguments | Result |
 |---|---|---|
@@ -476,27 +476,41 @@ where each PDF page or stretch of video starts in the text.
 **Tests.** Unit: `tests/unit/read.test.ts`. End-to-end: `tests/e2e/pdf.spec.ts` (digest, page numbers, Ask, local,
 scanned and locked files). YouTube depends on the live site, so it is in `scripts/sites-check.mjs` instead.
 
-## 18. The MCP server (assignment 4)
+## 18. Debates and the MCP server (assignment 4)
 
-**What.** `server/` is a FastMCP server with web tools, a research library (CRUD on one JSON file) and a Prefab
-dashboard. Ask connects to it at the start of every question, so its tools always match what is running.
+**What.** An article gives one point of view; a debate sets it against other sources. The "See the other side" card in Ask
+(Top 3 or Top 5) sends one visible prompt that uses the web, the library file and the Prefab screen. `server/` is a
+FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. Ask connects to it at the start of
+every question, so its tools always match what is running.
+
+**A debate.** A yes-or-no question; the article's side, view and 1-5 arguments; 1-8 sources, each with a side, a view and
+replies to arguments (`agrees`, `partly`, `disagrees`, a reason and a quote); and three short texts: common ground, still
+disputed, left out. One debate per article. IDs (`D-1`) are never reused.
+
+**Quotes.** `read_url` remembers the text of a page. Before a debate is saved or a source added, every quote must be in its
+page's text; only case, punctuation, spacing and markup may differ. A page not read before is read first.
 
 **Protocol.** Streamable HTTP on `127.0.0.1:8765/mcp`, protocol `2026-07-28` (stateless: `tools/list`, then
-`tools/call`). The client is `src/background/mcp.ts`, about 120 lines without a library. `python server/main.py --stdio`
+`tools/call`). The client is `src/background/mcp.ts`, written without a library. `python server/main.py --stdio`
 serves the same tools to other MCP hosts.
 
 **Access.** Two random tokens in `server/data/tokens.json` (owner-only, git-ignored): `full` and `read`. The build puts
-them in the background worker; the Library access setting picks one. The server gives write tools only to `full` and
+them in the background worker; the Library access setting picks one. The server lets only `full` change anything and
 answers a read-only caller with an explanation. Requests with a website's `Origin` get 403; extensions are allowed.
 
-**Approval.** A server tool runs without asking only if it says `readOnlyHint: true`. For any other the loop emits an
-`approval` step (with the current finding for update and delete) and waits for `decide` on the `ask` port. The worker is
-kept awake while it waits. Declining returns an error result to the model; Stop aborts the loop, so nothing is sent.
+**Approval.** A server tool runs without asking only if it says `readOnlyHint: true`. For any other the loop first calls
+`preview_change`, a read-only tool that runs the change with writing turned off. If that fails, the model gets the error and
+the user isn't asked. Otherwise the loop emits an `approval` step (with the current debate for update and delete) and waits for
+`decide` on the `ask` port. The worker is kept awake while it waits. Declining returns an error result to the model; Stop
+aborts the loop, so nothing is sent.
+
+**Schemas.** Tools without optional fields are sent as strict to both providers, so `save_debate` calls always have the right
+shape. Making every tool strict is too much for Claude ("compiled grammar is too large").
 
 **Results.** A failed read says the server isn't answering. A failed change says it may or may not have been made, and
-tells the model to look before repeating it. `show_dashboard` returns the Prefab view to MCP hosts, and in `_meta` the
+tells the model to look before repeating it. `show_debate` returns the Prefab view to MCP hosts, and in `_meta` the
 address of the same page; the extension opens only addresses of its own server.
 
-**Tests.** `server/test_contract.py` (33, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
-`tests/e2e/mcp.spec.ts` (both models: the one prompt, declining, read-only, waiting 40 s with the panel closed, Stop,
-off, hidden instructions on a page).
+**Tests.** `server/test_contract.py` (45, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
+`tests/e2e/mcp.spec.ts` (both models: the debate button, declining, deleting, hidden instructions on a page; and read-only,
+waiting 40 s with the panel closed, Stop, off).
