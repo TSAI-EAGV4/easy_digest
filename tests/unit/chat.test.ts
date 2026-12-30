@@ -58,7 +58,7 @@ describe('Chat', () => {
   it('passes on a decision once and remembers it', () => {
     const { chat, decide, stream } = setup();
     chat.ask('q', '', page, []);
-    stream().onStep({ type: 'approval', step: 1, id: 'c1', name: 'delete_finding', args: {} });
+    stream().onStep({ type: 'approval', step: 1, id: 'c1', name: 'delete_debate', args: {} });
     chat.decide('c1', false);
     expect(decide).toHaveBeenCalledWith('c1', false);
     expect(chat.state.turns[0].steps[0]).toMatchObject({ approved: false });

@@ -6,6 +6,8 @@ import type { ToolSpec } from './llm/types';
 import type { ToolOutput } from './tools';
 
 export const MCP_URL = 'http://127.0.0.1:8765/mcp';
+/** For this client only: the model never sees it. */
+const PREVIEW = 'preview_change';
 const VERSION = '2026-07-28';
 const LIST_MS = 5_000;
 /** Longer than the server's own limit for a web request. */
@@ -20,6 +22,8 @@ export interface Server {
   tools: ServerTool[];
   /** `open`: a page of the server to show to the user. */
   call(name: string, args: unknown): Promise<{ out: ToolOutput; open?: string }>;
+  /** Checks a change completely without making it. The data is `{before}`: the debate as it is now. */
+  preview(name: string, args: unknown): Promise<ToolOutput>;
 }
 
 /** Not connected: why, and what the user can do about it. */
@@ -81,13 +85,17 @@ export async function connect(access: LibraryAccess, tokens: { full: string; rea
       name: t.name,
       description: t.description ?? '',
       schema: t.inputSchema,
-      strict: false,
+      strict: Object.keys(t.inputSchema.properties ?? {}).every((p) => t.inputSchema.required?.includes(p)),
       readOnly: t.annotations?.readOnlyHint === true,
     }));
   } catch (e) {
     return { problem: e instanceof HttpError && e.status === 401 ? BAD_TOKEN : NOT_RUNNING };
   }
-  return { tools, call: (name, args) => call(token, tools.find((t) => t.name === name)!, args) };
+  return {
+    tools: tools.filter((t) => t.name !== PREVIEW),
+    call: (name, args) => call(token, tools.find((t) => t.name === name)!, args),
+    preview: async (tool, args) => (await call(token, { name: PREVIEW, description: '', schema: {}, readOnly: true }, { tool, arguments: args })).out,
+  };
 }
 
 async function call(token: string, tool: ServerTool, args: unknown): Promise<{ out: ToolOutput; open?: string }> {
@@ -100,7 +108,7 @@ async function call(token: string, tool: ServerTool, args: unknown): Promise<{ o
     // A change may have been made before the connection broke, so it is never simply repeated.
     return tool.readOnly
       ? bad('The EasyDigest server is not answering.', 'Answer with what you have, and tell the user to start it with "npm run server".')
-      : bad('The EasyDigest server did not confirm the change, so it may or may not have been made.', 'Do not repeat it. Check with list_findings, or tell the user to check.');
+      : bad('The EasyDigest server did not confirm the change, so it may or may not have been made.', 'Do not repeat it. Check with list_debates, or tell the user to check.');
   }
   const { result, error } = reply;
   if (!result) return bad(error?.message ?? 'The server sent no result.', 'Try a different call, or answer with what you have.');

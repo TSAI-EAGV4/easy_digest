@@ -1,4 +1,7 @@
-"""The research library: findings in one JSON file on this computer.
+"""The debate library: saved debates in one JSON file on this computer.
+
+A debate sets the article the user is reading against other sources: one question, the
+article's arguments, and what every source replies to them.
 
 Knows nothing about MCP or models. Every change reads the file, checks it and replaces it
 in one move, so a crash can't leave half a file. A damaged file is never overwritten.
@@ -7,14 +10,18 @@ in one move, so a crash can't leave half a file. A damaged file is never overwri
 import json
 import os
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-Verdict = Literal["supported", "disputed", "unclear", "unchecked"]
-VERDICTS: tuple[Verdict, ...] = ("supported", "disputed", "unclear", "unchecked")
+Side = Literal["for", "against", "mixed"]
+SIDES: tuple[Side, ...] = ("for", "mixed", "against")
+Stance = Literal["agrees", "partly", "disagrees"]
+STANCES: tuple[Stance, ...] = ("agrees", "partly", "disagrees")
 
 
 def _web_url(url: str) -> str:
@@ -31,60 +38,95 @@ WebUrl = Annotated[str, _text(8, 2000), AfterValidator(_web_url)]
 # The page being read may also be a local PDF (file:///...).
 PageUrl = Annotated[str, _text(1, 2000)]
 Title = Annotated[str, _text(1, 300)]
-Claim = Annotated[str, _text(5, 500)]
-Evidence = Annotated[str, _text(5, 2000)]
+Question = Annotated[str, _text(8, 200)]
+Point = Annotated[str, _text(5, 400)]
+Note = Annotated[str, _text(3, 800)]
 
 
-class Source(BaseModel):
+class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class Reply(Strict):
+    """What a source says about one of the article's arguments."""
+
+    argument: Annotated[int, Field(ge=1, le=5, description="Number of the article's argument, starting at 1.")]
+    stance: Stance
+    reason: Annotated[Point, Field(description="Why, in one or two plain sentences.")]
+    quote: Annotated[str, _text(15, 400), Field(description="A short passage copied exactly from the source's text as read_url returned it. The server checks it.")]
+
+
+class Source(Strict):
+    """Another voice in the debate."""
+
     title: Title
-    url: WebUrl
+    url: Annotated[WebUrl, Field(description="A page you read with read_url.")]
+    side: Annotated[Side, Field(description="This source's answer to the question.")]
+    position: Annotated[Point, Field(description="Its view in one or two sentences.")]
+    replies: Annotated[list[Reply], Field(min_length=1, max_length=5, description="Only the arguments this source really speaks to.")]
 
 
-class NewFinding(BaseModel):
-    """One claim and what was found out about it."""
+class NewDebate(Strict):
+    question: Question
+    page_title: Title
+    page_url: PageUrl
+    page_side: Side
+    page_position: Point
+    arguments: Annotated[list[Point], Field(min_length=1, max_length=5)]
+    sources: Annotated[list[Source], Field(min_length=1, max_length=8)]
+    common_ground: Note
+    still_disputed: Note
+    left_out: Note
 
-    model_config = ConfigDict(extra="forbid")
-    claim: Annotated[Claim, Field(description="The claim in one sentence, 5-500 characters.")]
-    verdict: Annotated[
-        Verdict,
-        Field(description="supported or disputed (both need at least one source), unclear (checked, sources don't settle it) or unchecked (a plain note)."),
-    ]
-    evidence: Annotated[Evidence, Field(description="Why this verdict: what the sources say, 1-4 sentences.")]
-    sources: Annotated[list[Source], Field(max_length=8, description="Web pages that back the verdict. Empty for a plain note.")] = []
 
-
-class Finding(NewFinding):
+class Debate(NewDebate):
     id: str
-    page_title: str
-    page_url: str
     created: str
     updated: str
 
 
 class Library(BaseModel):
     next_id: int = 1
-    findings: list[Finding] = []
+    debates: list[Debate] = []
 
 
 class LibraryError(Exception):
     """Something the caller can act on; the message says what to do next."""
 
 
+_preview: ContextVar[bool] = ContextVar("preview", default=False)
+
+
+@contextmanager
+def preview():
+    """Inside this block every change is checked and worked out, but not written."""
+    token = _preview.set(True)
+    try:
+        yield
+    finally:
+        _preview.reset(token)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _same(claim: str) -> str:
-    """Two claims are the same if only case, spacing or the final full stop differ."""
-    return " ".join(claim.casefold().split()).rstrip(".")
+def same_page(url: str) -> str:
+    """Two addresses are the same page if only the #part or a last slash differ."""
+    return url.split("#")[0].rstrip("/")
 
 
-def _check(f: NewFinding) -> None:
-    if f.verdict in ("supported", "disputed") and not f.sources:
-        raise LibraryError(
-            f'Nothing was saved: "{f.claim[:80]}" is marked {f.verdict} but has no source. Add at least one source, or use the verdict unclear or unchecked.'
-        )
+def check(d: NewDebate) -> None:
+    seen = {same_page(d.page_url)}
+    for s in d.sources:
+        if same_page(s.url) in seen:
+            raise LibraryError(f"{s.url} is in this debate more than once, or is the article itself. Every source must be a different page. Nothing was changed.")
+        seen.add(same_page(s.url))
+        numbers = [r.argument for r in s.replies]
+        if max(numbers) > len(d.arguments) or len(set(numbers)) < len(numbers):
+            raise LibraryError(
+                f'The replies of "{s.title[:60]}" don\'t fit: the article has {len(d.arguments)} argument(s), and each gets at most one reply per source. Nothing was changed.'
+            )
 
 
 class Store:
@@ -108,6 +150,8 @@ class Store:
             raise LibraryError(f"The library file {self.path} can't be read ({e.strerror}). Do not try again. Tell the user.") from e
 
     def _write(self, lib: Library) -> None:
+        if _preview.get():
+            return
         temp = self.path.with_suffix(".tmp")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -117,71 +161,68 @@ class Store:
             raise LibraryError(f"The library file {self.path} can't be written ({e.strerror}). Nothing was changed. Tell the user.") from e
 
     @staticmethod
-    def _find(lib: Library, finding_id: str) -> Finding:
-        for f in lib.findings:
-            if f.id == finding_id:
-                return f
-        raise LibraryError(f"There is no finding {finding_id}. Call list_findings to see the valid ids.")
+    def _find(lib: Library, debate_id: str) -> Debate:
+        for d in lib.debates:
+            if d.id == debate_id:
+                return d
+        raise LibraryError(f"There is no debate {debate_id}. Call list_debates to see the valid ids.")
 
     # ---------- create, read, update, delete ----------
 
-    def add(self, page_title: str, page_url: str, new: list[NewFinding]) -> tuple[list[Finding], list[Finding]]:
-        """Saves all or none. Returns what was saved, and what the library already had."""
-        for f in new:
-            _check(f)
+    def add(self, new: NewDebate) -> Debate:
+        check(new)
         with self._lock:
             lib = self.load()
-            known = {(f.page_url, _same(f.claim)): f for f in lib.findings}
-            saved: list[Finding] = []
-            already: list[Finding] = []
-            for f in new:
-                key = (page_url, _same(f.claim))
-                if key in known:
-                    already.append(known[key])
-                    continue
-                now = _now()
-                finding = Finding(**f.model_dump(), id=f"F-{lib.next_id}", page_title=page_title, page_url=page_url, created=now, updated=now)
-                lib.next_id += 1  # ids are never used twice, even after a delete
-                lib.findings.append(finding)
-                known[key] = finding
-                saved.append(finding)
-            if saved:
-                self._write(lib)
-        return saved, already
+            for d in lib.debates:
+                if same_page(d.page_url) == same_page(new.page_url):
+                    raise LibraryError(
+                        f'This page already has a saved debate, {d.id}: "{d.question}". Nothing was changed. '
+                        "Show it with show_debate, or add new sources to it with update_debate."
+                    )
+            now = _now()
+            debate = Debate(**new.model_dump(), id=f"D-{lib.next_id}", created=now, updated=now)
+            lib.next_id += 1  # ids are never used twice, even after a delete
+            lib.debates.append(debate)
+            self._write(lib)
+        return debate
 
-    def search(self, query: str = "", verdict: Verdict | None = None, page_url: str | None = None) -> list[Finding]:
+    def search(self, query: str = "", page_url: str | None = None) -> list[Debate]:
         """Newest first. Every word of the query must appear."""
         words = query.casefold().split()
         hits = [
-            f
-            for f in self.load().findings
-            if (verdict is None or f.verdict == verdict)
-            and (not page_url or f.page_url == page_url)
-            and all(w in f"{f.claim} {f.evidence} {f.page_title}".casefold() for w in words)
+            d
+            for d in self.load().debates
+            if (not page_url or same_page(d.page_url) == same_page(page_url))
+            and all(w in f"{d.question} {d.page_title} {' '.join(d.arguments)} {' '.join(s.title for s in d.sources)}".casefold() for w in words)
         ]
         return hits[::-1]
 
-    def get(self, finding_id: str) -> Finding:
-        return self._find(self.load(), finding_id)
+    def get(self, debate_id: str) -> Debate:
+        return self._find(self.load(), debate_id)
 
-    def update(self, finding_id: str, changes: dict) -> Finding:
-        if not changes:
-            raise LibraryError("Nothing to change. Pass at least one of claim, verdict, evidence or sources.")
+    def update(self, debate_id: str, add: list[Source], remove: list[str], changes: dict) -> Debate:
+        if not (add or remove or changes):
+            raise LibraryError("Nothing to change. Pass add_sources, remove_urls or a new text.")
         with self._lock:
             lib = self.load()
-            old = self._find(lib, finding_id)
-            new = Finding.model_validate({**old.model_dump(), **changes, "updated": _now()})
-            _check(new)
-            if any(f is not old and f.page_url == old.page_url and _same(f.claim) == _same(new.claim) for f in lib.findings):
-                raise LibraryError("Another finding from this page already makes that claim. Update or delete that one instead.")
-            lib.findings[lib.findings.index(old)] = new
+            old = self._find(lib, debate_id)
+            gone = {same_page(u) for u in remove}
+            missing = gone - {same_page(s.url) for s in old.sources}
+            if missing:
+                raise LibraryError(f"{debate_id} has no source {sorted(missing)[0]}. Nothing was changed. Call get_debate to see its sources.")
+            sources = [s for s in old.sources if same_page(s.url) not in gone] + add
+            if not 1 <= len(sources) <= 8:
+                raise LibraryError(f"A debate has 1 to 8 sources; this would make {len(sources)}. Nothing was changed. Add or remove others in the same call, or use delete_debate.")
+            new = Debate.model_validate({**old.model_dump(), "sources": [s.model_dump() for s in sources], **changes, "updated": _now()})
+            check(new)
+            lib.debates[lib.debates.index(old)] = new
             self._write(lib)
         return new
 
-    def delete(self, finding_id: str) -> Finding:
+    def delete(self, debate_id: str) -> Debate:
         with self._lock:
             lib = self.load()
-            old = self._find(lib, finding_id)
-            lib.findings.remove(old)
+            old = self._find(lib, debate_id)
+            lib.debates.remove(old)
             self._write(lib)
         return old

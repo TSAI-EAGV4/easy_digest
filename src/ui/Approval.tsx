@@ -1,17 +1,16 @@
-// The card that asks the user before the agent changes something in the research library.
-// It shows exactly what the tool call will do, from the call's own arguments.
+// The card that asks the user before the agent changes the library of debates. The server has
+// already checked the change; the card shows what it will do, from the call's own arguments.
 
 import type { ComponentChildren } from 'preact';
 import type { AskStep } from '../shared/types';
 
 export type ApprovalStep = Extract<AskStep, { type: 'approval' }>;
 
-interface FindingLike {
-  id?: string;
-  claim?: string;
-  verdict?: string;
-  evidence?: string;
-  sources?: Array<{ title?: string; url?: string }>;
+interface SourceLike {
+  title: string;
+  url: string;
+  side: string;
+  position: string;
 }
 
 /** The tool call that waits for the user, if there is one. */
@@ -19,42 +18,80 @@ export function pendingApproval(steps: AskStep[]): ApprovalStep | undefined {
   return steps.find((s): s is ApprovalStep => s.type === 'approval' && s.approved === undefined);
 }
 
-const FIELDS = ['claim', 'verdict', 'evidence', 'sources'] as const;
-const list = (v: unknown): FindingLike[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
-const text = (v: unknown): string => (Array.isArray(v) ? list(v).map((s: any) => s.url).join(', ') || 'none' : String(v ?? ''));
+const SIDES: Record<string, string> = { for: 'For', against: 'Against', mixed: 'It depends' };
+const TEXTS: Record<string, string> = { common_ground: 'What they agree on', still_disputed: 'Still disputed', left_out: 'What the article leaves out' };
+const host = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url);
+const plural = (n: number) => `${n} source${n === 1 ? '' : 's'}`;
+
+function Voice({ side, position, children }: { side: string; position: string; children: ComponentChildren }) {
+  return (
+    <li>
+      <span class={`ed-side is-${side}`}>{SIDES[side] ?? side}</span> {children}
+      <small>{position}</small>
+    </li>
+  );
+}
+
+const Voices = ({ sources }: { sources: SourceLike[] }) => (
+  <>
+    {sources.map((s) => (
+      <Voice key={s.url} side={s.side} position={s.position}>
+        <a href={s.url} target="_blank" rel="noopener noreferrer">
+          {s.title}
+        </a>{' '}
+        ({host(s.url)})
+      </Voice>
+    ))}
+  </>
+);
 
 /** What the call will do: a headline and the details. */
 function describe({ name, args, before }: ApprovalStep): [string, ComponentChildren] {
-  const a = (args ?? {}) as any;
-  const old = (before ?? {}) as FindingLike;
-  if (name === 'save_findings') {
-    const items = list(a.findings);
+  const a = args as any;
+  const old = before as { question: string; sources: SourceLike[] } | undefined;
+  if (name === 'save_debate') {
     return [
-      `Save ${items.length} finding${items.length === 1 ? '' : 's'} to your library?`,
-      <ul>
-        {items.map((f, i) => (
-          <li key={i}>
-            <span class={`ed-verdict is-${f.verdict}`}>{text(f.verdict)}</span> {text(f.claim)}
-            <small>
-              {text(f.evidence)} ({list(f.sources).length} source{list(f.sources).length === 1 ? '' : 's'})
-            </small>
-          </li>
-        ))}
-      </ul>,
+      'Save this debate?',
+      <>
+        <blockquote>{a.question}</blockquote>
+        <ul>
+          <Voice side={a.page_side} position={a.page_position}>
+            <b>Your article</b>
+          </Voice>
+          <Voices sources={a.sources} />
+        </ul>
+      </>,
     ];
   }
-  if (name === 'delete_finding') return [`Delete ${text(a.finding_id)} for good?`, <blockquote>{text(old.claim)}</blockquote>];
-  if (name === 'update_finding') {
+  if (name === 'delete_debate' && old) {
+    return [`Delete debate ${a.debate_id} for good?`, <blockquote>{`${old.question} (${plural(old.sources.length)})`}</blockquote>];
+  }
+  if (name === 'update_debate' && old) {
+    const removed = (a.remove_urls ?? []) as string[];
     return [
-      `Change ${text(a.finding_id)}?`,
+      `Change debate ${a.debate_id}?`,
       <>
-        <blockquote>{text(old.claim)}</blockquote>
+        <blockquote>{old.question}</blockquote>
         <ul>
-          {FIELDS.filter((k) => a[k] != null).map((k) => (
-            <li key={k}>
-              <b>{k}</b>: <s>{text(old[k])}</s> → {text(a[k])}
+          {removed.map((url) => (
+            <li key={url}>
+              <b>Remove</b> <s>{old.sources.find((s) => s.url === url)?.title ?? url}</s>
             </li>
           ))}
+          {a.add_sources?.length > 0 && (
+            <li>
+              <b>Add {plural(a.add_sources.length)}</b>
+            </li>
+          )}
+          <Voices sources={a.add_sources ?? []} />
+          {Object.keys(TEXTS)
+            .filter((k) => a[k])
+            .map((k) => (
+              <li key={k}>
+                <b>New text: {TEXTS[k]}</b>
+                <small>{a[k]}</small>
+              </li>
+            ))}
         </ul>
       </>,
     ];

@@ -103,7 +103,7 @@ describe('agent loop (OpenAI)', () => {
       ['function_call_output'],
     ]);
     // OpenAI doesn't keep the tools, so they go with every request.
-    expect(bodies.every((b) => b.store && b.tools.length === 3)).toBe(true);
+    expect(bodies.every((b) => b.store && b.tools.length === 4)).toBe(true);
     expect(steps.filter((s) => s.type === 'model').map((s) => !!s.error)).toEqual([false, true, false, false]);
   });
 
@@ -138,7 +138,7 @@ describe('agent loop (OpenAI)', () => {
     const q = JSON.parse(bodies[0].input[1].content);
     expect(q).toMatchObject({ question: 'What is in a starter?', selected_text: 'starter', page: { title: 'Sourdough' } });
     expect(bodies[0].reasoning).toEqual({ effort: 'medium' });
-    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'give_answer']);
+    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['read_page', 'search_page', 'list_page_links', 'give_answer']);
     // Turn 2 carries everything so far: the reasoning item replayed, the call and its JSON result.
     const t2 = bodies[1].input;
     expect(t2.find((i: any) => i.type === 'reasoning')).toMatchObject({ encrypted_content: 'xyz' });
@@ -177,7 +177,7 @@ describe('agent loop (OpenAI)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => openaiReply([call(`c${Math.random()}`, 'search_page', { query: 'nothing here', max_results: 2 })])));
     const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error.message).toMatch(/No answer after 10 steps.*No passage/);
+    if (!r.ok) expect(r.error.message).toMatch(/No answer after 12 steps.*No passage/);
   });
 });
 

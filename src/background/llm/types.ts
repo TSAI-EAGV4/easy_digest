@@ -13,7 +13,7 @@ export interface ToolSpec {
   name: string;
   description: string;
   schema: object;
-  /** False if the schema has optional fields, as those of the MCP server do. */
+  /** The provider guarantees that calls fit the schema. Not possible with optional fields. Default true. */
   strict?: boolean;
 }
 

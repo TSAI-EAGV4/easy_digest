@@ -13,23 +13,44 @@ import pytest
 from fastmcp import Client
 from starlette.testclient import TestClient
 
-import dashboard
 import main
+import screen
 import web
-from library import Library, NewFinding, Store
+from library import Library, NewDebate, Store
 
-PAGE = {"page_title": "Sourdough", "page_url": "https://example.com/bread"}
-SOURCE = {"title": "A study", "url": "https://example.org/study"}
+STUDY = "https://example.org/study"
+TEXTS = {
+    STUDY: "We followed 1,600 staff for six months. Hybrid work had **no effect** on\nperformance grades, but [fewer people](https://x.org) quit.",
+    "https://example.net/office": "Offices are where junior staff learn. It’s hard to teach over video, managers told us.",
+}
 
 
-def finding(claim="Sourdough bread is older than baker's yeast.", **over):
-    return {"claim": claim, "verdict": "supported", "evidence": "Two studies say so.", "sources": [SOURCE], **over}
+def reply(argument=1, quote="Hybrid work had no effect on performance grades", **over):
+    return {"argument": argument, "stance": "disagrees", "reason": "Grades stayed the same.", "quote": quote, **over}
+
+
+def source(url=STUDY, **over):
+    return {"title": "A study", "url": url, "side": "mixed", "position": "It changes who quits, not how well they work.", "replies": [reply()], **over}
+
+
+OFFICE = source("https://example.net/office", title="The office", side="against", replies=[reply(2, "It's hard to teach over video")])
+
+
+def debate(**over):
+    return {
+        "question": "Does remote work make people more productive?", "page_title": "Why remote wins", "page_url": "https://example.com/remote",
+        "page_side": "for", "page_position": "People get more done at home.", "arguments": ["Fewer interruptions at home.", "Less commuting."],
+        "sources": [source()], "common_ground": "Commuting costs time.", "still_disputed": "Whether output rises.", "left_out": "Junior staff.", **over,
+    }
 
 
 @pytest.fixture(autouse=True)
 def store(tmp_path, monkeypatch):
     s = Store(tmp_path / "library.json")
     monkeypatch.setattr(main, "store", s)
+    pages = {u: {"title": "", "url": u, "text": t, "truncated": False} for u, t in TEXTS.items()}
+    monkeypatch.setattr(web, "_pages", pages)  # as if read_url had read them
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
     return s
 
 
@@ -70,66 +91,113 @@ def test_tool_names_and_arguments_do_not_change():
     assert {n: set(t["inputSchema"].get("required", [])) for n, t in found.items()} == {
         "web_search": {"query"},
         "read_url": {"url"},
-        "save_findings": {"page_title", "page_url", "findings"},
-        "list_findings": set(),
-        "get_finding": {"finding_id"},
-        "update_finding": {"finding_id"},
-        "delete_finding": {"finding_id"},
-        "show_dashboard": set(),
+        "save_debate": set(debate()),
+        "list_debates": set(),
+        "get_debate": {"debate_id"},
+        "update_debate": {"debate_id"},
+        "delete_debate": {"debate_id"},
+        "preview_change": {"tool", "arguments"},
+        "show_debate": set(),
     }
-    item = found["save_findings"]["inputSchema"]["properties"]["findings"]["items"]
-    assert item["properties"]["verdict"]["enum"] == ["supported", "disputed", "unclear", "unchecked"]
 
 
 def test_every_tool_that_changes_data_says_so():
     # The extension asks for approval for every tool that isn't marked read-only.
     changes = {n for n, t in tools().items() if not t["annotations"]["readOnlyHint"]}
-    assert changes == {"save_findings", "update_finding", "delete_finding"}
+    assert changes == {"save_debate", "update_debate", "delete_debate"}
 
 
 # ---------- 2. The file: create, read, update, delete ----------
 
 
 def test_create_read_update_delete(store):
-    assert ok("save_findings", **PAGE, findings=[finding(), finding("Rye rises faster than wheat.", verdict="unclear", sources=[])])["saved"][1]["id"] == "F-2"
-    assert ok("get_finding", finding_id="F-1")["sources"] == [SOURCE]
-    assert [f["id"] for f in ok("list_findings")["findings"]] == ["F-2", "F-1"]
-    assert ok("list_findings", query="RYE wheat")["total"] == 1
-    assert ok("update_finding", finding_id="F-1", verdict="disputed")["evidence"] == "Two studies say so."
-    assert ok("list_findings", verdict="disputed")["total"] == 1
-    assert ok("delete_finding", finding_id="F-2")["deleted"]["claim"] == "Rye rises faster than wheat."
+    assert ok("save_debate", **debate())["saved"]["id"] == "D-1"
+    assert ok("get_debate", debate_id="D-1")["arguments"][1] == {"number": 2, "text": "Less commuting."}
+    assert ok("list_debates", query="REMOTE productive")["total"] == 1
+    assert ok("list_debates", page_url="https://example.com/remote/#top")["total"] == 1
+    changed = ok("update_debate", debate_id="D-1", add_sources=[OFFICE], remove_urls=[STUDY], left_out="Teaching.")["updated"]
+    assert [s["title"] for s in changed["sources"]] == ["The office"]
+    full = ok("get_debate", debate_id="D-1")
+    assert full["left_out"] == "Teaching." and full["common_ground"] == "Commuting costs time."
+    assert ok("delete_debate", debate_id="D-1")["deleted"]["id"] == "D-1"
     # An id is never used again.
-    assert ok("save_findings", **PAGE, findings=[finding("Something else is true.")])["saved"][0]["id"] == "F-3"
-    assert len(json.loads(store.path.read_text())["findings"]) == 2
+    assert ok("save_debate", **debate())["saved"]["id"] == "D-2"
+    assert len(json.loads(store.path.read_text())["debates"]) == 1
 
 
-def test_saving_the_same_claim_twice_keeps_one():
-    ok("save_findings", **PAGE, findings=[finding()])
-    again = ok("save_findings", **PAGE, findings=[finding("  sourdough bread is OLDER than baker's yeast"), finding("A new claim.")])
-    assert [f["id"] for f in again["already_saved"]] == ["F-1"]
-    assert [f["id"] for f in again["saved"]] == ["F-2"]
-    assert ok("list_findings")["total"] == 2
+def test_one_debate_per_article():
+    ok("save_debate", **debate())
+    text = refused("save_debate", **debate(question="Is working from home better?", page_url="https://example.com/remote#comments"))
+    assert "D-1" in text and "update_debate" in text
 
 
 def test_two_changes_at_once_lose_nothing(store):
-    new = [NewFinding(**finding(f"Claim number {i} here.")) for i in range(40)]
+    new = [NewDebate(**debate(page_url=f"https://example.com/{i}")) for i in range(40)]
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(lambda f: store.add("P", "https://p.org", [f]), new))
-    assert sorted(int(f.id[2:]) for f in store.load().findings) == list(range(1, 41))
+        list(pool.map(store.add, new))
+    assert sorted(int(d.id[2:]) for d in store.load().debates) == list(range(1, 41))
 
 
-# ---------- 3. Permissions ----------
+# ---------- 3. Quotes must be real ----------
+
+
+@pytest.mark.parametrize("quote", ["fewer people quit", "HYBRID WORK had no effect on performance grades!", "We followed 1,600 staff … no effect on performance"])
+def test_a_quote_may_differ_only_in_form(quote):
+    ok("save_debate", **debate(sources=[source(replies=[reply(quote=quote)])]))
+
+
+@pytest.mark.parametrize("quote", ["Remote work doubled performance", "no effect on performance … We followed 1,600 staff", "performance ... grades ... quit"])
+def test_an_invented_quote_is_refused(store, quote):
+    text = refused("save_debate", **debate(sources=[source(replies=[reply(quote=quote)])]))
+    assert "could not be confirmed" in text and quote[:20] in text and "word for word" in text
+    assert not store.path.exists()
+
+
+def test_an_invented_quote_in_an_update_is_refused(store):
+    ok("save_debate", **debate())
+    before = store.path.read_bytes()
+    assert "could not be confirmed" in refused("update_debate", debate_id="D-1", add_sources=[{**OFFICE, "replies": [reply(quote="Nobody ever learns at home")]}])
+    assert store.path.read_bytes() == before
+
+
+def test_a_source_that_was_not_read_is_read_first(monkeypatch):
+    new = "https://new.example/a"
+    seen = exa(monkeypatch, httpx.Response(200, json={"results": [{"url": new, "text": TEXTS[STUDY]}]}), httpx.Response(200, json={"results": []}))
+    ok("save_debate", **debate(sources=[source(new)]))
+    assert len(seen) == 1
+    assert "use another source" in refused("update_debate", debate_id="D-1", add_sources=[source("https://gone.example/")])
+
+
+# ---------- 4. Preview and permissions ----------
+
+
+def test_a_preview_checks_everything_and_changes_nothing(store):
+    assert ok("preview_change", tool="save_debate", arguments=debate()) == {"before": None}
+    assert not store.path.exists()
+    ok("save_debate", **debate())
+    before = store.path.read_bytes()
+    assert ok("preview_change", tool="delete_debate", arguments={"debate_id": "D-1"})["before"]["id"] == "D-1"
+    assert ok("preview_change", tool="update_debate", arguments={"debate_id": "D-1", "left_out": "Other."})["before"]["left_out"] == "Junior staff."
+    assert store.path.read_bytes() == before
+    # It fails exactly like the change itself, and can't be used for anything else.
+    assert "Call list_debates" in refused("preview_change", tool="delete_debate", arguments={"debate_id": "D-9"})
+    assert "arguments of save_debate don't fit. sources" in refused("preview_change", tool="save_debate", arguments=debate(sources=[]))
+    assert "Input should be" in refused("preview_change", tool="read_url", arguments={"url": STUDY})
+    # And a real change still works afterwards.
+    ok("delete_debate", debate_id="D-1")
+    assert ok("list_debates")["total"] == 0
 
 
 def test_read_only_caller_cannot_change_anything(monkeypatch, store):
-    ok("save_findings", **PAGE, findings=[finding()])
+    ok("save_debate", **debate())
     before = store.path.read_bytes()
     monkeypatch.setenv("LIBRARY_SCOPES", "library:read")
-    for name, args in (("save_findings", {**PAGE, "findings": [finding("New one here.")]}), ("update_finding", {"finding_id": "F-1", "verdict": "unclear"}), ("delete_finding", {"finding_id": "F-1"})):
+    for name, args in (("save_debate", debate(page_url="https://example.com/2")), ("update_debate", {"debate_id": "D-1", "left_out": "New."}), ("delete_debate", {"debate_id": "D-1"})):
         text = refused(name, **args)
         assert "Permission denied" in text and "Do not try again" in text
+        assert "Permission denied" in refused("preview_change", tool=name, arguments=args)
     assert store.path.read_bytes() == before
-    assert ok("list_findings")["total"] == 1  # reading still works
+    assert ok("list_debates")["total"] == 1  # reading still works
 
 
 @pytest.fixture(scope="module")
@@ -152,35 +220,37 @@ def post(client, token, name, args, origin="chrome-extension://abcdefghijklmnopa
 
 
 def test_tokens_decide_what_a_caller_may_do(web_app):
-    save = ("save_findings", {**PAGE, "findings": [finding()]})
-    assert post(web_app, "wrong", "list_findings", {}).status_code == 401
+    save = ("save_debate", debate())
+    assert post(web_app, "wrong", "list_debates", {}).status_code == 401
     denied = post(web_app, "read-token", *save).json()["result"]
     assert denied["isError"] and "Permission denied" in denied["content"][0]["text"]
-    assert not post(web_app, "read-token", "list_findings", {}).json()["result"]["isError"]
+    assert not post(web_app, "read-token", "list_debates", {}).json()["result"]["isError"]
     assert not post(web_app, "full-token", *save).json()["result"]["isError"]
 
 
 def test_web_pages_cannot_call_the_server(web_app):
-    assert post(web_app, "full-token", "list_findings", {}, origin="https://evil.example").status_code == 403
+    assert post(web_app, "full-token", "list_debates", {}, origin="https://evil.example").status_code == 403
 
 
-# ---------- 4. Errors say what to do next ----------
+# ---------- 5. Errors say what to do next ----------
 
 
 @pytest.mark.parametrize(
     "name, args, advice",
     [
-        ("get_finding", {"finding_id": "F-999"}, "Call list_findings"),
-        ("delete_finding", {"finding_id": "F-999"}, "Call list_findings"),
-        ("get_finding", {"finding_id": "../../etc/passwd"}, "finding_id: String should match pattern"),
-        ("update_finding", {"finding_id": "F-1"}, "at least one of"),
-        ("save_findings", {**PAGE, "findings": []}, "at least 1 item"),
-        ("save_findings", {**PAGE, "findings": [finding(verdict="true")]}, "findings.0.verdict: Input should be 'supported', 'disputed'"),
-        ("save_findings", {**PAGE, "findings": [finding(sources=[])]}, "Add at least one source"),
-        ("save_findings", {**PAGE, "findings": [finding(sources=[{"title": "x", "url": "javascript:alert(1)"}])]}, "must be a full URL"),
-        ("save_findings", {**PAGE, "findings": [finding("x" * 501)]}, "at most 500 characters"),
-        ("save_findings", {**PAGE, "findings": [finding(), finding(claim="?")]}, "Nothing was changed"),
-        ("show_dashboard", {"page_url": "https://nothing.example"}, "save_findings first"),
+        ("get_debate", {"debate_id": "D-999"}, "Call list_debates"),
+        ("delete_debate", {"debate_id": "D-999"}, "Call list_debates"),
+        ("get_debate", {"debate_id": "../../etc/passwd"}, "debate_id: String should match pattern"),
+        ("update_debate", {"debate_id": "D-1"}, "Pass add_sources"),
+        ("save_debate", debate(sources=[]), "at least 1 item"),
+        ("save_debate", debate(page_side="maybe"), "page_side: Input should be 'for', 'against' or 'mixed'"),
+        ("save_debate", debate(sources=[source("javascript:alert(1)")]), "must be a full URL"),
+        ("save_debate", debate(sources=[source(), source(STUDY + "#more")]), "must be a different page"),
+        ("save_debate", debate(page_url=STUDY), "the article itself"),
+        ("save_debate", debate(sources=[source(replies=[reply(3)])]), "the article has 2 argument(s)"),
+        ("save_debate", debate(sources=[source(replies=[reply(), reply()])]), "at most one reply"),
+        ("save_debate", debate(arguments=["x" * 401]), "at most 400 characters"),
+        ("show_debate", {"debate_id": "D-7"}, "Call list_debates"),
         ("no_such_tool", {}, "Use one of the listed tools"),
     ],
 )
@@ -192,10 +262,16 @@ def test_errors_tell_the_model_what_to_do(store, name, args, advice):
 
 
 def test_a_damaged_file_is_reported_and_never_overwritten(store):
-    store.path.write_text('{"findings": [')
-    for name, args in (("list_findings", {}), ("save_findings", {**PAGE, "findings": [finding()]}), ("show_dashboard", {})):
+    store.path.write_text('{"debates": [')
+    for name, args in (("list_debates", {}), ("save_debate", debate()), ("show_debate", {})):
         assert "damaged" in refused(name, **args)
-    assert store.path.read_text() == '{"findings": ['
+    assert store.path.read_text() == '{"debates": ['
+
+
+def test_a_debate_keeps_one_to_eight_sources():
+    ok("save_debate", **debate())
+    assert "1 to 8 sources" in refused("update_debate", debate_id="D-1", remove_urls=[STUDY])
+    assert "has no source" in refused("update_debate", debate_id="D-1", remove_urls=["https://other.example"])
 
 
 def test_an_unwritable_library_is_reported(store, monkeypatch):
@@ -203,17 +279,17 @@ def test_an_unwritable_library_is_reported(store, monkeypatch):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr("library.os.replace", full)
-    text = refused("save_findings", **PAGE, findings=[finding()])
+    text = refused("save_debate", **debate())
     assert "No space left" in text and "Nothing was changed" in text
 
 
 def test_a_crash_does_not_leak_details(monkeypatch):
     monkeypatch.setattr(main.store, "search", lambda *_: 1 / 0)
-    text = refused("list_findings")
+    text = refused("list_debates")
     assert "failed inside the server" in text and "division" not in text
 
 
-# ---------- 5. The internet tools, with a pretend search service ----------
+# ---------- 6. The internet tools, with a pretend search service ----------
 
 
 CLIENT = httpx.AsyncClient
@@ -260,31 +336,36 @@ def test_no_search_key(monkeypatch):
     assert "EXA_API_KEY is missing" in refused("web_search", query="bread")
 
 
-# ---------- 6. The dashboard ----------
+# ---------- 7. The debate screen ----------
 
 
-def test_the_model_gets_one_line_and_the_person_gets_the_dashboard():
-    ok("save_findings", **PAGE, findings=[finding()])
-    _, text, result = call("show_dashboard", title="Bread")
-    assert json.loads(text) == {"shown_to_user": True, "findings_shown": 1}
+def test_the_model_gets_one_line_and_the_person_gets_the_screen():
+    ok("save_debate", **debate())
+    _, text, result = call("show_debate", debate_id="D-1")
+    assert json.loads(text) == {"shown_to_user": True, "showing": "D-1"}
     assert result.structured_content["$prefab"]
-    assert result.meta["easydigest/open"].startswith("http://127.0.0.1:8765/dashboard?key=")
+    assert result.meta["easydigest/open"].startswith("http://127.0.0.1:8765/debates?key=")
 
 
-def test_the_dashboard_page_needs_the_current_link(web_app):
-    ok_page = web_app.get(main.view_url("Bread"))
-    assert ok_page.status_code == 200 and "No findings yet" in ok_page.text  # an empty library is fine
-    assert ok_page.headers["referrer-policy"] == "no-referrer"
-    for bad in ("/dashboard", "/dashboard?key=old", "/dashboard?key=é"):
+def test_the_page_needs_the_current_link(web_app, store):
+    empty = web_app.get(main.view_url())
+    assert empty.status_code == 200 and "No debates yet" in empty.text  # an empty library is fine
+    assert empty.headers["referrer-policy"] == "no-referrer"
+    for bad in ("/debates", "/debates?key=old", "/debates?key=é"):
         r = web_app.get(bad)
         assert r.status_code == 403 and "expired" in r.text
+    store.add(NewDebate(**debate()))
+    assert "Hybrid work had no effect" in web_app.get(main.view_url("D-1")).text
+    store.delete("D-1")
+    assert web_app.get(main.view_url("D-1")).status_code == 404
 
 
-def test_text_from_the_web_cannot_run_on_the_dashboard():
-    nasty = '<!--<script></script><script>alert(1)</script> {{ $state.x }} <img src=x onerror=alert(2)>'
-    lib = Library()
-    store_ = [dict(finding(nasty, evidence=nasty), id="F-1", page_title=nasty, page_url="file:///a b.pdf", created="2026-12-30T00:00:00+00:00", updated="2026-12-30T00:00:00+00:00")]
-    found = Library.model_validate({**lib.model_dump(), "findings": store_}).findings
-    html = dashboard.build(found, nasty).html(renderer_mode="cdn")
-    assert "</script><script>alert(1)" not in html and "<!--<script" not in html
-    assert not re.search(r"\{\{\s*\$state", html)
+def test_text_from_the_web_cannot_run_on_the_screen():
+    nasty = "<!--<script></script><script>alert(1)</script> {{ $state.x }} <img src=x onerror=alert(2)>"
+    voice = source(title=nasty, position=nasty, replies=[reply(quote=nasty, reason=nasty)])
+    raw = dict(debate(question=nasty, page_title=nasty, page_url="file:///a b.pdf", arguments=[nasty], sources=[voice], left_out=nasty), id="D-1", created="2026-12-30T00:00:00+00:00", updated="2026-12-30T00:00:00+00:00")
+    d = Library.model_validate({"debates": [raw]}).debates[0]
+    for app in (screen.debate(d, main.view_url), screen.overview([d], main.view_url)):
+        html = app.html(renderer_mode="cdn")
+        assert "</script><script>alert(1)" not in html and "<!--<script" not in html
+        assert not re.search(r"\{\{\s*\$state", html)

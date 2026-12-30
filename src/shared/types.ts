@@ -225,7 +225,7 @@ export type AskStep =
   | { type: 'thinking'; step: number }
   /** Whether the MCP server was there when the question was asked. */
   | { type: 'server'; tools: number; problem?: string }
-  /** A tool that changes data waits for the user. `before`: the finding it would change. */
+  /** A tool that changes data waits for the user. `before`: the debate it would change. */
   | { type: 'approval'; step: number; id: string; name: string; args: unknown; before?: unknown; approved?: boolean }
   | {
       type: 'model';

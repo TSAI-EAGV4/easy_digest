@@ -17,7 +17,7 @@ test('invalid key shows "rejected" with a settings button, then recovers', async
   // Clearing the override falls back to the key built in from .env.
   await page.getByTestId('key-input').fill('');
   await page.getByTestId('save-settings').click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await context.close();
 });
 
@@ -54,14 +54,14 @@ test('settings: the two models, effort and save', async () => {
   await page.getByTestId('effort-medium').click();
   await select.selectOption('claude-haiku-5-5');
   await page.getByTestId('save-settings').click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
   expect(saved).toMatchObject({ effort: 'medium', model: 'claude-haiku-5-5' });
 
   await select.selectOption('gpt-6-luna');
   await page.getByTestId('effort-low').click();
   await page.getByTestId('save-settings').click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
   expect(saved2).toMatchObject({ effort: 'low', model: 'gpt-6-luna' });
   await context.close();

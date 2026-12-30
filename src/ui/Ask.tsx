@@ -16,16 +16,17 @@ export interface Incoming {
 }
 
 const TOOL_LABELS: Record<string, string> = {
+  read_page: 'Read the page',
   search_page: 'Searched the page',
   list_page_links: 'Listed page links',
   web_search: 'Searched the web',
   read_url: 'Read a web page',
-  save_findings: 'Saved to the library',
-  list_findings: 'Looked in the library',
-  get_finding: 'Read a finding',
-  update_finding: 'Changed a finding',
-  delete_finding: 'Deleted a finding',
-  show_dashboard: 'Opened the dashboard',
+  save_debate: 'Saved the debate',
+  list_debates: 'Looked in the library',
+  get_debate: 'Read a saved debate',
+  update_debate: 'Changed the debate',
+  delete_debate: 'Deleted the debate',
+  show_debate: 'Opened the debate',
   give_answer: 'Wrote the answer',
 };
 
@@ -33,8 +34,11 @@ const SUGGESTIONS = [
   'What is the main argument, in two sentences?',
   'Which claims here would be worth double-checking?',
   'Find newer sources on this topic.',
-  'Check the main claims on this page against the web, save the findings to my library, and show me a dashboard.',
 ];
+
+/** The debate button's prompt: it uses the web, the library file and the Prefab screen. */
+const debatePrompt = (n: number) =>
+  `Find ${n} other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.`;
 
 const SELECTION_SUGGESTIONS = ['Explain this simply.', 'Is this true? Check other sources.', 'Why does this matter here?'];
 
@@ -42,9 +46,11 @@ const SELECTION_SUGGESTIONS = ['Explain this simply.', 'Is this true? Check othe
 function argSummary(name: string, args: any): string {
   if (!args || typeof args !== 'object') return '';
   if (name === 'give_answer') return args.title ?? '';
-  if (name === 'save_findings') return `${args.findings?.length ?? 0} finding(s)`;
-  if (name === 'show_dashboard' || name === 'list_findings') return args.query || args.verdict || (args.page_url ? 'this page' : 'everything');
-  const v = args.query ?? args.url ?? args.quote ?? args.filter ?? args.finding_id;
+  if (name === 'read_page') return '';
+  if (name === 'save_debate') return args.question ?? '';
+  if (name === 'show_debate') return args.debate_id ?? 'all debates';
+  if (name === 'list_debates') return args.query || (args.page_url ? 'this page' : 'all debates');
+  const v = args.query ?? args.url ?? args.quote ?? args.filter ?? args.debate_id;
   return typeof v === 'string' ? (v ? `"${v}"` : 'all links') : '';
 }
 
@@ -57,9 +63,10 @@ function resultSummary(step: Extract<AskStep, { type: 'tool' }>): string {
   if (step.name === 'list_page_links') return `${d.total} link(s)`;
   if (step.name === 'web_search') return `${d.results?.length ?? 0} result(s)`;
   if (step.name === 'read_url') return `${(d.text?.length ?? 0).toLocaleString()} characters from ${d.title || d.url}`;
-  if (step.name === 'save_findings') return `${d.saved?.length ?? 0} saved${d.already_saved?.length ? `, ${d.already_saved.length} already there` : ''}`;
-  if (step.name === 'list_findings') return `${d.total} finding(s)`;
-  if (step.name === 'show_dashboard') return `${d.findings_shown} finding(s) shown`;
+  if (step.name === 'read_page') return `${(d.text?.length ?? 0).toLocaleString()} characters`;
+  if (step.name === 'save_debate') return `${d.saved?.id}, ${d.saved?.sources?.length} source(s)`;
+  if (step.name === 'update_debate') return `${d.updated?.id}, now ${d.updated?.sources?.length} source(s)`;
+  if (step.name === 'list_debates') return `${d.total} debate(s)`;
   if (step.name === 'give_answer') return 'Answer accepted';
   return 'Done';
 }
@@ -146,8 +153,8 @@ function Steps({ turn }: { turn: Turn }) {
                 </div>
               </details>
               {s.open && (
-                <a class="ed-chip ed-step-open" href={s.open} target="_blank" rel="noopener" data-testid="open-dashboard">
-                  Open the dashboard
+                <a class="ed-chip ed-step-open" href={s.open} target="_blank" rel="noopener" data-testid="open-debate">
+                  Open the debate
                 </a>
               )}
             </li>
@@ -161,6 +168,29 @@ function Steps({ turn }: { turn: Turn }) {
         )}
       </ol>
     </details>
+  );
+}
+
+/** One click to see what other sources say. */
+function DebateStarter({ disabled, onStart }: { disabled: boolean; onStart: (question: string) => void }) {
+  const [count, setCount] = useState(3);
+  return (
+    <div class="ed-debate" data-testid="debate-starter">
+      <h3>See the other side</h3>
+      <p>Find other sources on this topic and compare their arguments with this page.</p>
+      <div class="ed-debate-row">
+        <div class="ed-segment" role="group" aria-label="Number of sources">
+          {[3, 5].map((n) => (
+            <button key={n} aria-pressed={count === n} data-testid={`debate-${n}`} onClick={() => setCount(n)}>
+              Top {n}
+            </button>
+          ))}
+        </div>
+        <button class="ed-btn is-primary" data-testid="debate-start" disabled={disabled} onClick={() => onStart(debatePrompt(count))}>
+          Show me the debate
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -369,6 +399,12 @@ export function Ask(props: {
           </button>
         </div>
         {behind && <span class="ed-ask-hint">Every request, response and tool run</span>}
+        <span class="ed-spacer" />
+        {!behind && state.turns.length > 0 && (
+          <button class="ed-btn is-small" data-testid="debate-again" title={debatePrompt(3)} disabled={running || !props.page} onClick={() => ask(debatePrompt(3))}>
+            Debate
+          </button>
+        )}
       </div>
 
       <div
@@ -387,6 +423,7 @@ export function Ask(props: {
         )}
         {!state.turns.length && !props.selection && (
           <div class="ed-ask-empty">
+            <DebateStarter disabled={!props.page} onStart={ask} />
             <h3>Ask about this page</h3>
             <p>
               The agent searches the page, the web and the page's links, then answers with sources. Tip: select text in the

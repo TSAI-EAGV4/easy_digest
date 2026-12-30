@@ -53,22 +53,31 @@ const EXAMPLES: Example[] = [
     question: 'Is this supported in all major browsers today?',
   },
   {
-    // The assignment's one prompt: the internet, the local file and the dashboard.
-    url: 'https://en.wikipedia.org/wiki/Sourdough',
+    // The debate button's prompt: the internet, the local file and the Prefab screen (create).
+    url: 'https://paulgraham.com/foundermode.html',
     selected: '',
-    question: 'Check three main claims on this page against the web, save the findings to my library, and show me a dashboard.',
+    question: 'Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.',
     approve: true,
   },
   {
-    url: 'https://en.wikipedia.org/wiki/Sourdough',
+    // Read and update.
+    url: 'https://paulgraham.com/foundermode.html',
     selected: '',
-    question: 'Delete the newest finding in my library.',
+    question: 'Add one more source to this debate, from someone who studies management.',
+    approve: true,
+  },
+  {
+    // Delete, declined by the user.
+    url: 'https://paulgraham.com/foundermode.html',
+    selected: '',
+    question: 'Delete this debate from my library.',
     approve: false,
   },
   {
-    url: 'https://paulgraham.com/greatwork.html',
+    // The server refuses a read-only caller.
+    url: 'https://paulgraham.com/foundermode.html',
     selected: '',
-    question: 'Save the key line about curiosity to my library as an unchecked note.',
+    question: 'Delete this debate from my library.',
     readOnly: true,
   },
 ];
@@ -202,7 +211,7 @@ async function main() {
       const t0 = Date.now();
       const r = await runAgent({ question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
         if (s.type === 'thinking') return;
-        // The dashboard's address only works while that server runs.
+        // The debate screen's address only works while that server runs.
         steps.push(s.type === 'tool' && s.open ? { ...s, open: s.open.split('?')[0] } : s);
         if (s.type === 'tool') console.log(`  ${s.result.ok ? '✓' : '✗'} ${s.name} ${short(s.args, 100)}`);
       });

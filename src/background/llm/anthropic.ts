@@ -4,6 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { MessageStream } from '@anthropic-ai/sdk/lib/MessageStream';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
+import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import { toolNames, unsent, type Msg, type TurnRequest, type TurnResult } from './types';
 
 export const ANTHROPIC_API = 'https://api.anthropic.com';
@@ -60,7 +61,12 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     ...(opt.effort === 'none' ? { thinking: { type: 'disabled' as const } } : {}),
     ...(Object.keys(output_config).length ? { output_config } : {}),
     ...(tools.length && !previousId
-      ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema })) }
+      ? // strict: calls always have the right shape. Limits it can't enforce (lengths, counts) move into the descriptions.
+        { tools: tools.map((t) => {
+            const strict = t.strict ?? true;
+            return { name: t.name, description: t.description, strict, input_schema: (strict ? transformJSONSchema(t.schema as any) : t.schema) as Anthropic.Tool.InputSchema };
+          }),
+        }
       : {}),
   };
   if (req.trace) Object.assign(req.trace, { endpoint: `POST ${ANTHROPIC_API}/v1/messages${req.keep ? ` (beta: ${THREADS_BETA})` : ''}`, request: { ...payload, stream: true } });

@@ -1,4 +1,4 @@
-// The Ask agent's own tools: the two that work on the page the user is reading. All others
+// The Ask agent's own tools: the three that work on the page the user is reading. All others
 // come from the MCP server (mcp.ts). Each has a clear name, a described JSON schema for its
 // arguments, and returns JSON: {ok: true, data} or {ok: false, error, hint}, where the
 // hint tells the model how to fix its call.
@@ -20,6 +20,20 @@ export interface Tool extends ToolSpec {
 
 const bad = (error: string, hint: string): ToolOutput => ({ ok: false, error, hint });
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
+
+// ---------- read_page ----------
+
+const READ_CHARS = 15_000;
+
+const read_page: Tool = {
+  name: 'read_page',
+  description: `Read the text of the web page the user is reading, from the start (at most ${READ_CHARS.toLocaleString('en-US')} characters). Use it to understand the page as a whole, such as its main arguments. For one detail, search_page is faster.`,
+  schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
+  async run(_args, { page }) {
+    if (!page.text.trim()) return bad('The page has no readable text.', 'Tell the user, or use web_search if you have it.');
+    return { ok: true, data: { page_title: page.title, text: page.text.slice(0, READ_CHARS), truncated: page.text.length > READ_CHARS } };
+  },
+};
 
 // ---------- search_page ----------
 
@@ -125,7 +139,7 @@ const list_page_links: Tool = {
 };
 
 /** The agent's own tools (give_answer, which ends the loop, is added by the agent). */
-export const TOOLS: Tool[] = [search_page, list_page_links];
+export const TOOLS: Tool[] = [read_page, search_page, list_page_links];
 
 /** Run one of them; unknown tools and crashes become helpful errors too. */
 export async function runTool(name: string, args: unknown, ctx: ToolContext): Promise<ToolOutput> {

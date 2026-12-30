@@ -151,7 +151,7 @@ export function Settings(props: {
           ))}
         </div>
         <p class="ed-field-help">
-          What Ask may do on the EasyDigest server (web search, your research library, the dashboard). Full asks you before every
+          What Ask may do on the EasyDigest server (web search, your saved debates). Full asks you before every
           change. With Read only the server refuses changes. Off uses only the page.
         </p>
       </div>

@@ -7,9 +7,10 @@ const TOKENS = { full: 'full-token', read: 'read-token' };
 const page: PageInput = { url: 'https://x.org/a', title: 'T', siteName: 'x.org', text: 'Some text.', wordCount: 2, coveragePct: 100 };
 const answer = { title: 'Done', sections: [{ heading: 'A', body: 'B' }], sources: [], from_page: true, follow_ups: ['a?', 'b?', 'c?'] };
 const TOOLS = [
-  { name: 'list_findings', description: 'List', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
-  { name: 'get_finding', description: 'Get', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
-  { name: 'delete_finding', description: 'Delete', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: false } },
+  { name: 'list_debates', description: 'List', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
+  { name: 'get_debate', description: 'Get', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
+  { name: 'delete_debate', description: 'Delete', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: false } },
+  { name: 'preview_change', description: 'Check', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
   { name: 'mystery', description: 'No hint', inputSchema: { type: 'object', properties: {} } },
 ];
 const rpcReply = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
@@ -38,6 +39,7 @@ describe('MCP client', () => {
     expect(JSON.parse(init.body).params._meta).toHaveProperty('io.modelcontextprotocol/clientInfo');
     // Without a hint a tool counts as one that changes something.
     expect(server.tools.map((t) => t.readOnly)).toEqual([true, true, false, false]);
+    expect(server.tools.map((t) => t.name)).not.toContain('preview_change');
   });
 
   it('uses the read-only token, and no token at all when it is off', async () => {
@@ -59,25 +61,25 @@ describe('MCP client', () => {
   });
 
   it('turns replies, tool errors and protocol errors into tool results', async () => {
-    const replies = [text({ total: 1 }), text('Not there. Call list_findings.', { isError: true }), Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'Method not found' } })];
+    const replies = [text({ total: 1 }), text('Not there. Call list_debates.', { isError: true }), Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'Method not found' } })];
     const { server } = await connected(() => replies.shift());
-    expect((await server.call('list_findings', {})).out).toEqual({ ok: true, data: { total: 1 } });
-    expect((await server.call('get_finding', {})).out).toMatchObject({ ok: false, error: 'Not there. Call list_findings.' });
-    expect((await server.call('get_finding', {})).out).toMatchObject({ ok: false, error: 'Method not found' });
+    expect((await server.call('list_debates', {})).out).toEqual({ ok: true, data: { total: 1 } });
+    expect((await server.call('get_debate', {})).out).toMatchObject({ ok: false, error: 'Not there. Call list_debates.' });
+    expect((await server.call('get_debate', {})).out).toMatchObject({ ok: false, error: 'Method not found' });
   });
 
   it('never says a change failed when it only was not confirmed', async () => {
     const { server } = await connected(() => new Response('', { status: 500 }));
-    expect((await server.call('list_findings', {})).out).toMatchObject({ error: expect.stringMatching(/not answering/) });
-    expect((await server.call('delete_finding', {})).out).toMatchObject({ error: expect.stringMatching(/may or may not/), hint: expect.stringMatching(/Do not repeat/) });
+    expect((await server.call('list_debates', {})).out).toMatchObject({ error: expect.stringMatching(/not answering/) });
+    expect((await server.call('delete_debate', {})).out).toMatchObject({ error: expect.stringMatching(/may or may not/), hint: expect.stringMatching(/Do not repeat/) });
   });
 
   it("opens only the server's own pages", async () => {
-    const urls = ['http://127.0.0.1:8765/dashboard?key=k', 'https://evil.example/', 'javascript:alert(1)', 'http://127.0.0.1:87650/', 7];
+    const urls = ['http://127.0.0.1:8765/debates?key=k', 'https://evil.example/', 'javascript:alert(1)', 'http://127.0.0.1:87650/', 7];
     const { server } = await connected(() => text('{}', { _meta: { 'easydigest/open': urls.shift() } }));
     const opened = [];
-    for (let i = 0; i < 5; i++) opened.push((await server.call('list_findings', {})).open);
-    expect(opened).toEqual(['http://127.0.0.1:8765/dashboard?key=k', undefined, undefined, undefined, undefined]);
+    for (let i = 0; i < 5; i++) opened.push((await server.call('list_debates', {})).open);
+    expect(opened).toEqual(['http://127.0.0.1:8765/debates?key=k', undefined, undefined, undefined, undefined]);
   });
 });
 
@@ -87,7 +89,7 @@ describe('approval', () => {
     const ran: string[] = [];
     const { fetch: rpc, server } = await connected((name, args) => {
       ran.push(name);
-      if (name === 'get_finding') return args.finding_id === 'F-1' ? text({ id: 'F-1', claim: 'Old claim' }) : text('There is no finding F-9.', { isError: true });
+      if (name === 'preview_change') return args.arguments.debate_id === 'D-9' ? text('There is no debate D-9.', { isError: true }) : text({ before: { question: 'Old question' } });
       return text({ done: true });
     });
     const bodies: any[] = [];
@@ -106,19 +108,19 @@ describe('approval', () => {
   }
 
   it('runs reading tools at once and asks before a change, showing what it is about', async () => {
-    const { r, ran, steps, ctx, tool } = await run([['list_findings', {}], ['delete_finding', { finding_id: 'F-1' }]]);
+    const { r, ran, steps, ctx, tool } = await run([['list_debates', {}], ['delete_debate', { debate_id: 'D-1' }]]);
     expect(r.ok).toBe(true);
     expect(ctx.approve).toHaveBeenCalledTimes(1);
-    expect(steps.find((s) => s.type === 'approval')).toMatchObject({ name: 'delete_finding', before: { claim: 'Old claim' } });
-    expect(ran).toEqual(['list_findings', 'get_finding', 'delete_finding']);
-    expect(tool('delete_finding')).toMatchObject({ approved: true, via: 'mcp', result: { ok: true } });
-    expect(tool('list_findings')).not.toHaveProperty('approved');
+    expect(steps.find((s) => s.type === 'approval')).toMatchObject({ name: 'delete_debate', before: { question: 'Old question' } });
+    expect(ran).toEqual(['list_debates', 'preview_change', 'delete_debate']);
+    expect(tool('delete_debate')).toMatchObject({ approved: true, via: 'mcp', result: { ok: true } });
+    expect(tool('list_debates')).not.toHaveProperty('approved');
   });
 
   it('a declined change never reaches the server, and the model is told', async () => {
-    const { ran, tool, bodies } = await run([['delete_finding', { finding_id: 'F-1' }]], { approve: async () => false });
-    expect(ran).toEqual(['get_finding']);
-    expect(tool('delete_finding')).toMatchObject({ approved: false, result: { ok: false } });
+    const { ran, tool, bodies } = await run([['delete_debate', { debate_id: 'D-1' }]], { approve: async () => false });
+    expect(ran).toEqual(['preview_change']);
+    expect(tool('delete_debate')).toMatchObject({ approved: false, result: { ok: false } });
     expect(bodies[1].input.at(-1).output).toContain('The user declined this change');
   });
 
@@ -127,24 +129,24 @@ describe('approval', () => {
     expect(ctx.approve).toHaveBeenCalledTimes(1);
   });
 
-  it('does not ask about a finding that does not exist', async () => {
-    const { ctx, tool, ran } = await run([['delete_finding', { finding_id: 'F-9' }]]);
+  it('does not ask about a change that would fail', async () => {
+    const { ctx, tool, ran } = await run([['delete_debate', { debate_id: 'D-9' }]]);
     expect(ctx.approve).not.toHaveBeenCalled();
-    expect(ran).toEqual(['get_finding']);
-    expect(tool('delete_finding').result.error).toContain('no finding F-9');
+    expect(ran).toEqual(['preview_change']);
+    expect(tool('delete_debate').result.error).toContain('no debate D-9');
   });
 
   it('read-only access leaves the refusal to the server', async () => {
-    const { ctx, ran } = await run([['delete_finding', { finding_id: 'F-1' }]], { askFirst: false });
+    const { ctx, ran } = await run([['delete_debate', { debate_id: 'D-1' }]], { askFirst: false });
     expect(ctx.approve).not.toHaveBeenCalled();
-    expect(ran).toEqual(['delete_finding']);
+    expect(ran).toEqual(['delete_debate']);
   });
 
   it('Stop while a change waits: nothing runs, and the model is not called again', async () => {
     const stop = new AbortController();
-    const { r, ran, bodies } = await run([['delete_finding', { finding_id: 'F-1' }]], { signal: stop.signal, approve: async () => (stop.abort(), true) });
+    const { r, ran, bodies } = await run([['delete_debate', { debate_id: 'D-1' }]], { signal: stop.signal, approve: async () => (stop.abort(), true) });
     expect(r.ok).toBe(false);
-    expect(ran).toEqual(['get_finding']);
+    expect(ran).toEqual(['preview_change']);
     expect(bodies).toHaveLength(1);
   });
 
@@ -152,12 +154,17 @@ describe('approval', () => {
     const { r, steps, bodies } = await run([], { server: { problem: 'Start it with "npm run server".' } });
     expect(r.ok).toBe(true);
     expect(steps[0]).toEqual({ type: 'server', tools: 0, problem: 'Start it with "npm run server".' });
-    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'give_answer']);
+    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['read_page', 'search_page', 'list_page_links', 'give_answer']);
     expect(JSON.parse(bodies[0].input[1].content).server).toContain('npm run server');
   });
 
-  it('server tools are not sent as strict, because they have optional fields', async () => {
-    const { bodies } = await run([]);
-    expect(bodies[0].tools.map((t: any) => t.strict)).toEqual([true, true, false, false, false, false, true]);
+  it('only tools without optional fields are sent as strict', async () => {
+    const { server } = await connected(() => text(''));
+    server.tools[0].strict = false;
+    const { bodies } = await run([], { server });
+    expect(bodies[0].tools.map((t: any) => t.strict)).toEqual([true, true, true, false, true, true, true, true]);
+    const [a, b] = [{ required: ['x'] }, {}].map((more) => ({ name: 'n', inputSchema: { type: 'object', properties: { x: { type: 'string' } }, ...more } }));
+    vi.stubGlobal('fetch', vi.fn(async () => rpcReply({ tools: [a, b] })));
+    expect(((await connect('full', TOKENS)) as Server).tools.map((t) => t.strict)).toEqual([true, false]);
   });
 });
