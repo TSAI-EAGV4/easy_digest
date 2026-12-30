@@ -13,7 +13,10 @@
     "test": "vitest run",
     "test:e2e": "npm run build:test && playwright test",
     "baseline": "node scripts/baseline.mjs",
-    "agent": "node scripts/baseline.mjs agent"
+    "agent": "node scripts/baseline.mjs agent",
+    "server:setup": "python3 -m venv server/.venv && server/.venv/bin/pip install -r server/requirements.txt",
+    "server": "server/.venv/bin/python server/main.py",
+    "server:test": "server/.venv/bin/python -m pytest -q -p no:cacheprovider server"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

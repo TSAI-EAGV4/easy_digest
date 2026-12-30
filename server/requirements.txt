@@ -1,0 +1,6 @@
+# The MCP server. Python 3.11 or newer.
+fastmcp==4.2.12
+prefab-ui==0.22.0
+httpx==0.29.0
+python-dotenv==1.2.5
+pytest==9.2.0
