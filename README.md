@@ -29,9 +29,9 @@ It is one click in the **Debate** tab: pick one of the suggested questions.
 |---|---|---|
 | [Quick start](#quick-start) | [Architecture](#architecture) | [Project layout](#project-layout) |
 | [The digest](#the-digest) | [Workflow: a digest](#workflow-a-digest) | [Tests](#tests) |
-| [The Ask agent](#the-ask-agent) · [The Debate tab](#the-debate-tab) | [Workflow: a question](#workflow-a-question) | [Model benchmark](#model-benchmark) |
-| [Settings](#settings) | [Tools](#tools) | |
-| [Troubleshooting](#troubleshooting) | [The MCP server](#the-mcp-server) | |
+| [The Ask agent](#the-ask-agent) · [The Debate tab](#the-debate-tab) | [Workflow: a question in Ask](#workflow-a-question-in-ask) | [Model benchmark](#model-benchmark) |
+| [Settings](#settings) | [Workflow: a debate](#workflow-a-debate) | |
+| [Troubleshooting](#troubleshooting) | [Tools](#tools) · [The MCP server](#the-mcp-server) | |
 | | [Example runs and logs](#example-runs-and-logs) | |
 
 ## Quick start
@@ -223,49 +223,40 @@ for Debate.
 flowchart TB
   subgraph tab["Web page tab: content script"]
     direction LR
-    read["Read the page<br/>article · PDF · YouTube"]
-    ui["Panel in a Shadow DOM<br/>Digest · Ask · Debate"]
-    page["Work with the page<br/>squeeze · match theme · highlight"]
-    read --> ui --> page
+    read["Read the page<br/>article · PDF · YouTube"] --> panel["Panel<br/>Digest · Ask · Debate"]
   end
 
-  subgraph bg["Background worker: holds the API keys"]
-    digest["Digest calls<br/>one JSON schema each"]
-    agent["Agent loop: Ask or Debate<br/>up to 12 model calls"]
+  subgraph bg["Background worker: holds the keys and tokens"]
+    digest["<b>Digest</b><br/>single calls, one JSON schema each"]
+    ask["<b>Ask agent</b><br/>page tools + its own<br/>web_search, read_url"]
+    debate["<b>Debate agent</b><br/>page tools + MCP client<br/>asks you before a change"]
     harness["Model harness<br/>stream · time out · retry"]
-    tools["Page tools<br/>read_page · search_page<br/>list_page_links"]
-    askweb["Web tools, Ask only<br/>web_search · read_url"]
-    client["MCP client, Debate only<br/>asks you before a change"]
-    digest --> harness
-    agent --> harness
-    agent <--> tools
-    agent <--> askweb
-    agent <--> client
   end
 
-  subgraph mcp["MCP server on your computer"]
-    direction LR
-    web["web_search · read_url"]
-    lib["save · list · get<br/>update · delete"]
-    dash["show_debate"]
+  subgraph mcp["MCP server on your computer (Python, FastMCP): Debate only"]
+    guard{"Token check<br/>Full or Read only"}
+    web["<b>Internet</b><br/>web_search · read_url"]
+    lib["<b>Local file</b><br/>save · list · get<br/>update · delete"]
+    dash["<b>Prefab UI</b><br/>show_debate"]
+    guard --> web & lib & dash
   end
 
-  store[("Chrome storage<br/>digests · settings · chats")]
-  models["Models<br/>OpenAI GPT-6 Luna<br/>Anthropic Claude Haiku 5.5"]
-  exa["Exa<br/>web search"]
+  models["OpenAI GPT-6 Luna<br/>Anthropic Claude Haiku 5.5"]
+  exa["Exa web search"]
   file[("library.json")]
-  board["Prefab debate screen<br/>inside the panel"]
+  screen["Debate screen<br/>in the panel"]
 
-  tab <-->|"page text ⇄ digest"| digest
-  tab <-->|"question ⇄ steps, answer"| agent
-  bg <--> store
+  panel <--> digest & ask & debate
+  digest & ask & debate <--> harness
   harness <--> models
-  client <-->|"tools/list, tools/call<br/>+ token"| mcp
-  askweb <--> exa
+  ask <--> exa
+  debate <==>|"MCP over HTTP: tools/list, tools/call"| guard
   web <--> exa
   lib <--> file
-  dash --> board
+  dash --> screen
 ```
+
+Chrome storage, used by the background worker, keeps digests, settings and chats. The library file keeps the debates.
 
 | Part | How it works |
 |---|---|
@@ -274,6 +265,7 @@ flowchart TB
 | **Model harness** | The same loop, timeouts and retries for both providers. Two thin translators map them to OpenAI's Responses API and Anthropic's Messages API |
 | **Validation** | Every digest reply must match its JSON schema. If not, the errors go back to the model once; if it fails again, you see a clear error |
 | **Two agents, one loop** | Ask and Debate share the code, with their own instructions and tools. Only Debate uses the MCP server |
+| **Several at once** | Every question has its own connection to the worker, so one goes on in the background while you open or start another |
 | **Storage** | Digests, settings and chats stay on your computer, in Chrome's extension storage |
 | **Stalled requests** | A request with no reply after 25 seconds is sent once more |
 
@@ -352,7 +344,7 @@ sequenceDiagram
 
 </details>
 
-## Workflow: a question
+## Workflow: a question in Ask
 
 ```mermaid
 sequenceDiagram
@@ -360,14 +352,11 @@ sequenceDiagram
   participant U as Ask tab
   participant W as Agent loop
   participant M as Model
-  participant T as Page and web tools (in Debate: MCP server)
+  participant T as Page tools and Exa
   U->>W: question, selected text, chat so far
   loop until give_answer, at most 12 model calls
     W->>M: only what is new
     M-->>W: tool calls (JSON)
-    opt the call changes the library
-      W-->>U: show the change, wait for Approve or Decline
-    end
     W->>T: run every call
     T-->>W: result, or an error with a hint
     W-->>U: show the step
@@ -378,10 +367,61 @@ sequenceDiagram
 
 1. The question goes to the model as JSON:
    `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`.
-2. The model replies with tool calls. In Ask, the extension runs all of them itself. In Debate, everything except the page
-   tools goes to the MCP server, and a call that changes the library waits for you first.
+2. The model replies with tool calls. The extension runs all of them itself; the MCP server is not involved.
 3. This repeats, with the model always reading the **whole conversation**, until it calls `give_answer`.
 4. The answer is checked against its schema. If it doesn't fit, the errors go back and the model fixes it.
+
+## Workflow: a debate
+
+The same loop, but the web, file and screen tools run on the MCP server. This is what one click on a suggested question does:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Debate tab
+  participant W as Debate agent
+  participant M as Model
+  participant S as MCP server
+  U->>W: click a suggested question
+  W->>S: tools/list
+  S-->>W: the tools and their schemas
+  Note over W,M: The model chooses every tool call
+  W->>S: list_debates: is it there already?
+  W->>S: web_search and read_url: other sources, both sides
+  S-->>W: text of the sources
+  M-->>W: save_debate with arguments and quotes
+  alt Library access is Full
+    W->>S: preview_change: is it valid, are the quotes real?
+    S-->>W: valid, nothing changed yet
+    W-->>U: show the change
+    alt You approve
+      U->>W: Approve
+      W->>S: save_debate
+      S-->>W: saved in library.json
+      W->>S: show_debate
+      S-->>W: the Prefab screen
+      W-->>U: draw it in the panel
+    else You decline
+      U->>W: Decline
+      W-->>M: declined, nothing was changed
+    end
+  else Library access is Read only
+    W->>S: save_debate with the read-only token
+    S-->>W: Permission denied, and what to do next
+    W-->>U: Permission denied, with a button to the settings
+  end
+  M-->>W: give_answer
+  W-->>U: answer, sources, follow-ups
+```
+
+- **The approval is in code, not in the prompt.** Every tool the server doesn't mark as read-only waits for you.
+- **If the check fails**, for example on an invented quote, you aren't asked. The model gets the error and fixes its call.
+- **After a refusal**, set Library access to Full and click **Save it now**: the agent saves what it already found, and you still approve it.
+- **You don't have to wait.** Other debates can be opened or started meanwhile, and a bar shows when this one needs you.
+
+## Conversations and caching
+
+Both agents work this way.
 
 ### The provider keeps the conversation
 
