@@ -19,7 +19,8 @@ export function pendingApproval(steps: AskStep[]): ApprovalStep | undefined {
   return steps.find((s): s is ApprovalStep => s.type === 'approval' && s.approved === undefined);
 }
 
-const SIDES: Record<string, string> = { for: 'Yes', against: 'No', mixed: 'It depends' };
+/** With the names an older server used. */
+export const SIDES: Record<string, string> = { yes: 'Yes', no: 'No', depends: 'It depends', for: 'Yes', against: 'No', mixed: 'It depends' };
 const TEXTS: Record<string, string> = { common_ground: 'They agree that', still_disputed: 'They disagree about', left_out: "Your article doesn't mention" };
 const host = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url);
 const plural = (n: number) => `${n} source${n === 1 ? '' : 's'}`;

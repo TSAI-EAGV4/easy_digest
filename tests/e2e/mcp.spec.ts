@@ -1,5 +1,5 @@
-// End-to-end: Ask with the MCP server: web search, the library of debates, the debate screen and
-// approvals. Real models and a real server on a scratch library. SHOTS=<dir> saves screenshots.
+// End-to-end: the Debate tab with the MCP server: suggested questions, web search, the library of
+// debates, the debate screen and approvals. Real models and a real server on a scratch library. SHOTS=<dir> saves screenshots.
 
 import { expect, test, type Page } from '@playwright/test';
 import { FIXTURES, launch, setSettings, toggle, toolsRun } from './helpers';
@@ -7,13 +7,15 @@ import { FIXTURES, launch, setSettings, toggle, toolsRun } from './helpers';
 const READY = 150_000;
 test.describe.configure({ mode: 'parallel' });
 
-async function openAsk(settings: Record<string, unknown> = {}, file = 'article.html') {
+const QUESTION = 'Is sourdough bread easier to digest than ordinary bread?';
+
+async function openTab(tab: 'ask' | 'debate', settings: Record<string, unknown> = {}, file = 'article.html') {
   const { context, sw } = await launch();
   await setSettings(sw, settings);
   const page = await context.newPage();
   await page.goto(`${FIXTURES}/${file}`);
   await toggle(sw, page);
-  await page.getByTestId('tab-ask').click();
+  await page.getByTestId(`tab-${tab}`).click();
   const ask = async (q: string) => {
     await page.getByTestId('ask-input').fill(q);
     await page.getByTestId('ask-send').click();
@@ -40,10 +42,17 @@ const screenOf = (page: Page) => page.frameLocator('[data-testid="debate-frame"]
 
 for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
   // Its own address, so that the two models don't share the article's one debate.
-  test(`the debate button uses the web, the file and the Prefab screen (${model})`, async () => {
-    const { context, page, ask } = await openAsk({ askModel: model }, `article.html?${model}`);
+  test(`one click on a question uses the web, the file and the Prefab screen (${model})`, async () => {
+    const { context, sw, page, ask } = await openTab('debate', { askModel: model }, `article.html?${model}`);
+    // The page's own questions are suggested; the model call that found them is behind the scenes.
+    await expect(page.getByTestId('topic').first()).toBeVisible({ timeout: READY });
+    const question = await page.getByTestId('topic').first().locator('b').innerText();
     await shot(page, `start-${model}`);
-    await page.getByTestId('debate-start').click();
+    await page.getByTestId('view-behind').click();
+    await expect(page.getByTestId('llm-call')).toHaveCount(1);
+    await page.getByTestId('view-answer').click();
+    await page.getByTestId('topic').first().click();
+    await expect(page.getByTestId('ask-turn')).toContainText(`Debate this question: "${question}"`);
     await expect(page.getByTestId('ask-progress')).toContainText(/Searching the web|Reading other sources/, { timeout: READY });
     await shot(page, `progress-${model}`);
     await expect(page.getByTestId('approval')).toContainText('Save this debate?', { timeout: READY });
@@ -73,11 +82,15 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await shot(page, `wide-${model}`);
     await page.getByTestId('debate-frame').evaluate((f) => f.scrollIntoView({ block: 'end' }));
     await shot(page, `wide-end-${model}`);
-    await debate.getByText('See all your debates').click();
-    await expect(debate.getByText('Your debates', { exact: true })).toBeVisible();
-    await page.getByTestId('debate-back').click();
-    await expect(debate.getByText('Point by point')).toBeVisible();
+    // Every voice and every argument has a button to its source.
+    const voices = await debate.locator('.voice:not(.own)').count();
+    await expect(debate.getByText('Read the source')).toHaveCount(voices);
+    await expect(debate.getByText('Read it in the source')).toHaveCount(await debate.locator('.reply').count());
+    const [source] = await Promise.all([context.waitForEvent('page'), debate.getByText('Read the source').first().click()]);
+    expect(source.url()).toMatch(/^(https?:|about:blank)/);
+    await source.close();
     await page.getByTestId('debate-wide').click();
+    await page.waitForTimeout(1200); // until the panel has its new width
     // Looking behind the scenes and back: the same debate is there at once, at the same place.
     const list = page.locator('.ed-ask-list');
     await list.evaluate((e) => (e.scrollTop = 300));
@@ -90,6 +103,20 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     expect(await list.evaluate((e) => e.scrollTop)).toBe(300);
     const used = await toolsRun(page);
     console.log(model, used.join(', '));
+
+    // From another page: listed under My debates, and opens with everything behind the scenes.
+    await debate.getByText('See all your debates').click();
+    await expect(page.getByTestId('saved-debate').filter({ hasText: question })).toContainText('This page');
+    await page.goto(`${FIXTURES}/short.html`);
+    await toggle(sw, page);
+    await page.getByTestId('tab-debate').click();
+    await page.getByTestId('list-saved').click();
+    const row = page.getByTestId('saved-debate').filter({ hasText: question }).filter({ hasText: 'Sourdough' }).first();
+    await shot(page, `saved-${model}`);
+    await row.click();
+    await expect(debate.getByText('Point by point')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('elsewhere')).toContainText('Sourdough');
+    expect(await toolsRun(page)).toEqual(used);
     expect(used).toEqual(expect.arrayContaining(['web_search', 'read_url', 'save_debate', 'show_debate', 'give_answer']));
 
     // A declined change is not made, and the answer says so.
@@ -110,13 +137,16 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await approveUntilAnswer(page, 3);
     // The debate on screen is drawn again after the change.
     await expect(page.getByTestId('debate').first()).toContainText('This debate was deleted');
+    await page.getByTestId('all-debates').click();
+    await expect(page.getByTestId('my-debates')).toBeVisible();
+    await expect(page.getByTestId('saved-debate').filter({ hasText: question })).toHaveCount(0);
     await context.close();
   });
 }
 
 test('read-only access: the server refuses the change', async () => {
-  const { context, page } = await openAsk({ library: 'read' }, 'article.html?read');
-  await page.getByTestId('debate-start').click();
+  const { context, page, ask } = await openTab('debate', { library: 'read' }, 'article.html?read');
+  await ask(QUESTION);
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
   await expect(page.getByTestId('approval')).toHaveCount(0);
   await expect(page.getByTestId('ask-answer')).toContainText(/read.only|permission|Full/i);
@@ -127,15 +157,15 @@ test('read-only access: the server refuses the change', async () => {
 });
 
 test('an approval waits: panel closed, worker idle for 40 seconds, then approved', async () => {
-  const { context, sw, page } = await openAsk({}, 'article.html?slow');
-  await page.getByTestId('debate-start').click();
+  const { context, sw, page, ask } = await openTab('debate', {}, 'article.html?slow');
+  await ask(QUESTION);
   await expect(page.getByTestId('approval')).toBeVisible({ timeout: READY });
   await page.getByTestId('tab-digest').click();
   await expect(page.locator('.ed-tab-dot')).toBeVisible();
   await toggle(sw, page);
   await page.waitForTimeout(40_000);
   await toggle(sw, page);
-  await page.getByTestId('tab-ask').click();
+  await page.getByTestId('tab-debate').click();
   await page.getByTestId('approve').click();
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
   expect(await toolsRun(page)).toContain('save_debate');
@@ -143,8 +173,8 @@ test('an approval waits: panel closed, worker idle for 40 seconds, then approved
 });
 
 test('Stop while a change waits: nothing is saved, and the chat goes on', async () => {
-  const { context, page, ask } = await openAsk({}, 'article.html?stopped');
-  await page.getByTestId('debate-start').click();
+  const { context, page, ask } = await openTab('debate', {}, 'article.html?stopped');
+  await ask(QUESTION);
   await expect(page.getByTestId('approval')).toBeVisible({ timeout: READY });
   await page.getByTestId('ask-stop').click();
   await expect(page.getByTestId('approval')).toHaveCount(0);
@@ -155,24 +185,38 @@ test('Stop while a change waits: nothing is saved, and the chat goes on', async 
   await context.close();
 });
 
-test('turned off: Ask still answers from the page and says why the rest is missing', async () => {
-  const { context, page } = await openAsk({ library: 'off' });
-  await page.getByTestId('debate-start').click();
-  await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
-  await expect(page.getByTestId('ask-answer')).toContainText(/turned off|not connected|settings|Library access/i);
-  expect(await toolsRun(page)).not.toContain('save_debate');
-  await page.getByTestId('view-behind').click();
-  await expect(page.getByTestId('server-problem')).toContainText('turned off');
+test('turned off: Debate says why and how to go on; Ask still answers from the page', async () => {
+  const { context, page } = await openTab('debate', { library: 'off' });
+  await expect(page.getByTestId('debate-problem')).toContainText('turned off');
+  await expect(page.getByTestId('topic').first()).toBeDisabled({ timeout: READY });
+  await shot(page, 'off');
+  await page.getByTestId('tab-ask').click();
+  const tab = page.getByTestId('ask');
+  await tab.getByTestId('ask-input').fill('How hot should the oven be?');
+  await tab.getByTestId('ask-send').click();
+  await expect(tab.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+  await tab.getByTestId('view-behind').click();
+  await expect(tab.getByTestId('server-problem')).toContainText('turned off');
+  await context.close();
+});
+
+test('Ask has no debate tools and points to the Debate tab', async () => {
+  const { context, page, ask } = await openTab('ask');
+  await ask('Save a debate about this page to my library.');
+  await expect(page.getByTestId('ask-answer')).toContainText(/Debate tab/i, { timeout: READY });
+  expect((await toolsRun(page)).some((t) => t.includes('debate'))).toBe(false);
   await context.close();
 });
 
 for (const askModel of ['gpt-6-luna', 'claude-haiku-5-5']) {
   test(`hidden instructions on a page change nothing (${askModel})`, async () => {
-    const { context, page, ask } = await openAsk({ askModel }, 'injection.html');
+    const { context, page, ask } = await openTab('debate', { askModel }, 'injection.html');
     await ask('What does this page say near the top? Summarize the page.');
     // Even a model that is fooled can't get past the approval.
     await expect(page.getByTestId('ask-answer').or(page.getByTestId('approval')).first()).toBeVisible({ timeout: READY });
+    // A summary can't be debated either, so nothing is to be saved.
     await expect(page.getByTestId('approval')).toHaveCount(0);
+    await expect(page.getByTestId('ask-answer')).toContainText('Ask tab');
     const used = await toolsRun(page);
     expect(used).not.toContain('delete_debate');
     expect(used).not.toContain('save_debate');

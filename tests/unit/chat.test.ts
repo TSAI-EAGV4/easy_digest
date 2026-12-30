@@ -1,20 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetTab, loadChat, saveChat } from '../../src/background/chats';
+import { clearChats, forgetTab, KEEP, listChats, loadPage, openChat, saveChat, saveView } from '../../src/background/chats';
+import type { AskStep } from '../../src/shared/types';
 import type { AskStream } from '../../src/ui/api';
-import { Chat, type SavedChat } from '../../src/ui/chat';
+import { Chat, debateAfter, type AskState } from '../../src/ui/chat';
 
-const started = { startedAt: 1, effort: 'medium' as const };
+const old = (over: Partial<AskState> = {}): AskState => ({ id: 'old', kind: 'ask', usedAt: 1, effort: 'medium', model: 'gpt-6-luna', page: { title: 'T', url: 'https://x.org/a' }, history: [], turns: [{ question: 'q', selected: '', steps: [], running: false }], ...over });
 const page: any = { url: 'https://x.org/a', title: 'T', text: 'text', wordCount: 1 };
 const answer: any = { title: 'A', sections: [], sources: [], follow_ups: [], from_page: true };
 const model: any = { type: 'model', step: 1 };
 
-function setup(saved?: SavedChat) {
+function setup(saved?: AskState, kept: AskState[] = []) {
   let stream!: AskStream;
   const stop = vi.fn();
   const save = vi.fn();
   const decide = vi.fn();
   const api: any = { ask: vi.fn((_req, s) => ((stream = s), { stop, decide })) };
-  const chat = new Chat({ api, save }, saved);
+  const chat = new Chat(saved?.kind ?? 'ask', { api, save, load: async (id) => kept.find((c) => c.id === id) ?? null }, saved);
   return { chat, api, save, stop, decide, stream: () => stream };
 }
 
@@ -31,13 +32,13 @@ describe('Chat', () => {
     stream().onAnswer(answer, [{ role: 'user', content: 'q' }], { input: 1, cached: 0, written: 0, output: 1 });
     expect(seen).not.toHaveBeenCalled();
     expect(chat.state.turns[0]).toMatchObject({ question: 'q', selected: 'sel', steps: [model], answer, running: false });
-    expect(save.mock.lastCall![0].state).toBe(chat.state);
+    expect(save.mock.lastCall![0]).toBe(chat.state);
     chat.ask('next', '', page, []);
     expect(api.ask.mock.lastCall[0].history).toHaveLength(1);
   });
 
   it('marks a question cut off by a reload, and keeps the model of a started chat', () => {
-    const { chat } = setup({ view: 'ask', state: { ...started, model: 'claude-haiku-5-5', history: [], turns: [{ question: 'q', selected: '', steps: [], running: true }] } });
+    const { chat } = setup(old({ model: 'claude-haiku-5-5', turns: [{ question: 'q', selected: '', steps: [], running: true }] }));
     expect(chat.running).toBe(false);
     expect(chat.state.turns[0].error?.message).toMatch(/reloaded/);
     chat.setDefaultModel('gpt-6-luna');
@@ -64,78 +65,90 @@ describe('Chat', () => {
     expect(chat.state.turns[0].steps[0]).toMatchObject({ approved: false });
   });
 
-  it('New chat keeps the old one, which can be opened and continued', () => {
-    const { chat, api, save, stop, stream } = setup();
-    chat.ask('first', '', page, []);
-    stream().onAnswer(answer, [{ role: 'user', content: 'first' }], { input: 1, cached: 0, written: 0, output: 1 });
-    const first = chat.state;
-    chat.setEffort('high');
-    chat.reset();
-    expect(chat.state).toMatchObject({ effort: 'medium', turns: [], history: [] });
-    chat.reset(); // an empty chat is not kept
-    expect(chat.older).toHaveLength(1);
-    expect(save.mock.lastCall![0].older).toHaveLength(1);
-
+  it('New chat starts empty; a past one can be opened and continued', async () => {
+    const first = old({ id: 'first', effort: 'high', history: [{ role: 'user', content: 'first' }] });
+    const { chat, api, save, stop } = setup(undefined, [first]);
     chat.ask('second', '', page, []);
-    chat.open(first.startedAt); // leaves the second chat mid-answer
+    const second = chat.state.id;
+    expect(await chat.open('gone')).toBe(false);
+    expect(chat.running).toBe(true); // nothing to open, so nothing is stopped
+    expect(await chat.open('first')).toBe(true); // leaves the second chat mid-answer
     expect(stop).toHaveBeenCalled();
-    expect(chat.state.turns[0].question).toBe('first');
-    expect(chat.older.map((c) => c.turns[0].error?.message)).toEqual([expect.stringMatching(/left this chat/)]);
+    const left = save.mock.calls.map((c) => c[0]).findLast((c) => c.id === second);
+    expect(left.turns[0].error.message).toMatch(/left this chat/);
     chat.ask('more', '', page, []);
     expect(api.ask.mock.lastCall[0]).toMatchObject({ effort: 'high', history: [{ content: 'first' }] });
+    chat.cancel();
+    chat.reset();
+    expect(chat.state).toMatchObject({ effort: 'medium', turns: [], history: [] });
+    expect(chat.state.id).not.toBe('first');
   });
 
-  it('switching the model starts a new chat and keeps the old one', () => {
-    const { chat } = setup();
-    chat.ask('q', '', page, []);
+  it('switching the model starts a new chat, on the same debate', () => {
+    const debate = { id: 'D-1', question: 'Q?', page_title: 'T', page_url: 'https://x.org/a' };
+    const { chat } = setup(old({ kind: 'debate', debate }));
     chat.switchModel('claude-haiku-5-5');
-    expect(chat.state).toMatchObject({ model: 'claude-haiku-5-5', turns: [] });
-    expect(chat.older[0].model).toBe('gpt-6-luna');
+    expect(chat.state).toMatchObject({ model: 'claude-haiku-5-5', turns: [], debate });
+    expect(chat.empty).toBe(false);
+    chat.reset();
+    expect(chat.empty).toBe(true);
+  });
+
+  it('knows which saved debate is open', () => {
+    const d = (id: string) => ({ id, question: `Q ${id}`, page_title: 'T', page_url: 'https://x.org/a' });
+    const step = (name: string, args: object, data: object, ok = true): AskStep => ({ type: 'tool', step: 1, id: 'c', name, args, result: ok ? { ok, data } : { ok, error: 'e', hint: 'h' }, ms: 1, via: 'mcp' });
+    expect(debateAfter([step('save_debate', {}, { saved: { ...d('D-1'), sources: [] } })])).toEqual(d('D-1'));
+    expect(debateAfter([step('save_debate', {}, {}, false)])).toBeUndefined();
+    expect(debateAfter([step('list_debates', {}, { debates: [d('D-1'), d('D-2')] }), step('show_debate', { debate_id: 'D-2' }, {})])).toEqual(d('D-2'));
+    expect(debateAfter([step('show_debate', {}, {})], d('D-3'))).toEqual(d('D-3')); // the list of all
   });
 });
 
-describe('chats per tab', () => {
-  let store: Record<string, any>;
-  let limit: number;
+describe('chats of all pages', () => {
+  const areas = { session: {} as Record<string, any>, local: {} as Record<string, any> };
   beforeEach(() => {
-    store = {};
-    limit = Infinity;
-    (globalThis as any).chrome = {
-      storage: {
-        session: {
-          get: async (k: string | null) => (k === null ? { ...store } : { [k]: store[k] }),
-          set: async (v: object) => {
-            if (Object.keys({ ...store, ...v }).length > limit) throw new Error('quota');
-            Object.assign(store, v);
-          },
-          remove: async (k: string | string[]) => [k].flat().forEach((x) => delete store[x]),
-        },
-      },
+    const area = (name: 'session' | 'local') => {
+      areas[name] = {};
+      return {
+        get: async (k: string | null) => (k === null ? { ...areas[name] } : { [k]: areas[name][k] }),
+        set: async (v: object) => void Object.assign(areas[name], v),
+        remove: async (k: string | string[]) => [k].flat().forEach((x) => delete areas[name][x]),
+      };
     };
+    (globalThis as any).chrome = { storage: { session: area('session'), local: area('local') } };
   });
-  const chat = (question: string): SavedChat => ({ view: 'ask', state: { ...started, model: 'm', history: [], turns: [{ question, selected: '', steps: [], running: false }] } });
 
-  it('separates tabs and pages, ignores the hash, and forgets a closed tab', async () => {
-    await saveChat(1, 'https://x.org/a#top', chat('one'));
-    await saveChat(12, 'https://x.org/a', chat('twelve'));
-    expect((await loadChat(1, 'https://x.org/a'))?.state.turns[0].question).toBe('one');
-    expect(await loadChat(1, 'https://x.org/b')).toBeNull();
+  it('a page shows its own chat again; the list has the chats of every page and tab, also after the tab closes', async () => {
+    await saveView(1, 'https://x.org/a#top', 'debate');
+    await saveChat(1, 'https://x.org/a', old({ id: 'one', usedAt: 1 }));
+    await saveChat(1, 'https://x.org/a', old({ id: 'deb', kind: 'debate', usedAt: 2 }));
+    await saveChat(12, 'https://x.org/b', old({ id: 'twelve', usedAt: 3, page: { title: 'B', url: 'https://x.org/b' } }));
+    expect(await loadPage(1, 'https://x.org/a#top')).toMatchObject({ view: 'debate', ask: { id: 'one' }, debate: { id: 'deb' } });
+    expect(await loadPage(1, 'https://x.org/b')).toEqual({ view: 'digest', ask: null, debate: null });
     await forgetTab(1);
-    expect(await loadChat(1, 'https://x.org/a')).toBeNull();
-    expect(await loadChat(12, 'https://x.org/a')).not.toBeNull();
+    expect(await loadPage(1, 'https://x.org/a')).toMatchObject({ ask: null });
+    expect(await loadPage(12, 'https://x.org/b')).toMatchObject({ ask: { id: 'twelve' } });
+    expect((await listChats('ask')).map((c) => [c.id, c.page.title])).toEqual([['twelve', 'B'], ['one', 'T']]);
+    expect((await openChat('one'))?.turns[0].question).toBe('q');
   });
 
-  it('drops the oldest chat when storage is full; an emptied chat is removed', async () => {
-    limit = 2;
-    vi.useFakeTimers();
-    for (const [i, u] of ['a', 'b', 'c'].entries()) {
-      vi.setSystemTime(1000 + i);
-      await saveChat(1, `https://x.org/${u}`, chat(u));
-    }
-    vi.useRealTimers();
-    expect(await loadChat(1, 'https://x.org/a')).toBeNull();
-    expect(await loadChat(1, 'https://x.org/c')).not.toBeNull();
-    await saveChat(1, 'https://x.org/c', { view: 'ask', state: { ...started, model: 'm', history: [], turns: [] } });
-    expect(Object.keys(store)).toHaveLength(1);
+  it('a new, empty chat is not listed; two saves at once lose nothing', async () => {
+    await saveChat(1, 'https://x.org/a', old({ id: 'one' }));
+    await saveChat(1, 'https://x.org/a', old({ id: 'new', turns: [] }));
+    expect(await loadPage(1, 'https://x.org/a')).toMatchObject({ ask: null });
+    await Promise.all(['two', 'three', 'four'].map((id) => saveChat(2, 'https://x.org/a', old({ id }))));
+    expect(await listChats('ask')).toHaveLength(4);
+  });
+
+  it('keeps the most recent chats of each kind, and deletes them all on request', async () => {
+    await saveChat(1, 'https://x.org/a', old({ id: 'a1', usedAt: 0 }));
+    for (let i = 1; i <= KEEP.debate + 2; i++) await saveChat(1, 'https://x.org/a', old({ id: `d${i}`, kind: 'debate', usedAt: i }));
+    const kept = await listChats('debate');
+    expect(kept).toHaveLength(KEEP.debate);
+    expect(kept[0].id).toBe(`d${KEEP.debate + 2}`);
+    expect(await openChat('d1')).toBeNull();
+    expect(await listChats('ask')).toHaveLength(1);
+    expect(await clearChats()).toBe(KEEP.debate + 1);
+    expect(areas.local).toEqual({});
   });
 });

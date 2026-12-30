@@ -11,8 +11,8 @@ import {
   type Request,
   type ResponseMap,
 } from '../shared/messages';
-import type { AppError, Digest, PageInput, Settings } from '../shared/types';
-import { clearCache, getCached, putDeep, putDigest, putLevels } from './cache';
+import type { AppError, Digest, PageInput, SavedDebate, Settings } from '../shared/types';
+import { clearCache, getCached, getTopics, putDeep, putDigest, putLevels, putTopics } from './cache';
 import {
   mergeOverviewLevels,
   mergePointDetails,
@@ -23,12 +23,13 @@ import {
   runPointDetails,
 } from './digest';
 import { runAgent, type AgentContext } from './agent';
-import { forgetTab, loadChat, saveChat } from './chats';
+import { clearChats, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
 import { createMenu, onMenuClick } from './menu';
 import { fail, stats } from './llm/harness';
 import { connect } from './mcp';
 import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
+import { runTopics } from './topics';
 
 chrome.action.onClicked.addListener((tab) => {
   toggleOverlay(tab);
@@ -106,7 +107,7 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void)
   ]);
 }
 
-// ---------- Ask agent (port) ----------
+// ---------- The agent (port) ----------
 
 /** One question: run the agent loop, streaming each step. When the page lets go of the port, the loop stops. */
 function answerOnPort(port: chrome.runtime.Port) {
@@ -146,7 +147,7 @@ function answerOnPort(port: chrome.runtime.Port) {
         signal: stopped.signal,
       };
       const r = await runAgent(
-        { question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
+        { kind: msg.kind, debate: msg.debate, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
         ctx,
         (step) => post({ type: 'step', step }),
       );
@@ -215,11 +216,33 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
     case 'loadPdfReader':
       await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, files: ['pdf-reader.js'] });
       return { ok: true };
-    case 'loadChat':
-      return loadChat(tab!.id!, msg.url);
+    case 'loadPage':
+      return loadPage(tab!.id!, msg.url);
+    case 'saveView':
+      await saveView(tab!.id!, msg.url, msg.view);
+      return { ok: true };
     case 'saveChat':
       await saveChat(tab!.id!, msg.url, msg.chat);
       return { ok: true };
+    case 'listChats':
+      return listChats(msg.kind);
+    case 'openChat':
+      return openChat(msg.id);
+    case 'clearChats':
+      return { ok: true, removed: await clearChats() };
+    case 'topics': {
+      const cached = await getTopics(msg.page);
+      if (cached) return { ok: true, data: cached };
+      const r = await runTopics(msg.page, await getSettings());
+      if (r.ok) await putTopics(msg.page, r.data);
+      return r;
+    }
+    case 'listDebates': {
+      const server = await connect((await getSettings()).library, __MCP_TOKENS__);
+      if ('problem' in server) return fail('server', server.problem);
+      const out = await server.call('list_debates', { limit: 200 });
+      return out.ok ? { ok: true, data: (out.data as { debates: SavedDebate[] }).debates } : fail('server', out.error);
+    }
     case 'readLocalPdf': {
       // Only the file open in the tab that asks, never a path from the message.
       if (!tab?.url?.startsWith('file:')) return { ok: false, error: { code: 'unknown', message: 'Not a local file.' } };

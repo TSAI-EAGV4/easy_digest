@@ -97,7 +97,7 @@ function EntryRow({ entry }: { entry: Entry }) {
 /** One line saying what the model decided to do. */
 function decision(step: ModelStep): ComponentChildren {
   if (step.error) return <span class="ed-bad">Failed: {step.error}</span>;
-  if (!step.calls.length) return 'Replied in plain text';
+  if (!step.calls.length) return 'Replied with text';
   return (
     <>
       {step.calls.some((c) => c.name !== 'give_answer') ? 'Asks to run ' : 'Ready to answer with '}
@@ -146,7 +146,7 @@ const row = (stage: string, text: ComponentChildren) => (
 );
 
 /** `kept`: messages the provider already had. `first`: the first call of the chat. */
-function LlmCard(props: { step: number; n: number; model: ModelStep; kept: Entry[]; first: boolean; copy: (text: string) => void }) {
+function LlmCard(props: { step: number; n: number; model: ModelStep; kept: Entry[]; first: boolean; intro?: string; copy: (text: string) => void }) {
   const { model, kept } = props;
   const req = readRequest(model.exchange.request ?? {});
   const provider = isClaude(String(req.settings.model ?? '')) ? 'Anthropic' : 'OpenAI';
@@ -161,7 +161,7 @@ function LlmCard(props: { step: number; n: number; model: ModelStep; kept: Entry
         req.continues
           ? `Only what is new is sent. ${provider} kept the conversation so far, and the model reads all of it.`
           : props.first
-            ? 'Your question goes to the model.'
+            ? (props.intro ?? 'Your question goes to the model.')
             : 'The whole conversation is sent.'
       }
       stats={`${plural(model.usage.input, 'token')} in · ${model.usage.output.toLocaleString()} out · ${secs(model.ms)}`}
@@ -249,6 +249,8 @@ export function Inspector(props: {
   toolInput: (t: ToolStep) => string;
   toolOutput: (t: ToolStep) => string;
   answerTitle?: string;
+  /** What the first call is for, if not a question. */
+  intro?: string;
   onShowAnswer: () => void;
 }) {
   const cards = timeline(props.steps);
@@ -274,7 +276,7 @@ export function Inspector(props: {
       <ol class="ed-timeline">
         {cards.map((c, i) => {
           if (c.kind === 'llm') {
-            return <LlmCard key={i} step={i + 1} n={c.n} model={c.step} kept={kept[c.n - 1]} first={!past.length && c.n === 1} copy={props.copy} />;
+            return <LlmCard key={i} step={i + 1} n={c.n} model={c.step} kept={kept[c.n - 1]} first={!past.length && c.n === 1} intro={props.intro} copy={props.copy} />;
           }
           const t = c.step;
           if (isFinal(c)) {

@@ -21,7 +21,7 @@ it('a message from an older worker ends the question with a reason, not silently
   expect(onError.mock.calls[0][0].message).toContain('chrome://extensions');
 });
 
-const newChat = () => new Chat({ api: backgroundApi, save: (c) => void send({ type: 'saveChat', url: 'u', chat: c }).catch(() => {}) });
+const newChat = () => new Chat('ask', { api: backgroundApi, save: (chat) => void send({ type: 'saveChat', url: 'u', chat }).catch(() => {}), load: async () => null });
 const invalidated = () => {
   throw new Error('Extension context invalidated.');
 };

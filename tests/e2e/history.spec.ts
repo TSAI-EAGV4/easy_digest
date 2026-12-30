@@ -7,7 +7,7 @@ import { FIXTURES, launch, overlay, toggle } from './helpers';
 const READY = 120_000;
 const top = (l: Locator) => l.evaluate((e) => e.scrollTop);
 
-test('chat survives closing (even mid-answer) and reloading, per tab; gone when the tab closes', async () => {
+test('chat survives closing (even mid-answer), reloading, and its tab; past chats open on any page', async () => {
   const { context, sw } = await launch();
   const page = await context.newPage();
   await page.goto(`${FIXTURES}/article.html`);
@@ -40,17 +40,34 @@ test('chat survives closing (even mid-answer) and reloading, per tab; gone when 
   await kept.locator('button').first().click();
   await expect(kept.getByTestId('entry').first()).toContainText('How hot should the oven be?');
 
-  // The same page in another tab has its own chat.
+  // Another page, in another tab: a chat of its own, with the first one under Previous chats.
   const other = await context.newPage();
-  await other.goto(`${FIXTURES}/article.html`);
+  await other.goto(`${FIXTURES}/short.html`);
+  await page.close();
   await toggle(sw, other);
   await other.getByTestId('tab-ask').click();
   await expect(other.getByTestId('ask-turn')).toHaveCount(0);
+  await expect(other.getByTestId('ask-previous')).toContainText('(1)');
+  await other.getByTestId('ask-previous').click();
+  await expect(other.getByTestId('previous-chat')).toContainText('How hot should the oven be?');
+  await expect(other.getByTestId('previous-chat')).toContainText('Sourdough');
+  if (process.env.SHOTS) await other.screenshot({ path: `${process.env.SHOTS}/previous.png` });
+  await other.getByTestId('previous-chat').click();
+  await expect(other.getByTestId('ask-answer')).toHaveCount(2);
+  await expect(other.getByTestId('elsewhere')).toContainText('Sourdough');
+  // It is there to read; a new question starts a chat about this page.
+  await expect(other.getByTestId('ask-input')).toHaveCount(0);
+  if (process.env.SHOTS) await other.screenshot({ path: `${process.env.SHOTS}/previous-open.png` });
+  await other.getByTestId('ask-here').click();
+  await expect(other.getByTestId('ask-turn')).toHaveCount(0);
+  await expect(other.getByTestId('ask-input')).toBeEnabled();
 
-  const saved = () => sw.evaluate(async () => Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('chat:')).length);
-  expect(await saved()).toBe(1);
-  await page.close();
-  await expect.poll(saved).toBe(0);
+  // They can be deleted in the settings.
+  await other.getByTestId('settings-btn').click();
+  await other.getByTestId('clear-chats').click();
+  await expect(other.getByTestId('settings')).toContainText('Deleted 1 past chat');
+  await other.getByTestId('tab-ask').click();
+  await expect(other.getByTestId('ask-previous')).toBeDisabled();
   await context.close();
 });
 

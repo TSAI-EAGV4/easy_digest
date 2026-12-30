@@ -4,6 +4,7 @@ import {
   MIN_LEVEL,
   POINT_MIN_LEVEL,
   type AppError,
+  type ChatKind,
   type DeepCache,
   type DeepLevel,
   type Digest,
@@ -26,7 +27,9 @@ import { send } from '../shared/messages';
 import type { Api } from './api';
 import { pendingApproval } from './Approval';
 import { Ask, type Incoming } from './Ask';
-import type { Chat } from './chat';
+import type { PageChats } from './chat';
+import type { ChatProps } from './ChatView';
+import { DebateTab } from './DebateTab';
 import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
 import { Point } from './Point';
 import { canScroll } from './scroll';
@@ -81,8 +84,8 @@ interface Loaded {
 export interface AppProps {
   api: Api;
   host: PageHost;
-  /** This page's Ask chat; it outlives the panel. */
-  chat: Chat;
+  /** This page's Ask and Debate chats; they outlive the panel. */
+  chats: PageChats;
   hostEl: HTMLElement;
   onClose: () => void;
   registerClose: (fn: () => void) => void;
@@ -96,10 +99,10 @@ export function resolveTheme(choice: ThemeChoice, pageTheme: 'light' | 'dark'): 
   return choice === 'auto' ? pageTheme : choice;
 }
 
-export function App({ api, host, chat, hostEl, onClose, registerClose, initialSelection = '', registerAsk }: AppProps) {
-  // Reopen where the user left: on Ask if this page has a chat there.
-  const openOnAsk = !!initialSelection || (chat.view === 'ask' && chat.state.turns.length > 0);
-  const [status, setStatus] = useState<Status>(openOnAsk ? 'idle' : 'loading');
+export function App({ api, host, chats, hostEl, onClose, registerClose, initialSelection = '', registerAsk }: AppProps) {
+  // Reopen where the user left: on Ask or Debate if something is open there.
+  const openOn = initialSelection ? 'ask' : chats.view !== 'digest' && !chats[chats.view].empty ? chats.view : 'digest';
+  const [status, setStatus] = useState<Status>(openOn === 'digest' ? 'loading' : 'idle');
   const [stage, setStage] = useState(0);
   const [page, setPage] = useState<PageInput | null>(null);
   const [partial, setPartial] = useState<Digest | null>(null);
@@ -112,8 +115,13 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
   const [pending, setPending] = useState<Record<string, true>>({});
   const [deepErrors, setDeepErrors] = useState<Record<string, AppError>>({});
   const [error, setError] = useState<AppError | null>(null);
-  const [view, setView] = useState<'digest' | 'settings' | 'ask'>(openOnAsk ? 'ask' : 'digest');
-  const [askState, setAskState] = useState(chat.state);
+  const [view, setView] = useState<'digest' | 'settings' | ChatKind>(openOn);
+  const [askState, setAskState] = useState(chats.ask.state);
+  const [debateState, setDebateState] = useState(chats.debate.state);
+  const inChat = view === 'ask' || view === 'debate';
+  /** Drawn from their first use on, and only hidden after that: a debate would have to load again. */
+  const drawn = useRef({ ask: false, debate: false });
+  if (inChat) drawn.current[view] = true;
   const [incoming, setIncoming] = useState<Incoming | null>(null);
   /** Text from the page, waiting in the Ask tab for a question. */
   const [selection, setSelection] = useState(initialSelection);
@@ -236,18 +244,21 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
     }
   }
 
-  useEffect(() => chat.subscribe(setAskState), []);
   useEffect(() => {
-    if (view !== 'settings') chat.setView(view);
+    const stops = [chats.ask.subscribe(setAskState), chats.debate.subscribe(setDebateState)];
+    return () => stops.forEach((stop) => stop());
+  }, []);
+  useEffect(() => {
+    if (view !== 'settings') chats.setView(view);
   }, [view]);
 
-  // Opened on Ask: the digest waits until its tab is shown.
+  // Opened on another tab: the digest waits until its tab is shown.
   useEffect(() => {
     if (status === 'idle' && view === 'digest') run(false);
   }, [status, view]);
 
   useEffect(() => {
-    if (openOnAsk) loadPage(++runId.current);
+    if (openOn !== 'digest') loadPage(++runId.current);
     else run(false);
     registerAsk?.((text) => {
       setSelection(text);
@@ -259,7 +270,8 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
     send({ type: 'getSettings' })
       .then((v) => {
         setThemeChoice(v.settings.theme ?? 'auto');
-        if (v.settings.askModel) chat.setDefaultModel(v.settings.askModel);
+        chats.ask.setDefaultModel(v.settings.askModel);
+        chats.debate.setDefaultModel(v.settings.askModel);
       })
       .catch(() => {});
     return () => {
@@ -371,11 +383,12 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
     rootRef.current?.focus();
   }
 
-  // ---------- Ask ----------
+  // ---------- Ask and Debate ----------
 
   /** Switching model starts a new chat: each provider's replies only replay on that provider. */
-  async function changeAskModel(model: string) {
-    chat.switchModel(model);
+  async function changeAskModel(kind: ChatKind, model: string) {
+    chats[kind].switchModel(model);
+    chats[kind === 'ask' ? 'debate' : 'ask'].setDefaultModel(model);
     try {
       const v = await send({ type: 'getSettings' });
       await send({ type: 'saveSettings', settings: { ...v.settings, askModel: model } });
@@ -405,7 +418,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
   function askFromPopover() {
     if (!popover || !popoverDraft.trim()) return;
-    if (chat.running) setSelection(popover.text);
+    if (chats.ask.running) setSelection(popover.text);
     setIncoming({ id: Date.now(), question: popoverDraft.trim(), selected: popover.text });
     setPopover(null);
     setView('ask');
@@ -628,6 +641,19 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
 
   // ---------- Render ----------
 
+  const chatProps = (kind: ChatKind): ChatProps => ({
+    chat: chats[kind],
+    state: kind === 'ask' ? askState : debateState,
+    page,
+    links: () => host.links(),
+    visible: view === kind && !peek,
+    onModelChange: (model) => changeAskModel(kind, model),
+    theme,
+    wide: widthBefore !== null,
+    onWide: toggleWide,
+    copy: async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard"),
+  });
+
   const zoomedCount = Object.keys(pointLevels).length;
   const shown = data?.digest ?? partial;
   const title = shown?.title || page?.title || document.title || 'This page';
@@ -684,7 +710,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
               <button
                 role="tab"
                 data-testid="tab-digest"
-                aria-selected={view !== 'ask'}
+                aria-selected={!inChat}
                 onClick={() => {
                   setThemePreview(null);
                   setView('digest');
@@ -692,22 +718,25 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
               >
                 Digest
               </button>
-              <button
-                role="tab"
-                data-testid="tab-ask"
-                aria-selected={view === 'ask'}
-                onClick={() => {
-                  setThemePreview(null);
-                  setPopover(null);
-                  setView('ask');
-                }}
-              >
-                Ask
-                {view !== 'ask' && askState.turns.some((t) => t.running && pendingApproval(t.steps)) && <span class="ed-tab-dot" title="Waiting for your approval" />}
-              </button>
+              {([['ask', 'Ask', askState], ['debate', 'Debate', debateState]] as const).map(([kind, name, state]) => (
+                <button
+                  key={kind}
+                  role="tab"
+                  data-testid={`tab-${kind}`}
+                  aria-selected={view === kind}
+                  onClick={() => {
+                    setThemePreview(null);
+                    setPopover(null);
+                    setView(kind);
+                  }}
+                >
+                  {name}
+                  {view !== kind && state.turns.some((t) => t.running && pendingApproval(t.steps)) && <span class="ed-tab-dot" title="Waiting for your approval" />}
+                </button>
+              ))}
             </div>
             <span class="ed-spacer" />
-            {view !== 'ask' && (
+            {!inChat && (
               <>
                 <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
                 <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
@@ -734,7 +763,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
           <h1 class="ed-title" title={title}>
             {title}
           </h1>
-          <div class="ed-meta" hidden={view === 'ask'}>
+          <div class="ed-meta" hidden={inChat}>
             {page?.siteName && <span>{page.siteName}</span>}
             {page?.source && !page.source.problem && (
               <>
@@ -771,7 +800,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
           onPointerLeave={() => setTarget(null)}
           onMouseUp={view === 'digest' && (status === 'ready' || status === 'streaming') ? onSelectText : undefined}
           onScroll={popover ? () => setPopover(null) : undefined}
-          hidden={view === 'ask'}
+          hidden={inChat}
         >
           {view === 'settings' ? (
             <div class="ed-content">
@@ -887,23 +916,22 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
           ) : null}
         </div>
 
-        <div class="ed-ask-wrap" hidden={view !== 'ask'}>
-          <Ask
-            chat={chat}
-            page={page}
-            links={() => host.links()}
-            state={askState}
-            incoming={incoming}
-            selection={selection}
-            onSelectionDone={() => setSelection('')}
-            visible={view === 'ask' && !peek}
-            onModelChange={changeAskModel}
-            theme={theme}
-            wide={widthBefore !== null}
-            onWide={toggleWide}
-            copy={async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard")}
-          />
-        </div>
+        {drawn.current.ask && (
+          <div class="ed-ask-wrap" hidden={view !== 'ask'}>
+            <Ask
+              {...chatProps('ask')}
+              incoming={incoming}
+              onIncomingDone={() => setIncoming(null)}
+              selection={selection}
+              onSelectionDone={() => setSelection('')}
+            />
+          </div>
+        )}
+        {drawn.current.debate && (
+          <div class="ed-ask-wrap" hidden={view !== 'debate'}>
+            <DebateTab {...chatProps('debate')} />
+          </div>
+        )}
 
         {popover && view === 'digest' && (
           <form

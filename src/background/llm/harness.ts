@@ -4,6 +4,7 @@
 // errors into friendly messages, and (for JSON replies) validates every reply and
 // retries once with the validation errors.
 
+import type { Exchange } from '../../shared/exchange';
 import type { AppError, Result } from '../../shared/types';
 import { isClaude } from '../../shared/types';
 import { parseAndValidate, repairText, type Schema } from '../../shared/validate';
@@ -150,6 +151,8 @@ export interface StructuredCall {
   /** Extra checks beyond the schema (e.g. ids that must match); return problems found. */
   check?: (data: any) => string[];
   report?: CallReport;
+  /** Filled in with the exact request and response of the last attempt. */
+  trace?: Exchange;
 }
 
 /** One JSON reply that follows `schema`: validated, and retried once with the errors if it doesn't. */
@@ -166,7 +169,7 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
   for (let i = 0; i < 5; i++) {
     if (call.report) call.report.requests++;
     const r = await sendTurn(
-      { apiKey: call.apiKey, model: call.model, system: call.system, messages, opt, format: { name: call.schemaName, schema: call.schema }, onText: call.onText },
+      { apiKey: call.apiKey, model: call.model, system: call.system, messages, opt, format: { name: call.schemaName, schema: call.schema }, onText: call.onText, trace: call.trace },
       call.timeoutMs,
     );
     switch (r.kind) {

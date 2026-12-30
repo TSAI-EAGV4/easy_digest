@@ -1385,13 +1385,110 @@
   white-space: normal;
   color: var(--accent-strong) !important;
 }
-/* The debate button. */
-.ed-debate {
-  margin-bottom: 22px;
-  padding: 16px;
-  border: 1px solid var(--accent-line);
+/* ---------- Debate tab: where it starts ---------- */
+
+.ed-home > .ed-segment {
+  margin-bottom: 20px;
+}
+.ed-home h3 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 22px;
+}
+.ed-home p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.ed-topics,
+.ed-saved-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ed-topics li + li {
+  margin-top: 10px;
+}
+.ed-topics button,
+.ed-saved-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.ed-topics button {
+  padding: 13px 16px;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--accent-soft);
+  background: var(--surface);
+}
+.ed-topics button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.ed-topics button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ed-topics b,
+.ed-saved-list b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 650;
+}
+.ed-topics span,
+.ed-saved-list span {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.ed-topics .ed-side {
+  display: table;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.ed-topics em {
+  font-style: normal;
+  font-weight: 650;
+}
+.ed-topics .is-yes {
+  color: var(--accent-strong);
+}
+.ed-topics .is-no {
+  color: var(--danger);
+}
+.ed-saved-list li + li {
+  border-top: 1px solid var(--line);
+}
+.ed-saved-list button {
+  padding: 11px 8px;
+  border-radius: 8px;
+}
+.ed-saved-list button:hover {
+  background: var(--hover);
+}
+.ed-elsewhere {
+  margin: 0 0 16px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.ed-elsewhere a {
+  color: var(--text);
+  font-weight: 600;
+}
+.ed-ask-input.is-closed {
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.ed-home .ed-debate-row {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 13.5px;
 }
 .ed-debate-row {
   display: flex;
@@ -1458,11 +1555,11 @@
   color: var(--muted);
   font: 600 12px/1.5 var(--sans);
 }
-.ed-side.is-for {
+.ed-side.is-yes {
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
-.ed-side.is-against {
+.ed-side.is-no {
   background: var(--danger-soft);
   color: var(--danger);
 }
@@ -1912,9 +2009,19 @@
     font-size: 0; /* the mark alone */
     gap: 0;
   }
-  .ed-zoom-label,
   .ed-toolbar .ed-sep {
     display: none;
+  }
+  /* The zoom has a row of its own, so Settings and Close always fit. */
+  .ed-toolbar {
+    flex-wrap: wrap;
+  }
+  .ed-zoom-label,
+  .ed-toolbar .ed-zoom {
+    order: 1;
+  }
+  .ed-zoom-label {
+    flex: 1;
   }
   .ed-toolbar .ed-tabs button {
     padding: 0 10px !important;
@@ -1947,8 +2054,8 @@
   cursor: pointer;
 }
 .ed-older {
-  flex: none;
-  max-height: 240px;
+  flex: 1 0 100%;
+  max-height: 45vh;
   overflow-y: auto;
   margin: 0;
   padding: 6px 20px;

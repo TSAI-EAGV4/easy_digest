@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runAgent, type AgentContext } from '../../src/background/agent';
 import { connect, MCP_URL, type Server } from '../../src/background/mcp';
-import type { AskStep, PageInput } from '../../src/shared/types';
+import type { AskStep, DebateRef, PageInput } from '../../src/shared/types';
 
 const TOKENS = { full: 'full-token', read: 'read-token' };
 const page: PageInput = { url: 'https://x.org/a', title: 'T', siteName: 'x.org', text: 'Some text.', wordCount: 2, coveragePct: 100 };
@@ -92,7 +92,7 @@ describe('MCP client', () => {
 
 describe('approval', () => {
   /** Runs the agent; the model makes these calls, one per turn. */
-  async function run(calls: Array<[string, unknown]>, over: Partial<AgentContext> = {}) {
+  async function run(calls: Array<[string, unknown]>, { kind = 'debate', debate, ...over }: Partial<AgentContext> & { kind?: 'ask' | 'debate'; debate?: DebateRef } = {}) {
     const ran: string[] = [];
     const { fetch: rpc, server } = await connected((name, args) => {
       ran.push(name);
@@ -109,7 +109,7 @@ describe('approval', () => {
     }));
     const steps: AskStep[] = [];
     const ctx: AgentContext = { page, links: [], server, askFirst: true, approve: vi.fn(async () => true), ...over };
-    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
+    const r = await runAgent({ kind, debate, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
     const tool = (name: string) => steps.find((s) => s.type === 'tool' && s.name === name) as any;
     return { r, ran, steps, ctx, bodies, tool };
   }
@@ -173,5 +173,17 @@ describe('approval', () => {
     const [a, b] = [{ required: ['x'] }, {}].map((more) => ({ name: 'n', inputSchema: { type: 'object', properties: { x: { type: 'string' } }, ...more } }));
     vi.stubGlobal('fetch', vi.fn(async () => rpcReply({ tools: [a, b] })));
     expect(((await connect('full', TOKENS)) as Server).tools.map((t) => t.strict)).toEqual([true, false]);
+  });
+
+  it('Ask gets the web but not the library; Debate is told which debate is open', async () => {
+    const names = (body: any) => body.tools.map((t: any) => t.name);
+    const debate = { id: 'D-4', question: 'Q?', page_title: 'T', page_url: 'https://elsewhere.org/' };
+    const inDebate = await run([], { debate });
+    expect(names(inDebate.bodies[0])).toEqual(expect.arrayContaining(['list_debates', 'delete_debate']));
+    expect(JSON.stringify(inDebate.bodies[0].input)).toContain('about_this_page');
+    const inAsk = await run([['delete_debate', { debate_id: 'D-1' }]], { kind: 'ask' });
+    expect(names(inAsk.bodies[0]).some((n: string) => n.includes('debate'))).toBe(false);
+    expect(inAsk.ran).toEqual([]); // even if the model calls it anyway
+    expect(inAsk.tool('delete_debate').result.ok).toBe(false);
   });
 });

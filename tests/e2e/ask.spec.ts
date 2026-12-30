@@ -76,7 +76,7 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await expect(json).toContainText('"previous_response_id"');
   const allTools = json.getByRole('button', { name: /"tools"/ });
   await expect(allTools).toHaveAttribute('aria-expanded', 'false');
-  await expect(allTools).toContainText('12 items');
+  await expect(allTools).toContainText('6 items');
   await expect(json.getByRole('button', { expanded: true })).toHaveCount(1); // only the outermost
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/json-folded.png` });
   await allTools.click();

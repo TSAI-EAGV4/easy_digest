@@ -92,7 +92,7 @@ describe('agent loop (OpenAI)', () => {
     ];
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!())));
     const steps: any[] = [];
-    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
+    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
     expect(r.ok).toBe(true);
     expect(bodies.map((b) => b.previous_response_id)).toEqual([undefined, 'r1', undefined, 'r2']);
     expect(bodies.map((b) => b.input.map((i: any) => i.role ?? i.type))).toEqual([
@@ -114,7 +114,7 @@ describe('agent loop (OpenAI)', () => {
       if (b.previous_response_id) return lostReply();
       return openaiReply([bodies.length > 6 ? call('z', 'give_answer', answer) : call(`c${bodies.length}`, 'search_page', { query: 'yeast', max_results: 1 })], `r${bodies.length}`);
     }));
-    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
     expect(r.ok).toBe(true);
     expect(bodies.map((b) => !!b.previous_response_id)).toEqual([false, true, false, true, false, false, false]);
     expect(bodies.at(-1).store).toBe(false);
@@ -129,7 +129,7 @@ describe('agent loop (OpenAI)', () => {
     ];
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), openaiReply(replies.shift()!))));
     const steps: any[] = [];
-    const r = await runAgent({ question: 'What is in a starter?', selected: 'starter', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
+    const r = await runAgent({ kind: 'ask', question: 'What is in a starter?', selected: 'starter', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
 
     expect(r.ok && r.data.answer.title).toBe('Bacteria and yeast');
     expect(bodies).toHaveLength(3);
@@ -158,7 +158,7 @@ describe('agent loop (OpenAI)', () => {
     const bodies: any[] = [];
     const replies = [[call('c1', 'give_answer', { ...answer, follow_ups: ['Only one?'] })], [call('c2', 'give_answer', answer)]];
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), openaiReply(replies.shift()!))));
-    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
     expect(r.ok && r.data.answer.follow_ups).toHaveLength(3);
     expect(bodies[1].input.at(-1).output).toContain('follow_ups: needs at least 3');
   });
@@ -167,14 +167,14 @@ describe('agent loop (OpenAI)', () => {
     const replies = [[{ type: 'message', content: [{ type: 'output_text', text: 'It has yeast.' }] }], [call('c1', 'give_answer', answer)]];
     const bodies: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), openaiReply(replies.shift()!))));
-    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
     expect(r.ok).toBe(true);
     expect(bodies[1].input.at(-1).content).toContain('give_answer');
   });
 
   it('stops with a clear error after the step limit', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => openaiReply([call(`c${Math.random()}`, 'search_page', { query: 'nothing here', max_results: 2 })])));
-    const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
+    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.message).toMatch(/No answer after 12 steps.*No passage/);
   });
@@ -204,7 +204,7 @@ describe('agent loop (Claude)', () => {
         let calls = 0;
         const hang = (init: any) => new Promise((_, no) => init.signal.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))));
         vi.stubGlobal('fetch', vi.fn((_u: any, init: any) => (++calls === 1 ? hang(init) : Promise.resolve(Response.json({ error: { message: 'second' } }, { status: 401 })))));
-        const run = runAgent({ question: 'q', selected: '', page, apiKey: 'k', model, history: [] }, ctx(), () => {});
+        const run = runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model, history: [] }, ctx(), () => {});
         await vi.advanceTimersByTimeAsync(26_000);
         const r = await run;
         expect(calls).toBe(2);
@@ -221,7 +221,7 @@ describe('agent loop (Claude)', () => {
     const expired = () => Response.json({ type: 'error', error: { type: 'not_found_error', message: 'No thread state was found.', details: { error_code: 'thread_not_found' } } }, { status: 404 });
     const replies = [() => claudeToolUse('tu_1', 'list_page_links', { filter: '' }), () => claudeToolUse('tu_2', 'list_page_links', { filter: 'home' }), expired, () => claudeToolUse('tu_3', 'give_answer', answer)];
     vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => (urls.push(String(u)), bodies.push(JSON.parse(init.body)), replies.shift()!())));
-    const r = await runAgent({ question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
+    const r = await runAgent({ kind: 'ask', question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
     expect(r.ok).toBe(true);
     expect(bodies.map((b) => b.thread)).toEqual([{ type: 'create' }, { type: 'continue', previous_message_id: 'msg_tu_1' }, { type: 'continue', previous_message_id: 'msg_tu_2' }, { type: 'create' }]);
     expect(bodies.map((b) => b.messages.length)).toEqual([1, 1, 1, 5]);
@@ -238,7 +238,7 @@ describe('agent loop (Claude)', () => {
     const bodies: any[] = [];
     const replies = [claudeToolUse('tu_1', 'give_answer', answer), claudeToolUse('tu_2', 'give_answer', answer)];
     vi.stubGlobal('fetch', vi.fn(async (_u: any, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!)));
-    const input = { question: 'q', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5' };
+    const input = { kind: 'ask' as const, question: 'q', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5' };
     const first = await runAgent({ ...input, history: [] }, ctx(), () => {});
     await runAgent({ ...input, effort: 'high', history: first.ok ? first.data.history : [] }, ctx(), () => {});
     expect(bodies[1].thread).toEqual({ type: 'create' });
@@ -250,7 +250,7 @@ describe('agent loop (Claude)', () => {
     const bodies: any[] = [];
     const replies = [claudeToolUse('tu_1', 'list_page_links', { filter: '' }), claudeToolUse('tu_2', 'give_answer', answer)];
     vi.stubGlobal('fetch', vi.fn(async (_u: any, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!)));
-    const r = await runAgent({ question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
+    const r = await runAgent({ kind: 'ask', question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
     expect(r.ok && r.data.answer.title).toBe('Bacteria and yeast');
     expect(bodies[0].tools.find((t: any) => t.name === 'search_page').input_schema.required).toEqual(['query', 'max_results']);
     expect(bodies[0].output_config).toEqual({ effort: 'medium' });

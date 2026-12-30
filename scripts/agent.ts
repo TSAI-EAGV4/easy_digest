@@ -18,10 +18,14 @@ import fs from 'node:fs';
 import { runAgent } from '../src/background/agent';
 import { connect } from '../src/background/mcp';
 import type { Msg } from '../src/background/llm/types';
+import { debateAfter } from '../src/ui/chat';
+import { debatePrompt } from '../src/ui/debatePrompt';
 import { readRequest, readResponse, type Entry } from '../src/shared/exchange';
-import { isClaude, type AskStep, type PageInput, type PageLink } from '../src/shared/types';
+import { isClaude, type AskStep, type ChatKind, type DebateRef, type PageInput, type PageLink } from '../src/shared/types';
 
 interface Example {
+  /** The tab it is asked in. */
+  tab: ChatKind;
   url: string;
   selected: string;
   question: string;
@@ -33,34 +37,40 @@ interface Example {
 
 const EXAMPLES: Example[] = [
   {
+    tab: 'ask',
     url: 'https://en.wikipedia.org/wiki/Sourdough',
     selected: 'lactic acid bacteria',
     question: 'What is the usual ratio of these bacteria to yeast in a starter, and is there recent research on it?',
   },
   {
+    tab: 'ask',
     url: 'https://paulgraham.com/greatwork.html',
     selected: '',
     question: 'What does the essay say about curiosity? Quote the key line.',
   },
   {
+    tab: 'ask',
     url: 'https://www.anthropic.com/engineering/building-effective-agents',
     selected: '',
     question: 'Which links on this page are about tools or tool use? Read one and summarize what it adds.',
   },
   {
+    tab: 'ask',
     url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching',
     selected: 'stale-while-revalidate',
     question: 'Is this supported in all major browsers today?',
   },
   {
-    // The debate button's prompt: the internet, the local file and the Prefab screen (create).
+    // What a click on a suggested question sends: the internet, the local file and the Prefab screen (create).
+    tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
-    question: 'Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.',
+    question: debatePrompt('Should founders stay hands-on as their company grows?', 3),
     approve: true,
   },
   {
-    // Read and update.
+    // Read and update the debate that is open.
+    tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
     question: 'Add one more source to this debate, from someone who studies management.',
@@ -68,6 +78,7 @@ const EXAMPLES: Example[] = [
   },
   {
     // Delete, declined by the user.
+    tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
     question: 'Delete this debate from my library.',
@@ -75,6 +86,7 @@ const EXAMPLES: Example[] = [
   },
   {
     // The server refuses a read-only caller.
+    tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
     question: 'Delete this debate from my library.',
@@ -146,6 +158,7 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
   const lines = [
     `# ${model} · ${new URL(ex.url).hostname}`,
     '',
+    `- Tab: ${ex.tab === 'ask' ? 'Ask' : 'Debate'}`,
     `- Page: ${ex.url}`,
     `- Selected text: ${ex.selected ? `"${ex.selected}"` : '(none)'}`,
     `- Question: ${ex.question}`,
@@ -193,6 +206,8 @@ async function main() {
   const tokens = JSON.parse(fs.readFileSync('server/data/tokens.json', 'utf8'));
 
   for (const model of MODELS) {
+    /** The debate that is open, as in the Debate tab. */
+    let debate: DebateRef | undefined;
     const apiKey = envKey(isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY');
     for (const { n, ex } of examples) {
       const { page, links } = pages.get(ex.url)!;
@@ -208,9 +223,10 @@ async function main() {
       const steps: AskStep[] = [];
       console.log(`\n[${model}] example ${n}: ${ex.question}`);
       const t0 = Date.now();
-      const r = await runAgent({ question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
+      const r = await runAgent({ kind: ex.tab, debate: ex.tab === 'debate' ? debate : undefined, question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
         if (s.type === 'thinking') return;
         steps.push(s);
+        debate = debateAfter(steps, debate);
         if (s.type === 'tool') console.log(`  ${s.result.ok ? '✓' : '✗'} ${s.name} ${short(s.args, 100)}`);
       });
       const ms = Date.now() - t0;

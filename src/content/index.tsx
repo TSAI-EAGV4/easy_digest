@@ -5,7 +5,7 @@ import { render } from 'preact';
 import css from '../ui/styles.css';
 import { App, type PageHost } from '../ui/App';
 import { backgroundApi } from '../ui/api';
-import { Chat } from '../ui/chat';
+import { PageChats } from '../ui/chat';
 import { send, type ContentMessage } from '../shared/messages';
 import { normalizeUrl } from '../shared/util';
 import { extractLinks } from './extract';
@@ -41,24 +41,26 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-/** The Ask chat of each page shown in this document (sites like YouTube change page without a reload). */
-const chats = new Map<string, Chat>();
+/** The chats of each page shown in this document (sites like YouTube change page without a reload). */
+const chats = new Map<string, PageChats>();
 
-async function chatForPage(): Promise<Chat> {
+async function chatsForPage(): Promise<PageChats> {
   const url = normalizeUrl(location.href);
-  const saved = chats.has(url) ? null : await send({ type: 'loadChat', url }).catch(() => null);
-  let chat = chats.get(url);
-  if (!chat) {
-    chat = new Chat(
+  const saved = chats.has(url) ? null : await send({ type: 'loadPage', url }).catch(() => null);
+  let page = chats.get(url);
+  if (!page) {
+    page = new PageChats(
       {
         api: backgroundApi,
-        save: (c) => void send({ type: 'saveChat', url, chat: c }).catch(() => {}),
+        save: (chat) => void send({ type: 'saveChat', url, chat }).catch(() => {}),
+        load: (id) => send({ type: 'openChat', id }).catch(() => null),
       },
+      (view) => void send({ type: 'saveView', url, view }).catch(() => {}),
       saved,
     );
-    chats.set(url, chat);
+    chats.set(url, page);
   }
-  return chat;
+  return page;
 }
 
 const WIDTH_KEY = 'panelWidth';
@@ -132,13 +134,13 @@ function mount() {
     .get(WIDTH_KEY)
     .then((v) => (host.panelWidth = Number(v[WIDTH_KEY]) || 0))
     .catch(() => 0);
-  Promise.all([chatForPage(), width]).then(([chat]) => {
+  Promise.all([chatsForPage(), width]).then(([chats]) => {
     if (hostEl !== el) return; // closed meanwhile
     render(
     <App
       api={backgroundApi}
       host={host}
-      chat={chat}
+      chats={chats}
       hostEl={el}
       onClose={unmount}
       registerClose={(fn) => (requestClose = fn)}

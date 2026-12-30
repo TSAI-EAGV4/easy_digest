@@ -61,6 +61,15 @@ export function Settings(props: {
     }
   };
 
+  const clearChats = async () => {
+    try {
+      const r = await send({ type: 'clearChats' });
+      setStatus(`Deleted ${r.removed} past chat${r.removed === 1 ? '' : 's'}. Saved debates stay in your library.`);
+    } catch {
+      setStatus(LOST);
+    }
+  };
+
   return (
     <div class="ed-settings ed-anim" data-testid="settings">
       <h2>Settings</h2>
@@ -151,7 +160,7 @@ export function Settings(props: {
           ))}
         </div>
         <p class="ed-field-help">
-          What Ask may do on the EasyDigest server (web search, your saved debates). Full asks you before every
+          What Ask and Debate may do on the EasyDigest server (web search, your saved debates). Full asks you before every
           change. With Read only the server refuses changes. Off uses only the page.
         </p>
       </div>
@@ -185,7 +194,10 @@ export function Settings(props: {
             Back to digest
           </button>
         )}
-        <button class="ed-btn" style={{ marginLeft: 'auto' }} onClick={clear}>
+        <button class="ed-btn" style={{ marginLeft: 'auto' }} data-testid="clear-chats" onClick={clearChats}>
+          Delete past chats
+        </button>
+        <button class="ed-btn" onClick={clear}>
           Clear cached digests
         </button>
       </div>

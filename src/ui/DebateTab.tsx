@@ -1,0 +1,196 @@
+// The Debate tab: what other people think about a question this page takes a side on. It starts
+// with questions to pick from and every debate saved before, whichever page it was about.
+
+import { useEffect, useState } from 'preact/hooks';
+import { send } from '../shared/messages';
+import type { DebateRef, Result, SavedDebate, Topics } from '../shared/types';
+import { normalizeUrl } from '../shared/util';
+import { SIDES } from './Approval';
+import { ChatView, isElsewhere, type ChatProps } from './ChatView';
+import { debatePrompt } from './debatePrompt';
+
+const LOST: Result<never> = { ok: false, error: { code: 'unknown', message: 'EasyDigest was updated or reloaded. Refresh this page and try again.' } };
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const site = (url: string) => (URL.canParse(url) && new URL(url).hostname.replace(/^www\./, '')) || 'local file';
+const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
+
+export function DebateTab(props: ChatProps) {
+  const { chat, state, page } = props;
+  const [draft, setDraft] = useState('');
+  const [count, setCount] = useState(3);
+  const [saved, setSaved] = useState<Result<SavedDebate[]> | null>(null);
+  const [topics, setTopics] = useState<Result<Topics> | null>(null);
+  /** The start has two parts: questions for a new debate, and the saved ones. */
+  const [list, setList] = useState<'new' | 'saved'>('new');
+  const atHome = !state.turns.length && !state.debate;
+  const running = state.turns.some((t) => t.running);
+  const debates = saved?.ok ? saved.data : [];
+  const here = (d: DebateRef) => !!page && normalizeUrl(d.page_url) === normalizeUrl(page.url);
+
+  const loadSaved = () => send({ type: 'listDebates' }).then(setSaved, () => setSaved(LOST));
+  function loadTopics() {
+    setTopics(null);
+    send({ type: 'topics', page: page! }).then(setTopics, () => setTopics(LOST));
+  }
+
+  useEffect(() => {
+    if (props.visible && atHome) loadSaved();
+  }, [props.visible, atHome]);
+  useEffect(() => {
+    if (props.visible && atHome && page?.text && !topics) loadTopics();
+  }, [props.visible, atHome, page?.url]);
+
+  function start(question: string) {
+    if (!page || running) return;
+    setDraft('');
+    chat.ask(debatePrompt(question, count), '', page, props.links());
+  }
+
+  function ask(question: string) {
+    if (!page || running) return;
+    setDraft('');
+    chat.ask(question, '', page, props.links());
+  }
+
+  /** Opens a saved debate with the chat that made it, if that is still kept. */
+  async function open(d: DebateRef) {
+    const chats = await send({ type: 'listChats', kind: 'debate' }).catch(() => []);
+    // Ids start again in another library file, so the question must match too.
+    const made = chats.find((c) => c.debate?.id === d.id && c.debate.question === d.question);
+    if (!made || !(await chat.open(made.id))) chat.openDebate({ id: d.id, question: d.question, page_title: d.page_title, page_url: d.page_url });
+  }
+
+  /** A link inside the debate screen. */
+  async function onShow(id: string | null) {
+    if (running) return;
+    const r = id ? await send({ type: 'listDebates' }).catch(() => LOST) : null;
+    const d = r?.ok ? r.data.find((x) => x.id === id) : undefined;
+    if (d) await open(d);
+    else home();
+  }
+
+  /** Back to the start, at the saved debates. */
+  function home() {
+    setList('saved');
+    chat.reset();
+  }
+
+  const ready = !!page && !!saved?.ok;
+  return (
+    <ChatView
+      {...props}
+      label="Debate"
+      draft={draft}
+      setDraft={setDraft}
+      placeholder={atHome ? 'Or type your own question to debate…' : 'Ask about this debate, or change it…'}
+      submitLabel={atHome ? 'Debate' : 'Ask'}
+      onSubmit={atHome ? start : ask}
+      onAsk={ask}
+      onShowDebate={onShow}
+      homeSteps={topics?.ok ? [topics.data.step] : undefined}
+      actions={
+        <button class="ed-btn is-small" data-testid="all-debates" disabled={atHome || running} title={running ? 'Stop the debate first' : undefined} onClick={home}>
+          All debates
+        </button>
+      }
+      note={
+        isElsewhere(state.debate && { url: state.debate.page_url }, page) && (
+          <p class="ed-elsewhere" data-testid="elsewhere">
+            This debate is about another page:{' '}
+            <a href={state.debate!.page_url} target="_blank" rel="noopener noreferrer">
+              {state.debate!.page_title}
+            </a>
+          </p>
+        )
+      }
+      home={
+        <div class="ed-home">
+          {saved && !saved.ok && (
+            <div class="ed-ask-error" role="alert" data-testid="debate-problem">
+              {saved.error.message}{' '}
+              <button class="ed-link-btn" data-testid="debate-retry" onClick={loadSaved}>
+                Try again
+              </button>
+            </div>
+          )}
+          <div class="ed-segment" role="group" aria-label="New or saved debates">
+            <button data-testid="list-new" aria-pressed={list === 'new'} onClick={() => setList('new')}>
+              New debate
+            </button>
+            <button data-testid="list-saved" aria-pressed={list === 'saved'} onClick={() => setList('saved')}>
+              My debates{debates.length > 0 && ` (${debates.length})`}
+            </button>
+          </div>
+          {list === 'new' && (
+          <section>
+            <h3>What do others think?</h3>
+            <p>Pick a question this page takes a side on. You'll see its view next to what other sources say.</p>
+            <div class="ed-debate-row">
+              <span>Compare with</span>
+              <div class="ed-segment" role="group" aria-label="Number of sources">
+                {[3, 5].map((n) => (
+                  <button key={n} aria-pressed={count === n} data-testid={`debate-${n}`} onClick={() => setCount(n)}>
+                    {n} sources
+                  </button>
+                ))}
+              </div>
+            </div>
+            {page && !page.text ? (
+              <p>There is no text on this page to find questions in. You can type your own below.</p>
+            ) : !topics ? (
+              <p class="ed-progress" role="status" data-testid="topics-loading">
+                <span class="ed-spinner" />
+                Finding questions worth debating…
+              </p>
+            ) : !topics.ok ? (
+              <p data-testid="topics-error">
+                Couldn't suggest questions. {topics.error.message}{' '}
+                <button class="ed-link-btn" onClick={loadTopics}>
+                  Try again
+                </button>
+              </p>
+            ) : topics.data.topics.length === 0 ? (
+              <p data-testid="topics-none">This page doesn't take a side on anything people argue about. You can type your own question below.</p>
+            ) : (
+              <ul class="ed-topics">
+                {topics.data.topics.map((t) => {
+                  const before = debates.find((d) => here(d) && plain(d.question) === plain(t.question));
+                  return (
+                    <li key={t.question}>
+                      <button data-testid="topic" disabled={!ready} onClick={() => (before ? open(before) : start(t.question))}>
+                        <b>{t.question}</b>
+                        <span>
+                          This page says <em class={`is-${t.side}`}>{SIDES[t.side].toLowerCase()}</em>. {t.why}
+                        </span>
+                        {before && <span class="ed-side">Saved, click to open</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          )}
+          {list === 'saved' && saved?.ok && (
+            <section data-testid="my-debates">
+              <h3>My debates</h3>
+              <p>{debates.length ? 'Every debate you saved, from any page.' : 'Nothing saved yet. Debates are kept here, whichever page you are on.'}</p>
+              <ul class="ed-saved-list">
+                {debates.map((d) => (
+                  <li key={d.id}>
+                    <button data-testid="saved-debate" onClick={() => open(d)}>
+                      <b>{d.question}</b>
+                      <span>
+                        {here(d) ? 'This page' : `${d.page_title}, ${site(d.page_url)}`} · {d.sources.length} source{d.sources.length === 1 ? '' : 's'} · {day(d.updated)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      }
+    />
+  );
+}

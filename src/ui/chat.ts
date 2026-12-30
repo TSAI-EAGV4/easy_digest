@@ -1,9 +1,21 @@
-// One page's Ask chat. It lives in the page's content script, outside the panel, so
-// closing the panel neither loses the chat nor stops a running question. A copy goes to
-// the worker's per-tab store (background/chats.ts), so it also survives a reload.
+// The chat of one tab (Ask or Debate) on one page. It lives in the page's content script, outside
+// the panel, so closing the panel neither loses it nor stops a running question. Every chat is
+// also stored by the worker (background/chats.ts): it survives a reload and can be opened from
+// any other page.
 
 import type { Msg } from '../background/llm/types';
-import { ASK_EFFORT, DEFAULT_SETTINGS, type AppError, type AskEffort, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
+import {
+  ASK_EFFORT,
+  DEFAULT_SETTINGS,
+  type AppError,
+  type AskAnswer,
+  type AskEffort,
+  type AskStep,
+  type ChatKind,
+  type DebateRef,
+  type PageInput,
+  type PageLink,
+} from '../shared/types';
 import type { Api, AskRun } from './api';
 
 export interface Turn {
@@ -18,31 +30,37 @@ export interface Turn {
 }
 
 export interface AskState {
-  /** When the chat began; tells chats apart. */
-  startedAt: number;
+  id: string;
+  kind: ChatKind;
+  /** When the last question was asked. */
+  usedAt: number;
+  /** The page it was asked on. Set by the first question. */
+  page?: { title: string; url: string };
+  /** Debate: the saved debate this chat is about. */
+  debate?: DebateRef;
   model: string;
   effort: AskEffort;
   turns: Turn[];
   history: Msg[];
 }
 
-/** What is saved for a page in a tab. */
-export interface SavedChat {
-  state: AskState;
-  /** Earlier chats on this page, last used first. */
-  older?: AskState[];
+/** What a page in a tab was showing. */
+export interface SavedPage {
   /** The tab the user was on, so the panel reopens there. */
-  view: 'digest' | 'ask';
+  view: 'digest' | ChatKind;
+  ask: AskState | null;
+  debate: AskState | null;
 }
 
 export interface ChatDeps {
   api: Api;
-  save: (chat: SavedChat) => void;
+  save: (chat: AskState) => void;
+  load: (id: string) => Promise<AskState | null>;
 }
 
 const interrupted = (why: string): AppError => ({ code: 'unknown', message: `${why} before the answer was ready. Ask again.` });
 
-const newChat = (model: string, effort = ASK_EFFORT): AskState => ({ startedAt: Date.now(), model, effort, turns: [], history: [] });
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** The chat with a question that was still running marked as cut off. */
 const cutOff = (s: AskState, why: string): AskState => ({
@@ -50,25 +68,46 @@ const cutOff = (s: AskState, why: string): AskState => ({
   turns: s.turns.map((t) => (t.running ? { ...t, running: false, error: interrupted(why) } : t)),
 });
 
+/** Which saved debate is open after the last of these steps. */
+export function debateAfter(steps: AskStep[], open?: DebateRef): DebateRef | undefined {
+  const s = steps[steps.length - 1];
+  if (s?.type !== 'tool' || !s.result.ok) return open;
+  const data = s.result.data as any;
+  const ref = (d: any): DebateRef => ({ id: d.id, question: d.question, page_title: d.page_title, page_url: d.page_url });
+  if (s.name === 'save_debate') return ref(data.saved);
+  if (s.name === 'update_debate') return ref(data.updated);
+  const id = (s.args as { debate_id?: string } | null)?.debate_id;
+  if (s.name !== 'show_debate' || !id || id === open?.id) return open;
+  // One that was saved before: an earlier step has looked it up.
+  const seen = steps.flatMap((x) => (x.type === 'tool' && x.result.ok ? [x.result.data as any, ...((x.result.data as any)?.debates ?? [])] : []));
+  const found = seen.find((d) => d?.id === id && d.page_url);
+  return found ? ref(found) : open;
+}
+
 export class Chat {
-  state = newChat(DEFAULT_SETTINGS.askModel);
-  older: AskState[] = [];
-  view: SavedChat['view'] = 'digest';
+  state: AskState;
   private run: AskRun | null = null;
   private listeners = new Set<(s: AskState) => void>();
 
   constructor(
+    readonly kind: ChatKind,
     private deps: ChatDeps,
-    saved?: SavedChat | null,
+    saved?: AskState | null,
   ) {
-    if (!saved) return;
-    this.view = saved.view;
-    this.older = saved.older ?? [];
-    this.state = cutOff({ ...newChat(saved.state.model), ...saved.state }, 'The page was reloaded');
+    this.state = saved ? cutOff(saved, 'The page was reloaded') : this.fresh(DEFAULT_SETTINGS.askModel);
+  }
+
+  private fresh(model: string, effort = ASK_EFFORT, debate?: DebateRef): AskState {
+    return { id: newId(), kind: this.kind, usedAt: Date.now(), model, effort, turns: [], history: [], ...(debate ? { debate } : {}) };
   }
 
   get running() {
     return this.state.turns.some((t) => t.running);
+  }
+
+  /** Nothing asked and no debate open. */
+  get empty() {
+    return !this.state.turns.length && !this.state.debate;
   }
 
   /** Calls `fn` on every change; returns a function that stops it. */
@@ -80,17 +119,7 @@ export class Chat {
   private set(state: AskState, save = true) {
     this.state = state;
     this.listeners.forEach((fn) => fn(state));
-    if (save) this.save();
-  }
-
-  private save() {
-    this.deps.save({ state: this.state, older: this.older, view: this.view });
-  }
-
-  setView(view: SavedChat['view']) {
-    if (view === this.view) return;
-    this.view = view;
-    if (this.state.turns.length || this.older.length) this.save();
+    if (save) this.deps.save(state);
   }
 
   /** The model from settings; a chat that has started keeps its own. */
@@ -119,31 +148,38 @@ export class Chat {
     this.set({ ...this.state, effort }, this.state.turns.length > 0);
   }
 
-  /** "New chat". The current one moves to the earlier chats. */
+  /** A new chat; the current one stays with the past ones. */
   reset() {
     this.leave();
-    this.set(newChat(this.state.model));
+    this.set(this.fresh(this.state.model));
   }
 
   /** A new chat on another model: replies only replay on the provider that wrote them. */
   switchModel(model: string) {
     this.leave();
-    this.set(newChat(model, this.state.effort));
+    this.set(this.fresh(model, this.state.effort, this.state.debate));
   }
 
-  /** Back to an earlier chat, to read or continue it. */
-  open(startedAt: number) {
-    const chat = this.older.find((c) => c.startedAt === startedAt);
-    if (!chat) return;
+  /** Opens a past chat, from this page or another. False if it is gone. */
+  async open(id: string): Promise<boolean> {
+    const chat = await this.deps.load(id);
+    if (!chat) return false;
     this.leave();
-    this.older = this.older.filter((c) => c !== chat);
-    this.set(chat);
+    this.set(cutOff(chat, 'The page was closed'));
+    return true;
   }
 
-  /** Stops a running question and puts the current chat, if it has begun, with the earlier ones. */
+  /** Opens a saved debate whose own chat is gone. */
+  openDebate(debate: DebateRef) {
+    this.leave();
+    this.set(this.fresh(this.state.model, this.state.effort, debate));
+  }
+
+  /** Stops a running question before another chat takes its place. */
   private leave() {
     this.run?.stop();
-    if (this.state.turns.length) this.older = [cutOff(this.state, 'You left this chat'), ...this.older];
+    this.run = null;
+    if (this.running) this.set(cutOff(this.state, 'You left this chat'));
   }
 
   ask(question: string, selected: string, page: PageInput, links: PageLink[]) {
@@ -154,16 +190,49 @@ export class Chat {
       this.set({ ...this.state, ...more, turns }, save);
     };
     const finished = () => ({ running: false, seconds: (Date.now() - started) / 1000 });
-    const { model, effort, history } = this.state;
-    this.set({ ...this.state, turns: [...this.state.turns, { question, selected, steps: [], running: true }] });
+    const { model, effort, history, debate } = this.state;
+    this.set({
+      ...this.state,
+      usedAt: started,
+      page: this.state.page ?? { title: page.title, url: page.url },
+      turns: [...this.state.turns, { question, selected, steps: [], running: true }],
+    });
     this.run = this.deps.api.ask(
-      { question, selected, page, links, model, effort, history },
+      { kind: this.kind, debate, question, selected, page, links, model, effort, history },
       {
         // Steps are only saved with the answer: each carries a full request.
-        onStep: (step) => step.type !== 'thinking' && update((t) => ({ steps: [...t.steps, step] }), {}, false),
+        onStep: (step) => {
+          if (step.type === 'thinking') return;
+          const steps = [...this.state.turns[this.state.turns.length - 1].steps, step];
+          const open = debateAfter(steps, this.state.debate);
+          update(() => ({ steps }), open ? { debate: open } : {}, false);
+        },
         onAnswer: (answer, history) => update(() => ({ answer, ...finished() }), { history }),
         onError: (error) => update(() => ({ error, ...finished() })),
       },
     );
+  }
+}
+
+/** Everything the panel shows for one page: the open tab and the two chats. */
+export class PageChats {
+  readonly ask: Chat;
+  readonly debate: Chat;
+  view: SavedPage['view'];
+
+  constructor(
+    deps: ChatDeps,
+    private saveView: (view: SavedPage['view']) => void,
+    saved?: SavedPage | null,
+  ) {
+    this.ask = new Chat('ask', deps, saved?.ask);
+    this.debate = new Chat('debate', deps, saved?.debate);
+    this.view = saved?.view ?? 'digest';
+  }
+
+  setView(view: SavedPage['view']) {
+    if (view === this.view) return;
+    this.view = view;
+    this.saveView(view);
   }
 }

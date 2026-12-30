@@ -1,11 +1,15 @@
 // Typed messages between the content script / options page and the background worker.
 
 import type { Msg, Usage } from '../background/llm/types';
-import type { SavedChat } from '../ui/chat';
-import type { AskEffort,
+import type { AskState, SavedPage } from '../ui/chat';
+import type {
   AppError,
   AskAnswer,
+  AskEffort,
   AskStep,
+  ChatInfo,
+  ChatKind,
+  DebateRef,
   DeepLevel,
   DeepResult,
   Digest,
@@ -13,7 +17,9 @@ import type { AskEffort,
   PageInput,
   PageLink,
   Result,
+  SavedDebate,
   Settings,
+  Topics,
 } from './types';
 
 export type Request =
@@ -27,9 +33,19 @@ export type Request =
   | { type: 'loadPdfReader' }
   /** Read the local PDF open in the sender's tab; returns base64. */
   | { type: 'readLocalPdf' }
-  /** The Ask chat of a page in the sender's tab, kept until the tab closes. */
-  | { type: 'loadChat'; url: string }
-  | { type: 'saveChat'; url: string; chat: SavedChat }
+  /** What a page in the sender's tab was showing: its view and its two chats. */
+  | { type: 'loadPage'; url: string }
+  | { type: 'saveView'; url: string; view: SavedPage['view'] }
+  /** Keeps a chat, and that this page shows it. */
+  | { type: 'saveChat'; url: string; chat: AskState }
+  /** Past chats from every page. */
+  | { type: 'listChats'; kind: ChatKind }
+  | { type: 'openChat'; id: string }
+  | { type: 'clearChats' }
+  /** Questions the page takes a side on. */
+  | { type: 'topics'; page: PageInput }
+  /** Every saved debate, from the server's library. */
+  | { type: 'listDebates' }
   /** The screen of one debate (or of all, without an id), as an HTML page. */
   | { type: 'debateScreen'; id: string | null; theme: 'light' | 'dark' };
 
@@ -47,8 +63,14 @@ export interface ResponseMap {
   openOptions: { ok: true };
   loadPdfReader: { ok: true };
   readLocalPdf: Result<string>;
-  loadChat: SavedChat | null;
+  loadPage: SavedPage;
+  saveView: { ok: true };
   saveChat: { ok: true };
+  listChats: ChatInfo[];
+  openChat: AskState | null;
+  clearChats: { ok: true; removed: number };
+  topics: Result<Topics>;
+  listDebates: Result<SavedDebate[]>;
   debateScreen: Result<string>;
 }
 
@@ -74,7 +96,7 @@ export const ASK_PORT = 'ask';
 /** UI → worker: a question, with the chat so far; then a decision for each step that needs approval. */
 export type AskPortIn = { type: 'decide'; id: string; approved: boolean } | AskQuestion;
 
-export type AskQuestion = { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
+export type AskQuestion = { type: 'ask'; kind: ChatKind; /** The saved debate that is open. */ debate?: DebateRef; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
 
 /** Worker → UI: reasoning steps as they happen, then the answer or an error. */
 export type AskPortOut =

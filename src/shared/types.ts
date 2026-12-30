@@ -220,7 +220,7 @@ export interface AskAnswer {
 
 export type ToolOutputView = { ok: true; data: unknown } | { ok: false; error: string; hint: string };
 
-/** One step of the agent's reasoning chain, shown live in the Ask tab and kept in the log. */
+/** One step of the agent's reasoning chain, shown live behind the scenes and kept in the log. */
 export type AskStep =
   | { type: 'thinking'; step: number }
   /** Whether the MCP server was there when the question was asked. */
@@ -240,3 +240,50 @@ export type AskStep =
       error?: string;
     }
   | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number; via: 'extension' | 'mcp'; /** What the user decided, if they were asked. */ approved?: boolean; };
+
+// ---------- Ask and Debate chats ----------
+
+/** The two tabs with an agent. Each has its own tools, instructions and chats. */
+export type ChatKind = 'ask' | 'debate';
+
+/** A saved debate, as far as a chat needs to know it. */
+export interface DebateRef {
+  id: string;
+  question: string;
+  page_title: string;
+  page_url: string;
+}
+
+/** A saved debate as the server lists it. */
+export interface SavedDebate extends DebateRef {
+  page_side: string;
+  sources: Array<{ title: string; url: string; side: string }>;
+  updated: string;
+}
+
+/** A past chat in the list of them. */
+export interface ChatInfo {
+  id: string;
+  kind: ChatKind;
+  page: { title: string; url: string };
+  /** The first question. */
+  question: string;
+  turns: number;
+  model: string;
+  usedAt: number;
+  /** The saved debate it is about. */
+  debate?: DebateRef;
+}
+
+/** A question the page takes a side on. */
+export interface Topic {
+  question: string;
+  side: 'yes' | 'depends' | 'no';
+  why: string;
+}
+
+/** `step`: the model call that found them, for Behind the scenes. */
+export interface Topics {
+  topics: Topic[];
+  step: AskStep;
+}

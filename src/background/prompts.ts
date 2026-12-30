@@ -13,7 +13,7 @@ Rules:
 - Never invent quotes. Every quote and source_quote must be copied exactly from the page text, character for character.
 - Do not use Markdown formatting inside the JSON strings.`;
 
-function pageBlock(page: PageInput): string {
+export function pageBlock(page: PageInput): string {
   const truncated =
     page.coveragePct < 100
       ? `\nNOTE: The page was too long and was cut. The text below is the first ${page.coveragePct}% of it.`

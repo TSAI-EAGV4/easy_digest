@@ -2,7 +2,7 @@
 // Key = normalised URL + hash of the extracted text + model, so an edited page
 // or a different model gets a fresh digest. Keeps the 50 most recently used.
 
-import type { DeepCache, DeepResult, Digest, PageInput } from '../shared/types';
+import type { DeepCache, DeepResult, Digest, PageInput, Topics } from '../shared/types';
 import { hash, normalizeUrl } from '../shared/util';
 
 const PREFIX = 'cache:';
@@ -54,7 +54,7 @@ export async function getCached(page: PageInput, model: string): Promise<CacheEn
   return entry;
 }
 
-async function write(key: string, entry: CacheEntry) {
+async function write(key: string, entry: CacheEntry | Topics) {
   try {
     await chrome.storage.local.set({ [key]: entry });
   } catch {
@@ -98,6 +98,17 @@ export function putDeep(page: PageInput, model: string, result: DeepResult): Pro
     await write(key, entry);
   });
 }
+
+// ---------- Suggested debates ----------
+
+const topicsKey = (page: PageInput) => PREFIX + hash(`topics|${normalizeUrl(page.url)}|${hash(page.text)}`);
+
+export async function getTopics(page: PageInput): Promise<Topics | undefined> {
+  const key = topicsKey(page);
+  return (await chrome.storage.local.get(key))[key] as Topics | undefined;
+}
+
+export const putTopics = (page: PageInput, topics: Topics): Promise<void> => locked(() => write(topicsKey(page), topics));
 
 export function clearCache(): Promise<number> {
   return locked(async () => {

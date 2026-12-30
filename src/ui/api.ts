@@ -7,6 +7,8 @@ import type {
   AskAnswer,
   AskEffort,
   AskStep,
+  ChatKind,
+  DebateRef,
   DeepLevel,
   DeepResult,
   Digest,
@@ -30,6 +32,9 @@ export interface DigestStream {
 }
 
 export interface AskRequest {
+  kind: ChatKind;
+  /** The saved debate that is open. */
+  debate?: DebateRef;
   question: string;
   selected: string;
   page: PageInput;
