@@ -372,6 +372,23 @@ def test_the_screen_sets_the_article_next_to_the_replies(web_app, store):
         assert words in html
 
 
+def test_the_bar_counts_the_answers_and_the_grid_shows_who_agrees_on_what():
+    sources = [
+        source(name="Stanford", side="no", replies=[reply(1), reply(2, stance="agrees")]),
+        source("https://example.net/office", name="The Office", side="no", replies=[reply(2, stance="partly")]),
+        source("https://example.org/other", name="Other", side="yes", replies=[reply(1, stance="agrees")]),
+    ]
+    raw = dict(debate(sources=sources), id="D-1", created="2026-12-30T00:00:00+00:00", updated="2026-12-30T00:00:00+00:00")
+    view = json.dumps(screen.debate(Library.model_validate({"debates": [raw]}).debates[0], main.view_url).to_json(), ensure_ascii=False)
+    assert "What 3 other sources say" in view and '"1 yes"' in view and '"2 no"' in view
+    assert "it depends" not in view  # nobody says so
+    assert view.count("bar-part") == 3
+    # 2 points x 3 sources: 4 boxes with a reply and its reason, 2 empty. The key adds 3 and 1.
+    assert (view.count('"cell f-'), view.count('"cell"')) == (4 + 3, 2 + 1)
+    assert view.count('"type": "Tooltip"') == 4
+    assert "Stanford disagrees with point 1. Grades stayed the same." in view
+
+
 def test_debates_saved_by_an_older_version_still_open(store):
     ok("save_debate", **debate())
     raw = json.loads(store.path.read_text())

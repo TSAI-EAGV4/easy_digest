@@ -10,21 +10,24 @@ from typing import Literal
 from urllib.parse import quote as escape, urlsplit
 
 from prefab_ui.app import PrefabApp
-from prefab_ui.components import H2, H3, Accordion, AccordionItem, Div, Link, Span, Text
+from prefab_ui.components import H2, H3, Accordion, AccordionItem, Div, Link, Span, Text, Tooltip
 
 from library import SIDES, STANCES, Debate, site
 
 ANSWERS = {"yes": "Yes", "depends": "It depends", "no": "No"}
 SAYS = {"agrees": "agrees", "partly": "partly agrees", "disagrees": "disagrees"}
+MARKS = {"agrees": "✓", "partly": "~", "disagrees": "✕"}
 SUMMARY = (("common_ground", "They agree that"), ("still_disputed", "They disagree about"), ("left_out", "Your article doesn't mention"))
 
 # The panel's own colors and type (src/ui/styles.css), so the screen looks like part of it.
 CSS = [
     """
     :root { --d-bg: #fbfaf7; --d-text: #1f2421; --d-muted: #5d6460; --d-line: #dedbd3; --d-own: #e5efeb;
-            --d-yes: #2f6858; --d-mid: #875308; --d-no: #a4473b; }
+            --d-yes: #2f6858; --d-mid: #5d6460; --d-no: #a4473b;
+            --f-yes: #0a8a6c; --f-mid: #b5b2a9; --f-no: #c8452f; --f-ink: #1f2421; } /* f: fills, told apart also by color-blind readers */
     .dark { --d-bg: #161917; --d-text: #e6e9e7; --d-muted: #a3aba6; --d-line: #353c38; --d-own: #223129;
-            --d-yes: #a3d0c1; --d-mid: #e3b26c; --d-no: #e59a8f; }
+            --d-yes: #a3d0c1; --d-mid: #a3aba6; --d-no: #e59a8f;
+            --f-yes: #1a9c7c; --f-mid: #6b736e; --f-no: #d4553f; --f-ink: #fff; }
     html, body, #root { background: var(--d-bg) !important; min-height: 0 !important; height: auto !important; }
     body { margin: 0; display: flow-root; overflow-wrap: anywhere; }
     #root, #root > *, .pf-app-root { padding: 0 !important; max-width: none !important; }
@@ -51,6 +54,25 @@ CSS = [
     .voice.own { background: var(--d-own); border: 0; border-radius: 10px; }
     .voice.own + .voice { border-top: 0; }
 
+    .verdict { margin: 0 0 18px; }
+    .d .bar { display: flex; gap: 2px; margin: 7px 0 6px; }
+    .bar > * { height: 12px; flex: 1; background: var(--fill); }
+    .bar > :first-child { border-radius: 4px 0 0 4px; } .bar > :last-child { border-radius: 0 4px 4px 0; } .bar > :only-child { border-radius: 4px; }
+    .keys { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 14px; }
+    .key { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; background: var(--fill); }
+    .f-yes, .f-agrees { --fill: var(--f-yes); } .f-depends, .f-partly { --fill: var(--f-mid); --ink: var(--f-ink); } .f-no, .f-disagrees { --fill: var(--f-no); }
+    .map { margin: 12px 0; }
+    .map .row { padding: 5px 0; }
+    .cells { display: flex; gap: 2px; margin-top: 3px; }
+    .cells > * { flex: 1; display: block; }
+    .head { text-align: center; }
+    .d .cell { display: block; height: 26px; border-radius: 4px; background: var(--fill, none); color: var(--ink, #fff); font: 700 14px/26px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+    .cell:not([class*='f-']) { box-shadow: inset 0 0 0 1px var(--d-line); }
+    .pf-tooltip-content { max-width: min(320px, calc(100vw - 24px)); }
+    .key .cell { flex: none; width: 18px; height: 18px; font-size: 11px; line-height: 18px; }
+    .number { color: var(--d-muted); font-weight: 600; }
+
     .point { padding: 14px 0; border-top: 1px solid var(--d-line); }
     .own-point { background: var(--d-own); border-radius: 10px; padding: 11px 13px; align-self: start; }
     .replies { padding: 12px 0 0 13px; }
@@ -66,6 +88,7 @@ CSS = [
       .heads, .pair { display: grid; grid-template-columns: 2fr 3fr; gap: 20px; }
       .heads { color: var(--d-muted); font-size: 13.5px; font-weight: 600; padding-bottom: 6px; }
       .replies { padding: 0; }
+      .map .row { display: grid; grid-template-columns: 2fr 3fr; gap: 20px; align-items: center; } .cells { margin: 0; }
       .voice { grid-template-columns: 6em 1fr; } .voice .line, .voice .read { grid-column: 2; }
     }
     .note { margin-top: 10px; }
@@ -107,11 +130,65 @@ def _voice(side: str, name: str, url: str, position: str, own: bool = False) -> 
             _read("Read the article" if own else "Read the source", url)
 
 
+def _order(d: Debate) -> list:
+    """The sources, those that answer differently from the article first."""
+    return sorted(d.sources, key=lambda s: (s.side == d.page_side, SIDES.index(s.side)))
+
+
+def _verdict(d: Debate) -> None:
+    """How the other sources answer, at a glance: one block per source."""
+    count = Counter(s.side for s in d.sources)
+    given = [side for side in SIDES if count[side]]
+    with Div(css_class="verdict"):
+        Text(f"What {len(d.sources)} other source{'s' * (len(d.sources) > 1)} say{'s' * (len(d.sources) == 1)}", css_class="quiet line")
+        with Div(css_class="bar"):
+            for side in given:
+                for _ in range(count[side]):
+                    Div(css_class=f"bar-part f-{side}")
+        with Div(css_class="keys"):
+            for side in given:
+                with Div(css_class="key"):
+                    Div(css_class=f"dot f-{side}")
+                    Text(f"{count[side]} {ANSWERS[side].lower()}")
+
+
+def _map(d: Debate) -> None:
+    """One row per source, one box per point of the article: who agrees with what."""
+    H3("Who agrees with your article", css_class="part")
+    Text(f"One box for each of the {len(d.arguments)} points below. Hover a box for the reason." if len(d.arguments) > 1 else "One box for the point below. Hover it for the reason.", css_class="quiet line")
+    with Div(css_class="map"):
+        with Div(css_class="row"):
+            Text("Point", css_class="who quiet")
+            with Div(css_class="cells quiet"):
+                for n in range(1, len(d.arguments) + 1):
+                    Text(str(n), css_class="head")
+        for s in _order(d):
+            replies = {r.argument: r for r in s.replies}
+            with Div(css_class="row"):
+                Text(plain(s.name), css_class="who name")
+                with Div(css_class="cells"):
+                    for n in range(1, len(d.arguments) + 1):
+                        if r := replies.get(n):
+                            with Tooltip(plain(f"{s.name} {SAYS[r.stance]} with point {n}. {r.reason}"), delay=0):
+                                Text(MARKS[r.stance], css_class=f"cell f-{r.stance}")
+                        else:
+                            Text("", css_class="cell")
+    with Div(css_class="keys quiet"):
+        for stance in reversed(STANCES):
+            with Div(css_class="key"):
+                Text(MARKS[stance], css_class=f"cell f-{stance}")
+                Text(SAYS[stance].capitalize())
+        with Div(css_class="key"):
+            Text("", css_class="cell")
+            Text("Doesn't mention it")
+
+
 def _point(d: Debate, n: int, argument: str) -> None:
     """One point of the article, and what the others say about it."""
     with Div(css_class="point pair"):
         with Div(css_class="own-point"):
-            Text(plain(argument))
+            Span(f"{n}. ", css_class="number")
+            Span(plain(argument))
         with Div(css_class="replies"):
             replies = [(s, r) for s in d.sources for r in s.replies if r.argument == n]
             if not replies:
@@ -138,9 +215,12 @@ def debate(d: Debate, link, dark: bool = False) -> PrefabApp:
     with PrefabApp(title=plain(d.question), css=CSS, mode=_mode(dark)) as app:
         with Div(css_class="d"):
             H2(plain(d.question))
+            _verdict(d)
             _voice(d.page_side, "Your article", d.page_url, d.page_position, own=True)
-            for s in sorted(d.sources, key=lambda s: (s.side == d.page_side, SIDES.index(s.side))):  # other answers first
+            for s in _order(d):
                 _voice(s.side, s.name, s.url, s.position)
+
+            _map(d)
 
             H3("Point by point", css_class="part")
             with Div(css_class="heads"):
