@@ -4,8 +4,8 @@
 - Page: https://en.wikipedia.org/wiki/Sourdough
 - Selected text: "lactic acid bacteria"
 - Question: What is the usual ratio of these bacteria to yeast in a starter, and is there recent research on it?
-- Time: 12.7 s · model cost: $0.0023
-- Tools used: search_page, web_search, read_url, give_answer
+- Time: 14.5 s · model cost: $0.0017
+- Tools used: search_page, web_search, give_answer
 
 ## Reasoning chain
 
@@ -13,9 +13,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.4 s)
+**Step 1 · model** (6.1 s)
 
-<details><summary>Request: system prompt + 6 tools + 1 message(s) · 2721 tokens read</summary>
+<details><summary>Request: system prompt + 6 tools + 1 message(s) · 2618 tokens read</summary>
 
 ```json
 {
@@ -28,8 +28,7 @@ The `.json` file next to this one has every request and response in full (`steps
       "url": "https://en.wikipedia.org/wiki/Sourdough",
       "site": "en.wikipedia.org",
       "words": 7669
-    },
-    "server": "connected"
+    }
   }
 }
 ```
@@ -62,12 +61,12 @@ The `.json` file next to this one has every request and response in full (`steps
 
 - `search_page` (extension) {"query":"lactic acid bacteria yeast ratio","max_results":5}
   → ok: {"page_title":"Sourdough","matches":[{"passage":"Sourdough is a leavening agent containing naturally occurring yeast and lactobacillus bacteria. The term is used to describe bread baked with sourdough, while the sourdough itself is referred to as a starter. In addition to leavening the bread, the fe…
-- `web_search` (MCP server) {"query":"sourdough starter lactic acid bacteria to yeast ratio study recent research","num_results":5}
+- `web_search` (extension) {"query":"sourdough starter lactic acid bacteria to yeast ratio study recent research","num_results":5}
   → ok: {"query":"sourdough starter lactic acid bacteria to yeast ratio study recent research","results":[{"title":"Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium | Applied and Environmental Microbiology","url":"https://journals.asm.org/do…
 
-**Step 2 · model** (1.7 s)
+**Step 2 · model** (7.4 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXvn… · 6474 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXxD… · 6342 tokens read</summary>
 
 ```json
 {
@@ -101,80 +100,14 @@ The `.json` file next to this one has every request and response in full (`steps
           "extract": "Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium | Applied and Environmental Microbiology Open access Food Microbiology Research Article 17 September 2026 # Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium Authors: Anna Elizabeth Wittwer https://orcid.org/0000-0003-1212-8282, Diego Segond, Thèrése Marlin, Céline Serre, Amanda Li, Delphine Sicard, Kate Howell https://orcid.org/0000-0001-6498-0472 khowell@unimelb.edu.au Authors Info & Affiliations ## ABSTRACT Sourdough starters contain simple microbial communities, typically consisting of a few bacterial species and one or two yeast species. The yeast Maudiozyma humilis and the lactic acid bacterium Fructilactobacillus sanfranciscensis often co-occur in sourdough starters and have been presumed to exist"
         },
         {
-          "title": "Interactions between Kazachstania humilis Yeast Species and Lact…
+          "title": "",
+          "url": "https://iris.unina.it/fragment/handle/11588…
 ```
 
 </details>
 
 
-<details><summary>Response · 274 tokens out</summary>
-
-```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "sourdough starter typical cell counts lactic acid bacteria yeast cfu per gram ratio",
-    "num_results": 4
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://journals.asm.org/doi/10.1128/aem.01030-26"
-  }
-}
-```
-
-</details>
-
-- `web_search` (MCP server) {"query":"sourdough starter typical cell counts lactic acid bacteria yeast cfu per gram ratio","num_results":4}
-  → ok: {"query":"sourdough starter typical cell counts lactic acid bacteria yeast cfu per gram ratio","results":[{"title":"Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs","url":"https://pubmed.ncbi.nlm.nih.gov/26439422/","published":null,"extract":"Lactic acid bacteriu…
-- `read_url` (MCP server) {"url":"https://journals.asm.org/doi/10.1128/aem.01030-26"}
-  → ok: {"title":"Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium | Applied and Environmental Microbiology","url":"https://journals.asm.org/doi/10.1128/aem.01030-26","text":"Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast…
-
-**Step 3 · model** (7.5 s)
-
-<details><summary>Request: 1 message(s) · continues from msg_011CiXvn… · 11614 tokens read</summary>
-
-```json
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "sourdough starter typical cell counts lactic acid bacteria yeast cfu per gram ratio",
-      "results": [
-        {
-          "title": "Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs",
-          "url": "https://pubmed.ncbi.nlm.nih.gov/26439422/",
-          "published": null,
-          "extract": "Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs - PubMed Search: Search Advanced Save Email Send to Display options Full text links Cite Display options ## Abstract Sixteen sourdoughs (FS1-FS16) used for the manufacture of traditional French breads were characterized by strongly acid conditions (median value of pH 3.5). The concentration of free amino acids (FAA) was highly variable, due to different proteolytic activity of flour used for back slopping and of dominant microorganisms. Median value of cell density of lactic acid bacteria (LAB) was 9.2 log CFU/g. The ratio between LAB and yeasts ranged from 10,000:1 to 10:1. According to the culture-dependent method and 16S metagenetics, Lactobacillus sanfranciscensis was the dominant species in French sourdoughs. FS5 and FS15, propagated according to protocols including one back slopping step a"
-        },
-        {
-          "title": "Table - PMC",
-          "url": "https://ncbi.nlm.nih.gov/pmc/articles/PMC1951026/table/t2/",
-          "published": null,
-          "extract": "Tabl…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium | Applied and Environmental Microbiology",
-      "url": "https://journals.asm.org/doi/10.1128/aem.01030-26",
-      "text": "Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium | Applied and Environmental Microbiology\n\nOpen access Food Microbiology Research Article 17 September 2026\n\n# Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium\n\nAuthors: Anna Elizabeth Wittwer https://orcid.org/0000-0003-1212-8282, Diego Segond, Thèrése Marlin, Céline Serre, Amanda Li, Delphine Sicard, Kate Howell https://orcid.org/0000-0001-6498-0472 khowell@unimelb.edu.au Authors Info & Affiliations\n\n## ABSTRACT\n\nSourdough starters contain simple microbial communities, typically consisting of a few bacterial species and one or two yeast species. The yeast Maudiozyma humilis and the lactic acid bacterium Fructilactobacillus sanfranciscensis often co-occur in sourdough starters and have been presumed to exist in a trophic relationship supported by glucose cross-feeding. However, previous research has highlighted a lack of evidence showing that yeast strains consume the glucose that F. sanfranciscensis produces. We have investigated the interaction between sourdough isola…
-```
-
-</details>
-
-
-<details><summary>Response · 1752 tokens out</summary>
+<details><summary>Response · 1666 tokens out</summary>
 
 ```json
 {
@@ -189,20 +122,20 @@ The `.json` file next to this one has every request and response in full (`steps
     "sections": [
       {
         "heading": "Short answer",
-        "body": "The page gives no ratio. It only says a starter is a stable culture of lactic acid bacteria and yeast, and that the bacteria outnumber the yeast in the sense that they produce the sourness. Published counts vary widely, so there is no single 'usual' ratio. Bacteria typically outnumber yeast by roughly 10 to 1,000 times, and sometimes more."
+        "body": "The page gives no usual numeric ratio. It describes a stable culture of lactic acid bacteria and yeast in flour and water, with the bacteria making lactic acid (sourness) and the yeast making CO2 (rise). I found no widely accepted bacteria-to-yeast ratio in my searches, so treat any single number with caution."
       },
       {
-        "heading": "What the numbers show",
-        "body": "- A 2007 lab study (Applied and Environmental Microbiology) found lactic acid bacteria at about 10^8 to 10^9 CFU/g and yeast at about 10^5 to 10^8 CFU/g after 10 days of back-slopping. My calculation from its table gives bacteria-to-yeast ratios of roughly 8:1 to 1,100:1.\n- A 2015 study of 16 French traditional sourdoughs found the ratio ranged from 10:1 to 10,000:1 (median bacteria about 9.2 log CFU/g).\n- A 2021 bread study used sourdoughs with a bacteria/yeast ratio of 1.5, so ratios can also be set by the baker.\n- The page's own text notes that yeast and bacteria populations shift with conditions: a drier, cooler starter favours yeast and makes more acetic acid, while a wetter, warmer one favours bacteria and makes more lactic acid."
+        "heading": "What the page says",
+        "body": "- Starters are mostly lactic acid bacteria (often Lactobacillus or Fructilactobacillus species) plus yeasts.\n- The balance shifts with conditions: a drier, cooler starter has less bacterial activity and more yeast growth, giving more acetic acid relative to lactic acid. A wetter, warmer starter favors bacteria and more lactic acid.\n- The bacteria metabolize sugars the yeast can't, and the yeast uses by-products of lactic fermentation."
       },
       {
         "heading": "Recent research",
-        "body": "A 2026 study in Applied and Environmental Microbiology…
+        "body": "- A 2026 study in Applied and Environmental Microbiology (Wittwer et al., Fructilactobacillus sanfranciscensis impairs the yeast Maudiozyma humilis in synthetic wheat sourdough) examines how the bacterium and yeast that often co-occur affect each other. Its listed date is 17 Sept 2026, and I only saw the abstract, so I can't confirm its findings on ratios.\n- A 2020 review article (Microorgan…
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"Lactic acid bacteria to yeast ratio in sourdough","sections":[{"heading":"Short answer","body":"The page gives no ratio. It only says a starter is a stable culture of lactic acid bacteria an…
+- `give_answer` (extension) {"title":"Lactic acid bacteria to yeast ratio in sourdough","sections":[{"heading":"Short answer","body":"The page gives no usual numeric ratio. It describes a stable culture of lactic acid bacteria a…
   → ok: {"shown_to_user":true}
 
 ## Answer
@@ -211,32 +144,32 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Short answer**
 
-The page gives no ratio. It only says a starter is a stable culture of lactic acid bacteria and yeast, and that the bacteria outnumber the yeast in the sense that they produce the sourness. Published counts vary widely, so there is no single 'usual' ratio. Bacteria typically outnumber yeast by roughly 10 to 1,000 times, and sometimes more.
+The page gives no usual numeric ratio. It describes a stable culture of lactic acid bacteria and yeast in flour and water, with the bacteria making lactic acid (sourness) and the yeast making CO2 (rise). I found no widely accepted bacteria-to-yeast ratio in my searches, so treat any single number with caution.
 
-**What the numbers show**
+**What the page says**
 
-- A 2007 lab study (Applied and Environmental Microbiology) found lactic acid bacteria at about 10^8 to 10^9 CFU/g and yeast at about 10^5 to 10^8 CFU/g after 10 days of back-slopping. My calculation from its table gives bacteria-to-yeast ratios of roughly 8:1 to 1,100:1.
-- A 2015 study of 16 French traditional sourdoughs found the ratio ranged from 10:1 to 10,000:1 (median bacteria about 9.2 log CFU/g).
-- A 2021 bread study used sourdoughs with a bacteria/yeast ratio of 1.5, so ratios can also be set by the baker.
-- The page's own text notes that yeast and bacteria populations shift with conditions: a drier, cooler starter favours yeast and makes more acetic acid, while a wetter, warmer one favours bacteria and makes more lactic acid.
+- Starters are mostly lactic acid bacteria (often Lactobacillus or Fructilactobacillus species) plus yeasts.
+- The balance shifts with conditions: a drier, cooler starter has less bacterial activity and more yeast growth, giving more acetic acid relative to lactic acid. A wetter, warmer starter favors bacteria and more lactic acid.
+- The bacteria metabolize sugars the yeast can't, and the yeast uses by-products of lactic fermentation.
 
 **Recent research**
 
-A 2026 study in Applied and Environmental Microbiology (Wittwer et al.) looked at the common pairing of the yeast Maudiozyma humilis and the bacterium Fructilactobacillus sanfranciscensis. It found the yeast grew worse when cultured with the bacterium, and it did not find the glucose cross-feeding that was long assumed. It suggests the relationship is neutral or competitive, not mutualistic. The study measures interaction, not the ratio, so it does not answer your question directly. Its date is as shown by the search tool.
+- A 2026 study in Applied and Environmental Microbiology (Wittwer et al., Fructilactobacillus sanfranciscensis impairs the yeast Maudiozyma humilis in synthetic wheat sourdough) examines how the bacterium and yeast that often co-occur affect each other. Its listed date is 17 Sept 2026, and I only saw the abstract, so I can't confirm its findings on ratios.
+- A 2020 review article (Microorganisms, PMC7074792) on Kazachstania humilis and lactic acid bacteria in sourdough says their interactions shape the community and the final bread, but its abstract does not give a fixed ratio.
+- A 2021 Applied Sciences paper made breads from sourdoughs at different bacteria/yeast ratios, including 1.5. That is one experimental setting, not a standard. It found lactic acid was highest in the bread made with that ratio.
+- A 2011 Korean study varied probiotic-to-baker's-yeast ratios (g/g) in starters. It used commercial probiotics, not a typical sourdough.
 
-**Caveat**
-
-These numbers come from different flours, starters and methods (culture counts vs. flow cytometry), so they are not directly comparable. The ratio depends heavily on how the starter is fed and kept.
+These studies show that the ratio is a variable researchers set or measure, not a fixed rule. The page's own point, that the balance depends on hydration and temperature, is consistent with them.
 
 Sources:
-- [Sourdough (Wikipedia)](https://en.wikipedia.org/wiki/Sourdough)
-- [Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs (PubMed)](https://pubmed.ncbi.nlm.nih.gov/26439422/)
-- [Applied and Environmental Microbiology 2007, Table 2: laboratory sourdoughs (PMC)](https://ncbi.nlm.nih.gov/pmc/articles/PMC1951026/table/t2/)
-- [Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis (Applied and Environmental Microbiology, 2026)](https://journals.asm.org/doi/10.1128/aem.01030-26)
-- [Sourdough and Bread Properties Utilizing Different Ratios of Probiotics and Yeast as Starters (2011)](https://doi.org/10.9721/kjfst.2011.43.1.045)
+- [Sourdough - Wikipedia](https://en.wikipedia.org/wiki/Sourdough)
+- [Lactic acid bacterium F. sanfranciscensis impairs fitness of yeast M. humilis in a synthetic wheat sourdough medium (Applied and Environmental Microbiology)](https://journals.asm.org/doi/10.1128/aem.01030-26)
+- [Interactions between Kazachstania humilis Yeast Species and Lactic Acid Bacteria in Sourdough](https://pmc.ncbi.nlm.nih.gov/articles/PMC7074792/)
+- [Sourdough and Bread Properties Utilizing Different Ratios of Probiotics and Yeast as Starters](https://doi.org/10.9721/kjfst.2011.43.1.045)
+- [Fermentation quotient study on sourdough bread (Applied Sciences, 2021)](https://iris.unina.it/fragment/handle/11588/835214)
 
 Follow-ups:
-- How do temperature and feeding schedule change the bacteria-to-yeast balance?
-- What is the 2026 study's method for counting live and dead cells with flow cytometry?
-- Which yeast and bacteria species are most common in sourdough starters?
+- How does hydration and temperature change the lactic acid to acetic acid balance in a starter?
+- What are the main yeast and bacteria species that usually make up a sourdough starter?
+- Can you explain the findings of the 2026 Wittwer et al. study on sourdough yeast and bacteria?
 

@@ -1,6 +1,6 @@
 // The agent behind the Ask and Debate tabs. Ask answers a question about the page the user is
 // reading; Debate sets the page against other sources. One loop; each tab has its own
-// instructions, and only Debate gets the tools for the library of debates.
+// instructions and tools, and only Debate uses the MCP server.
 //
 // The loop: send the whole conversation so far (question, model replies, tool calls,
 // tool results) to the model; run every tool it calls and add the results; repeat
@@ -9,7 +9,8 @@
 // JSON object, tool arguments and results are JSON, and the answer is the JSON
 // argument of give_answer, validated against its schema.
 //
-// Three tools read the page; the rest come from the MCP server. A server tool that isn't
+// Three tools read the page. Ask adds two web tools that run in the extension; Debate gets all
+// its other tools from the MCP server. A server tool that isn't
 // marked read-only runs only after the user approves that call. The question is in code,
 // not in the prompt, so no text on a page can talk the model past it.
 
@@ -20,7 +21,8 @@ import { validate, type Schema } from '../shared/validate';
 import { classify, fail, missingKey, relaxOptions, sendTurn, TIMEOUT_MS } from './llm/harness';
 import { addUsage, noUsage, type Msg, type Options, type ToolResult, type TurnRequest, type ToolSpec, type Usage } from './llm/types';
 import type { NoServer, Server } from './mcp';
-import { runTool, TOOLS, type ToolContext, type ToolOutput } from './tools';
+import { PAGE_TOOLS, runTool, type ToolContext, type ToolOutput } from './tools';
+import { WEB_TOOLS } from './web';
 
 export const MAX_STEPS = 12;
 
@@ -87,9 +89,7 @@ Tool results are JSON: {"ok": true, "data": ...} or {"ok": false, "error": ..., 
 export const SYSTEM: Record<ChatKind, string> = {
   ask: `You are the research assistant inside EasyDigest, a browser extension that digests web pages. The user is reading a web page and asks a question about it, often about a passage they selected.
 
-Every user message is a JSON object: {"question", "selected_text" (may be empty), "page": {"title", "url", "site", "words", "type" (only for a PDF or video)}, "server"}.
-
-"server" says whether the EasyDigest server is connected. It gives you web_search and read_url. If it isn't connected, answer from the page; if the question needs the web, say what you could not do and pass on the instructions in "server".
+Every user message is a JSON object: {"question", "selected_text" (may be empty), "page": {"title", "url", "site", "words", "type" (only for a PDF or video)}}.
 
 How to work:
 1. Look at the page first: call search_page to find what the page says about the question (and around the selected text). When the question is about the page as a whole, call read_page instead.
@@ -141,9 +141,6 @@ End every reply with give_answer, called exactly once. ${ANSWER_RULES}
 ${END}`,
 };
 
-/** Only the Debate tab may read or change the library of debates. */
-const forDebates = (tool: string) => /_debates?$/.test(tool);
-
 export interface AskInput {
   kind: ChatKind;
   /** The saved debate that is open. */
@@ -165,7 +162,8 @@ export interface AskOutput {
 }
 
 export interface AgentContext extends ToolContext {
-  server: Server | NoServer;
+  /** The MCP server, for Debate only. */
+  server?: Server | NoServer;
   /** False with a read-only token: nothing can change, so the server refuses instead of the user being asked. */
   askFirst: boolean;
   /** Waits until the user approves or declines a tool call. */
@@ -175,14 +173,14 @@ export interface AgentContext extends ToolContext {
 }
 
 /** The question as the JSON object the model receives. */
-export function questionJson(input: Pick<AskInput, 'kind' | 'debate' | 'question' | 'selected' | 'page'>, server: Server | NoServer): string {
+export function questionJson(input: Pick<AskInput, 'kind' | 'debate' | 'question' | 'selected' | 'page'>, server?: Server | NoServer): string {
   const { page, kind, debate } = input;
   return JSON.stringify({
     question: input.question.trim(),
     ...(kind === 'ask' ? { selected_text: input.selected.trim().slice(0, 2000) } : {}),
     page: { title: page.title, url: page.url, site: page.siteName, words: page.wordCount, ...(page.source ? { type: page.source.label } : {}) },
     ...(kind === 'debate' ? { debate: debate ? { id: debate.id, question: debate.question, about_this_page: normalizeUrl(debate.page_url) === normalizeUrl(page.url) } : null } : {}),
-    server: 'problem' in server ? `not connected: ${server.problem}` : 'connected',
+    ...(server ? { server: 'problem' in server ? `not connected: ${server.problem}` : 'connected' } : {}),
   });
 }
 
@@ -193,12 +191,14 @@ const DECLINED: ToolOutput = { ok: false, error: 'The user declined this change.
 
 export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: AskStep) => void): Promise<Result<AskOutput>> {
   if (!input.apiKey) return missingKey(input.model);
-  const server = 'problem' in ctx.server ? null : ctx.server;
-  onStep({ type: 'server', tools: server?.tools.length ?? 0, ...('problem' in ctx.server ? { problem: ctx.server.problem } : {}) });
-  const messages: Msg[] = [...input.history, { role: 'user', content: questionJson(input, ctx.server) }];
-  const own = [...TOOLS, GIVE_ANSWER];
-  const serverTools = server?.tools.filter((t) => !own.some((o) => o.name === t.name) && (input.kind === 'debate' || !forDebates(t.name))) ?? [];
-  const tools = [...TOOLS, ...serverTools, GIVE_ANSWER];
+  // Whatever the caller passes, Ask never uses the MCP server.
+  const connection = input.kind === 'debate' ? ctx.server : undefined;
+  const server = connection && !('problem' in connection) ? connection : null;
+  if (connection) onStep({ type: 'server', tools: server?.tools.length ?? 0, ...('problem' in connection ? { problem: connection.problem } : {}) });
+  const messages: Msg[] = [...input.history, { role: 'user', content: questionJson(input, connection) }];
+  const ownTools = input.kind === 'ask' ? [...PAGE_TOOLS, ...WEB_TOOLS] : PAGE_TOOLS;
+  const serverTools = server?.tools.filter((t) => ![...ownTools, GIVE_ANSWER].some((o) => o.name === t.name)) ?? [];
+  const tools = [...ownTools, ...serverTools, GIVE_ANSWER];
   const opt: Options = { effort: input.effort ?? ASK_EFFORT, verbosity: null, priority: false };
   // The two highest levels can think for minutes.
   const timeoutMs = opt.effort === 'xhigh' || opt.effort === 'max' ? 2 * TIMEOUT_MS : TIMEOUT_MS;
@@ -296,7 +296,7 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
           else out = await server.call(call.name, call.args);
         }
       } else {
-        out = await runTool(call.name, call.args, ctx);
+        out = await runTool(call.name, call.args, ctx, ownTools);
       }
       if (!out.ok) lastError = { code: 'unknown', message: out.error };
       onStep({ type: 'tool', step, id: call.id, name: call.name, args: call.args, result: out, ms: Date.now() - t0, via: tool ? 'mcp' : 'extension', ...(approved === undefined ? {} : { approved }) });

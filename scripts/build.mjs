@@ -7,7 +7,7 @@
 //                                    real toolbar click (activeTab needs a user gesture)
 //
 // OPENAI_API_KEY and ANTHROPIC_API_KEY from .env, and the MCP server's tokens from server/data/tokens.json,
-// are injected into background.js only. (The server reads EXA_API_KEY itself.) EASYDIGEST_MODEL picks the default model (an OpenAI or a Claude model).
+// are injected into background.js only. (The MCP server reads EXA_API_KEY itself.) EASYDIGEST_MODEL picks the default model (an OpenAI or a Claude model).
 // dist/ and dist-test/ are git-ignored for that reason.
 
 import { build, context } from 'esbuild';
@@ -58,7 +58,7 @@ const neededKey = model.startsWith('claude') ? 'ANTHROPIC_API_KEY' : 'OPENAI_API
 if (!env[neededKey]) {
   console.warn(`⚠  ${neededKey} is empty in .env (model ${model}) — add a key in the extension settings instead.`);
 }
-const noKeys = { __OPENAI_API_KEY__: '""', __ANTHROPIC_API_KEY__: '""', __MCP_TOKENS__: '{"full":"","read":""}' };
+const noKeys = { __OPENAI_API_KEY__: '""', __ANTHROPIC_API_KEY__: '""', __EXA_API_KEY__: '""', __MCP_TOKENS__: '{"full":"","read":""}' };
 
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -87,6 +87,7 @@ const entries = [
     entryPoints: [path.join(root, 'src/background/index.ts')],
     outfile: path.join(outdir, 'background.js'),
     define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(openaiKey), __ANTHROPIC_API_KEY__: JSON.stringify(anthropicKey),
+      __EXA_API_KEY__: JSON.stringify(env.EXA_API_KEY ?? ''),
       __MCP_TOKENS__: await serverTokens(),
     },
   },

@@ -108,7 +108,7 @@ describe('approval', () => {
       return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
     }));
     const steps: AskStep[] = [];
-    const ctx: AgentContext = { page, links: [], server, askFirst: true, approve: vi.fn(async () => true), ...over };
+    const ctx: AgentContext = { page, links: [], exaKey: '', server, askFirst: true, approve: vi.fn(async () => true), ...over };
     const r = await runAgent({ kind, debate, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
     const tool = (name: string) => steps.find((s) => s.type === 'tool' && s.name === name) as any;
     return { r, ran, steps, ctx, bodies, tool };
@@ -175,7 +175,7 @@ describe('approval', () => {
     expect(((await connect('full', TOKENS)) as Server).tools.map((t) => t.strict)).toEqual([true, false]);
   });
 
-  it('Ask gets the web but not the library; Debate is told which debate is open', async () => {
+  it('Ask never uses the server, even when it is there; Debate is told which debate is open', async () => {
     const names = (body: any) => body.tools.map((t: any) => t.name);
     const debate = { id: 'D-4', question: 'Q?', page_title: 'T', page_url: 'https://elsewhere.org/' };
     const inDebate = await run([], { debate });

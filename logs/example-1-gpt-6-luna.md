@@ -4,7 +4,7 @@
 - Page: https://en.wikipedia.org/wiki/Sourdough
 - Selected text: "lactic acid bacteria"
 - Question: What is the usual ratio of these bacteria to yeast in a starter, and is there recent research on it?
-- Time: 13.4 s · model cost: $0.0014
+- Time: 26.7 s · model cost: $0.0020
 - Tools used: search_page, web_search, read_url, give_answer
 
 ## Reasoning chain
@@ -13,9 +13,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (2.1 s)
+**Step 1 · model** (2.9 s)
 
-<details><summary>Request: system prompt + 6 tools + 1 message(s) · 1391 tokens read</summary>
+<details><summary>Request: system prompt + 6 tools + 1 message(s) · 1306 tokens read</summary>
 
 ```json
 {
@@ -28,8 +28,7 @@ The `.json` file next to this one has every request and response in full (`steps
       "url": "https://en.wikipedia.org/wiki/Sourdough",
       "site": "en.wikipedia.org",
       "words": 7669
-    },
-    "server": "connected"
+    }
   }
 }
 ```
@@ -37,37 +36,27 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 84 tokens out</summary>
+<details><summary>Response · 27 tokens out</summary>
 
 ```json
 {
   "type": "call",
   "name": "search_page",
   "content": {
-    "query": "lactic acid bacteria yeast ratio",
+    "query": "lactic acid bacteria yeast",
     "max_results": 4
-  }
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "recent research sourdough starter lactic acid bacteria yeast ratio LAB yeast ratio 2023 2024 study",
-    "num_results": 5
   }
 }
 ```
 
 </details>
 
-- `search_page` (extension) {"query":"lactic acid bacteria yeast ratio","max_results":4}
+- `search_page` (extension) {"query":"lactic acid bacteria yeast","max_results":4}
   → ok: {"page_title":"Sourdough","matches":[{"passage":"Sourdough is a leavening agent containing naturally occurring yeast and lactobacillus bacteria. The term is used to describe bread baked with sourdough, while the sourdough itself is referred to as a starter. In addition to leavening the bread, the fe…
-- `web_search` (MCP server) {"query":"recent research sourdough starter lactic acid bacteria yeast ratio LAB yeast ratio 2023 2024 study","num_results":5}
-  → ok: {"query":"recent research sourdough starter lactic acid bacteria yeast ratio LAB yeast ratio 2023 2024 study","results":[{"title":"Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread","url":"https://www.mdpi.com/2304-…
 
-**Step 2 · model** (3.3 s)
+**Step 2 · model** (4.0 s)
 
-<details><summary>Request: 6 tools + 2 message(s) · continues from resp_082913e… · 3392 tokens read</summary>
+<details><summary>Request: 6 tools + 1 message(s) · continues from resp_0179837… · 1760 tokens read</summary>
 
 ```json
 {
@@ -87,27 +76,87 @@ The `.json` file next to this one has every request and response in full (`steps
         },
         {
           "passage": "Obtaining a satisfactory rise from sourdough takes longer than a dough leavened with baker's yeast because the yeast in a sourdough is less vigorous.[54][55] In the presence of lactic acid bacteria, however, some sourdough yeasts have been observed to produce twice the gas of baker's yeast.[56] The acidic conditions in sourdough, along with the bacteria also producing enzymes that break down proteins, result in weaker gluten and may produce a …
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "recent research sourdough starter lactic acid bacteria yeast ratio LAB yeast ratio 2023 2024 study",
-      "results": [
-        {
-          "title": "Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread",
-          "url": "https://www.mdpi.com/2304-8158/13/15/2318",
-          "published": "2024-07-23",
-          "extract": "Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread 23 July 2024 19 Pages # Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread Ricardo H. Hernández-Figueroa, Emma Mani-López, Nelly Ramírez-Corona and Aurelio López-Malo<sup> \\*</sup> Departamento de Ingeniería Química, Alimentos y Ambiental, Universidad de las Américas Puebla, San Andrés Cholula 72810, Mexico Author to whom correspondence should be addressed. Foods 2024, 13(15), 2318; https://doi.org/10.3390/foods13152318 This article belongs to the Special Issue Lactic Acid Bacteria and Their Metabolites: Industrial and Health Applications — 2nd Edition Academic Editor Xinping Lin Xinping Lin Publication History - Received: 24 June 2024 - Revised: 19 July 2024"
-        },
-        {
-          "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city…
 ```
 
 </details>
 
 
-<details><summary>Response · 192 tokens out</summary>
+<details><summary>Response · 110 tokens out</summary>
+
+```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
+  "type": "call",
+  "name": "search_page",
+  "content": {
+    "query": "ratio bacteria yeasts",
+    "max_results": 5
+  }
+}
+{
+  "type": "call",
+  "name": "web_search",
+  "content": {
+    "query": "2023 2024 sourdough starter lactic acid bacteria yeast ratio abundance research review LAB yeast ratio",
+    "num_results": 5
+  }
+}
+```
+
+</details>
+
+- `search_page` (extension) {"query":"ratio bacteria yeasts","max_results":5}
+  → ok: {"page_title":"Sourdough","matches":[{"passage":"The ratio of fermented starter to fresh flour and water is critical in the development and maintenance of a starter. This ratio is called the refreshment ratio.[32][33] Higher refreshment ratios are associated with greater microbial stability in the s…
+- `web_search` (extension) {"query":"2023 2024 sourdough starter lactic acid bacteria yeast ratio abundance research review LAB yeast ratio","num_results":5}
+  → ok: {"query":"2023 2024 sourdough starter lactic acid bacteria yeast ratio abundance research review LAB yeast ratio","results":[{"title":"Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia","url":"https://doi.org/10.1016/j.fm.2024.104474","published":"2024-01-10…
+
+**Step 3 · model** (3.6 s)
+
+<details><summary>Request: 6 tools + 2 message(s) · continues from resp_0179837… · 3882 tokens read</summary>
+
+```json
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "page_title": "Sourdough",
+      "matches": [
+        {
+          "passage": "The ratio of fermented starter to fresh flour and water is critical in the development and maintenance of a starter. This ratio is called the refreshment ratio.[32][33] Higher refreshment ratios are associated with greater microbial stability in the sourdough. In San Francisco sourdough, the ratio[34] is 40% of the total weight, which is roughly equivalent to 67% of the new-dough's weight. A high refreshment ratio keeps the pH of the refreshed dough relatively low (making it more acidic).[31] pH levels below 4.0 inhibit lactobacilli and favor acid-tolerant yeasts.[citation needed ]",
+          "where": "about 12% into the page"
+        },
+        {
+          "passage": "A drier and cooler starter has less bacterial activity and more yeast growth, which results in the production of more acetic acid relative to lactic acid. Conversely, a wetter and warmer starter has more bacterial activity and less yeast growth, with more lactic acid relative to acetic acid.[37] The yeasts produce mainly CO2 and ethanol.",
+          "where": "about 13% into the page"
+        },
+        {
+          "passage": "The intervals between refreshments of the starter may be reduced in order to increase the rate of gas (CO2) production, a process described as \"acceleration.\"[40] In this process, the ratio of yeasts to lactobacilli may be altered.[41] Ge…
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "query": "2023 2024 sourdough starter lactic acid bacteria yeast ratio abundance research review LAB yeast ratio",
+      "results": [
+        {
+          "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
+          "url": "https://doi.org/10.1016/j.fm.2024.104474",
+          "published": "2024-01-10",
+          "extract": "# Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia Food Microbiology. Published: 2024-01-10. 19 citations. ## Identifiers - DOI: https://doi.org/10.1016/j.fm.2024.104474 - PMID: 38431320 ## Abstract This work describes the characterization of an artisanal sourdough set of bakeries located in the city of Valencia. Culture-dependent and –independent analyses detected Fructilactobacillus sanfranciscensis, Saccharomyces cerevisiae and Kazachstania humilis as dominant species. Nevertheless, specific technological parameters, including backslopping temperature, dough yield, or the addition of salt affected microbial counting, LAB/Yeast ratio, and gassing performance, favouring the appearance of several species of Lactobacillus sp., Limosilactobacillus pontis or Torulaspora delbrueckii as additional players. Sourdough leavening activity was affect"
+        },
+        {
+          "title": "Sourdough production: fermentation strategies, microbial ecology, and use of non-flour ingredients",
+          …
+```
+
+</details>
+
+
+<details><summary>Response · 205 tokens out</summary>
 
 ```json
 {
@@ -118,37 +167,29 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "web_search",
   "content": {
-    "query": "sourdough typical ratio lactic acid bacteria yeast 100:1 CFU g research review ratio 10:1"
+    "query": "sourdough lactic acid bacteria yeast ratio 10:1 100:1 CFU review ratio literature sourdough starters recent study LAB yeast counts 2024 Valencia ratio value counts CFU/g",
+    "num_results": 5
   }
 }
 {
   "type": "call",
   "name": "read_url",
   "content": {
-    "url": "https://www.mdpi.com/2304-8158/13/15/2318"
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://doi.org/10.1016/j.fm.2024.104474"
+    "url": "https://peerj.com/articles/16163/"
   }
 }
 ```
 
 </details>
 
-- `web_search` (MCP server) {"query":"sourdough typical ratio lactic acid bacteria yeast 100:1 CFU g research review ratio 10:1"}
-  → ok: {"query":"sourdough typical ratio lactic acid bacteria yeast 100:1 CFU g research review ratio 10:1","results":[{"title":"Thirty years of knowledge on sourdough fermentation: A systematic review","url":"https://doi.org/10.1016/j.tifs.2020.12.008","published":"2020-12-16","extract":"# Thirty years of…
-- `read_url` (MCP server) {"url":"https://www.mdpi.com/2304-8158/13/15/2318"}
-  → ok: {"title":"Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread","url":"https://www.mdpi.com/2304-8158/13/15/2318","text":"Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Qual…
-- `read_url` (MCP server) {"url":"https://doi.org/10.1016/j.fm.2024.104474"}
-  → ok: {"title":"Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia","url":"https://doi.org/10.1016/j.fm.2024.104474","text":"# Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia\n\nFood Microbiology. Published: 2024-01-10. 1…
+- `web_search` (extension) {"query":"sourdough lactic acid bacteria yeast ratio 10:1 100:1 CFU review ratio literature sourdough starters recent study LAB yeast counts 2024 Valencia ratio value counts CFU/g","num_results":5}
+  → ok: {"query":"sourdough lactic acid bacteria yeast ratio 10:1 100:1 CFU review ratio literature sourdough starters recent study LAB yeast counts 2024 Valencia ratio value counts CFU/g","results":[{"title":"Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia","url"…
+- `read_url` (extension) {"url":"https://peerj.com/articles/16163/"}
+  → ok: {"title":"PeerJ Sourdough starters exhibit similar succession patterns but develop flour-specific climax communities","url":"https://peerj.com/articles/16163/","text":"PeerJ Sourdough starters exhibit similar succession patterns but develop flour-specific climax communities\n\nWhy is acidification b…
 
-**Step 3 · model** (5.7 s)
+**Step 4 · model** (3.6 s)
 
-<details><summary>Request: 6 tools + 3 message(s) · continues from resp_082913e… · 8400 tokens read</summary>
+<details><summary>Request: 6 tools + 2 message(s) · continues from resp_0179837… · 6945 tokens read</summary>
 
 ```json
 {
@@ -156,7 +197,110 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "query": "sourdough typical ratio lactic acid bacteria yeast 100:1 CFU g research review ratio 10:1",
+      "query": "sourdough lactic acid bacteria yeast ratio 10:1 100:1 CFU review ratio literature sourdough starters recent study LAB yeast counts 2024 Valencia ratio value counts CFU/g",
+      "results": [
+        {
+          "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
+          "url": "https://doi.org/10.1016/j.fm.2024.104474",
+          "published": "2024-01-10",
+          "extract": "# Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia Food Microbiology. Published: 2024-01-10. 19 citations. ## Identifiers - DOI: https://doi.org/10.1016/j.fm.2024.104474 - PMID: 38431320 ## Abstract This work describes the characterization of an artisanal sourdough set of bakeries located in the city of Valencia. Culture-dependent and –independent analyses detected Fructilactobacillus sanfranciscensis, Saccharomyces cerevisiae and Kazachstania humilis as dominant species. Nevertheless, specific technological parameters, including backslopping temperature, dough yield, or the addition of salt affected microbial counting, LAB/Yeast ratio, and gassing performance, favouring the appearance of several species of Lactobacillus sp., Limosilactobacillus pontis or Torulaspora delbrueckii as additional players. Sourdough leavening activity was affect"
+        },
+        {
+          "title": "Lactic acid bacterium and yeast microbiotas …
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "title": "PeerJ Sourdough starters exhibit similar succession patterns but develop flour-specific climax communities",
+      "url": "https://peerj.com/articles/16163/",
+      "text": "PeerJ Sourdough starters exhibit similar succession patterns but develop flour-specific climax communities\n\nWhy is acidification by absorption of CO2 not included as an element of the early stage acidificaiton of the new starter?\n\n Doc Dougherty • 0 \n\n• 2 years ago \n\n## Sourdough starters exhibit similar succession patterns but develop flour-specific climax communities\n\n# Sourdough starters exhibit similar succession patterns but develop flour-specific climax communities\n\n Erin A. McKenney​ (eamckenn@ncsu.edu)<sup>1, 2</sup>, Lauren M. Nichols<sup>1</sup>, Samuel Alvarado<sup>3, 4</sup>, Shannon Hardy<sup>5</sup>, Kristen Kemp<sup>6</sup>, Rachael Polmanteer<sup>7</sup>, April Shoemaker<sup>8</sup>, Robert R. Dunn<sup>1</sup> \n\nPublished October 4, 2023\n\n## Author and article information\n\n 1 Department of Applied Ecology, North Carolina State University, Raleigh, North Carolina, United States \n\n 2 North Carolina Museum of Natural Sciences, Raleigh, North Carolina, United States \n\n 3 Department of Biology, University of West Florida, Pensacola, Florida, United States \n\n 4 Biotechnology Program, North Carolina State University, Biotechnology-based Sequencing-based Undergraduate Research Experience (BIT…
+```
+
+</details>
+
+
+<details><summary>Response · 240 tokens out</summary>
+
+```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
+  "type": "call",
+  "name": "web_search",
+  "content": {
+    "query": "\"Bioprospecting of sourdough microbial species\" LAB yeast ratio 2024 results count ratio",
+    "num_results": 3
+  }
+}
+```
+
+</details>
+
+- `web_search` (extension) {"query":"\"Bioprospecting of sourdough microbial species\" LAB yeast ratio 2024 results count ratio","num_results":3}
+  → ok: {"query":"\"Bioprospecting of sourdough microbial species\" LAB yeast ratio 2024 results count ratio","results":[{"title":"Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia","url":"https://doi.org/10.1016/j.fm.2024.104474","published":"2024-01-10","extract":…
+
+**Step 5 · model** (3.2 s)
+
+<details><summary>Request: 6 tools + 1 message(s) · continues from resp_0179837… · 7980 tokens read</summary>
+
+```json
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "query": "\"Bioprospecting of sourdough microbial species\" LAB yeast ratio 2024 results count ratio",
+      "results": [
+        {
+          "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
+          "url": "https://doi.org/10.1016/j.fm.2024.104474",
+          "published": "2024-01-10",
+          "extract": "# Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia Food Microbiology. Published: 2024-01-10. 19 citations. ## Identifiers - DOI: https://doi.org/10.1016/j.fm.2024.104474 - PMID: 38431320 ## Abstract This work describes the characterization of an artisanal sourdough set of bakeries located in the city of Valencia. Culture-dependent and –independent analyses detected Fructilactobacillus sanfranciscensis, Saccharomyces cerevisiae and Kazachstania humilis as dominant species. Nevertheless, specific technological parameters, including backslopping temperature, dough yield, or the addition of salt affected microbial counting, LAB/Yeast ratio, and gassing performance, favouring the appearance of several species of Lactobacillus sp., Limosilactobacillus pontis or Torulaspora delbrueckii as additional players. Sourdough leavening activity was affect"
+        },
+        {
+          "title": "Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs",
+          "url": "https://pubmed.ncb…
+```
+
+</details>
+
+
+<details><summary>Response · 161 tokens out</summary>
+
+```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
+  "type": "call",
+  "name": "web_search",
+  "content": {
+    "query": "sourdough \"10:1\" \"100:1\" LAB yeast ratio usual",
+    "num_results": 4
+  }
+}
+```
+
+</details>
+
+- `web_search` (extension) {"query":"sourdough \"10:1\" \"100:1\" LAB yeast ratio usual","num_results":4}
+  → ok: {"query":"sourdough \"10:1\" \"100:1\" LAB yeast ratio usual","results":[{"title":"Thirty years of knowledge on sourdough fermentation: A systematic review","url":"https://doi.org/10.1016/j.tifs.2020.12.008","published":"2020-12-16","extract":"# Thirty years of knowledge on sourdough fermentation: A…
+
+**Step 6 · model** (4.7 s)
+
+<details><summary>Request: 6 tools + 1 message(s) · continues from resp_0179837… · 9247 tokens read</summary>
+
+```json
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "query": "sourdough \"10:1\" \"100:1\" LAB yeast ratio usual",
       "results": [
         {
           "title": "Thirty years of knowledge on sourdough fermentation: A systematic review",
@@ -165,30 +309,15 @@ The `.json` file next to this one has every request and response in full (`steps
           "extract": "# Thirty years of knowledge on sourdough fermentation: A systematic review Trends in Food Science & Technology. Published: 2020-12-16. Review. 458 citations. ## Identifiers - DOI: https://doi.org/10.1016/j.tifs.2020.12.008 ## Abstract Sourdough is one of the oldest examples of natural starters, mostly used for making fermented baked goods as an alternative to baker's yeast and chemical leavening. Almost 30 years of research have accumulated showing its performance. Time is mature to elaborate collectively these data and to draw conclusions, which would represent milestones for scientists, industries and consumers. With the scope of highlighting its microbiological, biochemical, technological and nutritional potential, we used “sourdough” as the only keyword and the PRISMA flow diagram to retrieve, select and systematically review 1230 peer reviewed research articles from four databa"
         },
         {
-          "title": "Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs",
-          "url": "https://pubmed.ncbi.nlm.nih.gov/2643…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread",
-      "url": "https://www.mdpi.com/2304-8158/13/15/2318",
-      "text": "Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread\n\n23 July 2024\n\n19 Pages\n\n# Optimizing Lactic Acid Bacteria Proportions in Sourdough to Enhance Antifungal Activity and Quality of Partially and Fully Baked Bread\n\nRicardo H. Hernández-Figueroa, Emma Mani-López, Nelly Ramírez-Corona and Aurelio López-Malo<sup> \\*</sup>\n\nDepartamento de Ingeniería Química, Alimentos y Ambiental, Universidad de las Américas Puebla, San Andrés Cholula 72810, Mexico\n\nAuthor to whom correspondence should be addressed.\n\nFoods 2024, 13(15), 2318; https://doi.org/10.3390/foods13152318\n\nThis article belongs to the Special Issue Lactic Acid Bacteria and Their Metabolites: Industrial and Health Applications — 2nd Edition\n\nAcademic Editor\n\nXinping Lin\n\nXinping Lin\n\nPublication History\n\n- Received: 24 June 2024\n- Revised: 19 July 2024\n- Accepted: 22 July 2024\n- Published: 23 July 2024\n\n What do these dates mean? \n\nArticle Figures (6)\n\nArticle Figures (6)\n\n These concepts have been generated using an AI system. \n\n## Abstract\n\nThe organic acids produced by lactic acid bacteria (LAB) during the fer…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
-      "url": "https://doi.org/10.1016/j.fm.2024.104474",
-      "text": "# Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia\n\nFood Microbiology. Published: 2024-01-10. 19 citations.\n\n## Identifiers\n\n- DOI: https://doi.org/10.1016/j.fm.2024.104474\n- PMID: 38431320\n\n## Abstract\n\nThis work describes the characterization of an artisanal sourdough set of bakeries located in the city of Valencia. Culture-dependent and –independent analyses detected Fructilactobacillus sanfranciscensis, Saccharomyces cerevisiae and Kazachstania humilis as dominant species. Nevertheless, specific technological parameters, including backslopping temperature, dough yield, or the addition of salt affected microbial counting, LAB/Yeast ratio, and gassing performance, favouring the appearance of several species of Lactobacillus sp., Limosilactobacillus pontis or Torulaspora delbrueckii as additional players. Sourdough leavening activity was affected positively by yeast counts and negatively by the presence of salt. In addition, the predominance of a particular yeast species appeared to impact the dynamics of CO2 release. Seven important flavour-active compounds (ethyl acetate, 1-hexanol, 2-penthylfuran, 3-ethyl-2-methyl-1,3-hexadiene, 2-octen-1-ol, nonanal and 1-nonanol) were dete…
+          "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
+          "url": "https://doi.org/10.1016/j.fm.2024.104474",
+          "published": "2…
 ```
 
 </details>
 
 
-<details><summary>Response · 671 tokens out</summary>
+<details><summary>Response · 492 tokens out</summary>
 
 ```json
 {
@@ -202,55 +331,54 @@ The `.json` file next to this one has every request and response in full (`steps
     "title": "LAB-to-yeast ratio",
     "sections": [
       {
-        "heading": "Usual range",
-        "body": "A common sourdough-starter range is **about 10–100 lactic acid bacteria (LAB) per yeast cell**. This is a microbial count ratio, not a ratio of ingredients—and it is a rule of thumb, not a fixed target. The Wikipedia page you’re reading describes the roles of LAB and yeast but doesn’t give their usual ratio."
+        "heading": "The usual balance",
+        "body": "There isn’t one fixed ratio. **Lactic acid bacteria (LAB) usually outnumber yeasts**, but a study of 16 traditional French sourdoughs found LAB-to-yeast ratios from **10:1 up to 10,000:1**—so a single “standard” number would be misleading. The page also notes that starter conditions such as temperature and hydration can shift bacterial activity relative to yeast."
       },
       {
-        "heading": "What recent research says",
-        "body": "Yes. A 2024 study of traditional sourdoughs from ten artisan bakeries in Valencia reported that temperature, dough hydration/yield, and salt affected the LAB-to-yeast ratio and fermentation performance. So real starters can vary with ingredients and handling; there isn’t one universal ratio."
-      },
-      {
-        "heading": "How much can it vary?",
-        "body": "For perspective, a study of 16 traditional French sourdoughs found ratios from **10:1 up to 10,000:1**. That wider range underscores why the 10–100:1 figure is best treated as a common pattern, not a guarantee for every starter."
+        "heading": "Recent research",
+        "body": "Yes. A **2024 study of artisan sourdoughs in Valencia** found that factors such as feeding temperature, dough hydration, and salt affected the LAB-to-yeast ratio and gas production. The takeaway: the balance varies with the starter’s recipe and maintenance, rather than following a universal target."
       }
     ],
     "sources": [
       {
-        "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
-        "url": "https://doi.org/10.1016/j.fm.2024.104474"
+        "title": "Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26439422/"
       },
       {
-        "title": "Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs",
- …
+        "title": "Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia",
+        "url": "https://doi.org/10.1016/j.fm.2024.104474"
+      }
+    ],
+    "from_page": true,
+    "follow_ups": [
+      "What starter conditions tend to favor yeast over LAB?",
+      "How do LAB and yeast affect flavor and rise differently?",
+    …
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"LAB-to-yeast ratio","sections":[{"heading":"Usual range","body":"A common sourdough-starter range is **about 10–100 lactic acid bacteria (LAB) per yeast cell**. This is a microbial count rat…
+- `give_answer` (extension) {"title":"LAB-to-yeast ratio","sections":[{"heading":"The usual balance","body":"There isn’t one fixed ratio. **Lactic acid bacteria (LAB) usually outnumber yeasts**, but a study of 16 traditional Fre…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
 ### LAB-to-yeast ratio
 
-**Usual range**
+**The usual balance**
 
-A common sourdough-starter range is **about 10–100 lactic acid bacteria (LAB) per yeast cell**. This is a microbial count ratio, not a ratio of ingredients—and it is a rule of thumb, not a fixed target. The Wikipedia page you’re reading describes the roles of LAB and yeast but doesn’t give their usual ratio.
+There isn’t one fixed ratio. **Lactic acid bacteria (LAB) usually outnumber yeasts**, but a study of 16 traditional French sourdoughs found LAB-to-yeast ratios from **10:1 up to 10,000:1**—so a single “standard” number would be misleading. The page also notes that starter conditions such as temperature and hydration can shift bacterial activity relative to yeast.
 
-**What recent research says**
+**Recent research**
 
-Yes. A 2024 study of traditional sourdoughs from ten artisan bakeries in Valencia reported that temperature, dough hydration/yield, and salt affected the LAB-to-yeast ratio and fermentation performance. So real starters can vary with ingredients and handling; there isn’t one universal ratio.
-
-**How much can it vary?**
-
-For perspective, a study of 16 traditional French sourdoughs found ratios from **10:1 up to 10,000:1**. That wider range underscores why the 10–100:1 figure is best treated as a common pattern, not a guarantee for every starter.
+Yes. A **2024 study of artisan sourdoughs in Valencia** found that factors such as feeding temperature, dough hydration, and salt affected the LAB-to-yeast ratio and gas production. The takeaway: the balance varies with the starter’s recipe and maintenance, rather than following a universal target.
 
 Sources:
-- [Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia](https://doi.org/10.1016/j.fm.2024.104474)
 - [Lactic acid bacterium and yeast microbiotas of sixteen French traditional sourdoughs](https://pubmed.ncbi.nlm.nih.gov/26439422/)
+- [Bioprospecting of sourdough microbial species from artisan bakeries in the city of Valencia](https://doi.org/10.1016/j.fm.2024.104474)
 
 Follow-ups:
-- How do temperature and hydration shift the LAB-to-yeast balance?
-- What are typical LAB and yeast counts per gram of starter?
-- How can I tell whether my starter is fermenting well without lab testing?
+- What starter conditions tend to favor yeast over LAB?
+- How do LAB and yeast affect flavor and rise differently?
+- What did the 2024 Valencia study find about hydration and salt?
 

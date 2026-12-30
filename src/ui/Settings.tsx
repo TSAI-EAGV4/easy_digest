@@ -160,8 +160,8 @@ export function Settings(props: {
           ))}
         </div>
         <p class="ed-field-help">
-          What Ask and Debate may do on the EasyDigest server (web search, your saved debates). Full asks you before every
-          change. With Read only the server refuses changes. Off uses only the page.
+          What the Debate tab may do on the EasyDigest server, which keeps your saved debates. Full asks you before every
+          change. With Read only the server refuses changes. Off turns Debate off. Digest and Ask never use the server.
         </p>
       </div>
 

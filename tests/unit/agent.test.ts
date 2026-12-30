@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runAgent, type AgentContext } from '../../src/background/agent';
 import { runTool, searchPage } from '../../src/background/tools';
+import { WEB_TOOLS } from '../../src/background/web';
 import type { PageInput } from '../../src/shared/types';
 
 const page: PageInput = {
@@ -18,7 +19,7 @@ const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
     { text: 'Lactic acid bacteria', url: 'https://en.wikipedia.org/wiki/Lactic_acid_bacteria' },
     { text: 'Home', url: 'https://example.com/' },
   ],
-  server: { problem: 'not running' },
+  exaKey: 'exa-key',
   askFirst: true,
   approve: async () => true,
   ...over,
@@ -68,6 +69,31 @@ describe('tools', () => {
     const r = await runTool('list_page_links', { filter: 'bacteria' }, ctx());
     expect(r).toEqual({ ok: true, data: { total: 1, links: [ctx().links[0]] } });
   });
+
+  it('web_search and read_url call Exa from the extension, with the key only in the header', async () => {
+    const fetch = vi.fn(async (url: string, _init: any) =>
+      Response.json(url.endsWith('/search') ? { results: [{ title: 'Study', url: 'https://a.org/x', publishedDate: '2026-03-01T00:00:00Z', text: 'Ten  to\none.' }] } : { results: [{ title: 'Study', url: 'https://a.org/x', text: 'All of it.' }], statuses: [{ status: 'success' }] }));
+    vi.stubGlobal('fetch', fetch);
+    expect(await runTool('web_search', { query: 'ratio', num_results: 3 }, ctx(), WEB_TOOLS)).toEqual({ ok: true, data: { query: 'ratio', results: [{ title: 'Study', url: 'https://a.org/x', published: '2026-03-01', extract: 'Ten to one.' }] } });
+    expect(await runTool('read_url', { url: 'https://a.org/x' }, ctx(), WEB_TOOLS)).toMatchObject({ ok: true, data: { text: 'All of it.', truncated: false } });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://api.exa.ai/search', 'https://api.exa.ai/contents']);
+    for (const [url, init] of fetch.mock.calls) {
+      expect(init.headers['x-api-key']).toBe('exa-key');
+      expect(url + init.body).not.toContain('exa-key');
+    }
+  });
+
+  it('every web failure says what to do next', async () => {
+    const search = (over = {}) => runTool('web_search', { query: 'x', num_results: 1 }, ctx(over), WEB_TOOLS);
+    expect(await search({ exaKey: '' })).toMatchObject({ ok: false, error: expect.stringMatching(/not set up/), hint: expect.stringMatching(/search_page/) });
+    for (const status of [401, 429, 500]) {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status })));
+      expect(await search()).toMatchObject({ ok: false, hint: expect.stringMatching(/\w{4}/) });
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await search()).toMatchObject({ ok: false, error: expect.stringMatching(/reach/) });
+    expect(await runTool('read_url', { url: 'a.org' }, ctx(), WEB_TOOLS)).toMatchObject({ ok: false, error: expect.stringMatching(/not a full URL/) });
+  });
 });
 
 /** A fake streamed Responses API reply whose output is the given items. */
@@ -102,7 +128,7 @@ describe('agent loop (OpenAI)', () => {
       ['function_call_output'],
     ]);
     // OpenAI doesn't keep the tools, so they go with every request.
-    expect(bodies.every((b) => b.store && b.tools.length === 4)).toBe(true);
+    expect(bodies.every((b) => b.store && b.tools.length === 6)).toBe(true);
     expect(steps.filter((s) => s.type === 'model').map((s) => !!s.error)).toEqual([false, true, false, false]);
   });
 
@@ -137,7 +163,7 @@ describe('agent loop (OpenAI)', () => {
     const q = JSON.parse(bodies[0].input[1].content);
     expect(q).toMatchObject({ question: 'What is in a starter?', selected_text: 'starter', page: { title: 'Sourdough' } });
     expect(bodies[0].reasoning).toEqual({ effort: 'medium' });
-    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['read_page', 'search_page', 'list_page_links', 'give_answer']);
+    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['read_page', 'search_page', 'list_page_links', 'web_search', 'read_url', 'give_answer']);
     // Turn 2 carries everything so far: the reasoning item replayed, the call and its JSON result.
     const t2 = bodies[1].input;
     expect(t2.find((i: any) => i.type === 'reasoning')).toMatchObject({ encrypted_content: 'xyz' });

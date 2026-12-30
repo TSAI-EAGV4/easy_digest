@@ -1,5 +1,5 @@
-// The Ask agent's own tools: the three that work on the page the user is reading. All others
-// come from the MCP server (mcp.ts). Each has a clear name, a described JSON schema for its
+// The agent's tools for the page the user is reading, in both tabs. Ask also gets the web tools in
+// web.ts, Debate the MCP server's (mcp.ts). Each has a clear name, a described JSON schema for its
 // arguments, and returns JSON: {ok: true, data} or {ok: false, error, hint}, where the
 // hint tells the model how to fix its call.
 
@@ -12,14 +12,15 @@ export type ToolOutput = { ok: true; data: unknown } | { ok: false; error: strin
 export interface ToolContext {
   page: PageInput;
   links: PageLink[];
+  exaKey: string;
 }
 
 export interface Tool extends ToolSpec {
   run(args: any, ctx: ToolContext): Promise<ToolOutput>;
 }
 
-const bad = (error: string, hint: string): ToolOutput => ({ ok: false, error, hint });
-const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
+export const bad = (error: string, hint: string): ToolOutput => ({ ok: false, error, hint });
+export const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
 
 // ---------- read_page ----------
 
@@ -138,12 +139,12 @@ const list_page_links: Tool = {
   },
 };
 
-/** The agent's own tools (give_answer, which ends the loop, is added by the agent). */
-export const TOOLS: Tool[] = [read_page, search_page, list_page_links];
+/** give_answer, which ends the loop, is added by the agent. */
+export const PAGE_TOOLS: Tool[] = [read_page, search_page, list_page_links];
 
-/** Run one of them; unknown tools and crashes become helpful errors too. */
-export async function runTool(name: string, args: unknown, ctx: ToolContext): Promise<ToolOutput> {
-  const tool = TOOLS.find((t) => t.name === name);
+/** Run one of the extension's tools; unknown tools and crashes become helpful errors too. */
+export async function runTool(name: string, args: unknown, ctx: ToolContext, tools = PAGE_TOOLS): Promise<ToolOutput> {
+  const tool = tools.find((t) => t.name === name);
   if (!tool) return bad(`There is no tool named "${name}".`, 'Use one of the tools you were given, or give_answer.');
   try {
     return await tool.run(args, ctx);

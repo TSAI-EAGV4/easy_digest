@@ -164,11 +164,11 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 | `content` script | Extraction, overlay UI in Shadow DOM, zoom gestures, jump-to-source highlighting. Talks to background via `chrome.runtime` messages. |
 | `options` page | Settings (same component as the in-overlay settings). |
 
-**API keys:** read from `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`; the server reads `EXA_API_KEY`) and injected into the
+**API keys:** read from `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `EXA_API_KEY`; the server also reads the last) and injected into the
 background bundle only, at build time. The settings override, if set, takes precedence for its provider.
 `.env` and `dist/` are git-ignored. No key reaches the content script or the page.
 
-**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`, `unlimitedStorage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `http://127.0.0.1:8765/*` (the MCP server),
+**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`, `unlimitedStorage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*`, `https://api.exa.ai/*` (Ask's web search) and `http://127.0.0.1:8765/*` (the MCP server),
 plus `file:///*` for local PDFs, which Chrome ignores until the user turns on "Allow access to file URLs".
 No "read and change all your data on all websites" warning.
 
@@ -372,7 +372,7 @@ belongs to the chat, and New chat goes back to medium. Switching the Ask model s
 replies are replayed only to that provider) and is saved as `askModel`.
 
 **Loop** (`src/background/agent.ts`, over the `ask` port):
-- Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}, "server"}`,
+- Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`,
   appended to the earlier turns of the chat. The UI holds the conversation and sends it with each question,
   so the service worker keeps no state and survives being restarted.
 - Every tool call in a reply is run and its JSON result appended; then the model is called again. The model
@@ -395,7 +395,7 @@ replies are replayed only to that provider) and is saved as `askModel`.
 - Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with
   arguments, result and timing).
 
-**Tools** (`read_page`, `search_page` and `list_page_links` in `src/background/tools.ts`; since Assignment 4 the web tools are on the MCP server, section 18). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
+**Tools** (`src/background/tools.ts` for the page, `src/background/web.ts` for the web). They all run in the extension: Ask never uses the MCP server (section 19). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
 
 | Tool | Arguments | Result |
 |---|---|---|
@@ -420,7 +420,7 @@ Shift+Enter new line). The Answer view shows only what the user needs: one progr
 works, changes to approve, and a card with the sections, source chips and follow-up chips. The steps are in Behind the scenes. Chats are kept (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
-writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–19 s, model cost $0.0003–$0.0017 per
+writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–27 s, model cost $0.0002–$0.0020 per
 question, plus Exa ($0.007 per search, $0.001 per page read).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
@@ -432,7 +432,7 @@ an answer → follow-up with history → log download → New chat.
 **Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
 it as `exchange` (keys are in headers, so never included; encrypted reasoning is shortened). `src/shared/exchange.ts`
 reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it as a numbered timeline with separate
-cards: LLM call (Request, Response; `keptBefore` rebuilds what the provider already had, shown folded), MCP server or Page tool call (Input, Output,
+cards: LLM call (Request, Response; `keptBefore` rebuilds what the provider already had, shown folded), MCP server, Web tool or Page tool call (Input, Output,
 and which LLM call asked for it) and Final answer (the accepted `give_answer`). Failed calls are shown too.
 JSON is drawn by `src/ui/Json.tsx` as a tree in which every object and list folds. Exact JSON
 starts with only the top-level keys showing.
@@ -480,10 +480,11 @@ scanned and locked files). YouTube depends on the live site, so it is in `script
 
 **What.** An article gives one point of view; a debate sets it against other sources. It has its own tab with its own chat and
 Behind the scenes. A click on a suggested question sends one visible prompt that uses the web, the library file and the Prefab
-screen. `server/` is a FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. The agent connects
-to it at the start of every question, so its tools always match what is running.
+screen. `server/` is a FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. Debate connects
+to it at the start of every question, so its tools always match what is running. Digest and Ask never use it: `runAgent` ignores
+a server for Ask, and Ask searches the web with its own two tools.
 
-**Two agents.** `runAgent` takes a `kind`. Ask and Debate have their own instructions, and Ask never gets a library tool: it
+**Two agents.** `runAgent` takes a `kind`. Ask and Debate have their own instructions, and Ask has no library tools: it
 points to the Debate tab. Debate is told which debate is open and whether it is about the open page. A question that can't be
 debated is answered with a pointer to Ask, and nothing is saved.
 
@@ -525,13 +526,15 @@ shape. Making every tool strict is too much for Claude ("compiled grammar is too
 tells the model to look before repeating it. `show_debate` returns the Prefab view to MCP hosts, and in `_meta` the
 address of the same page; the extension reads only addresses of its own server.
 
-**The screen in the panel.** `server/screen.py` draws it, one column at 350 px and two from 560 px. The worker fetches the page
+**The screen in the panel.** `server/screen.py` draws it, one column at 350 px and two from 560 px. On top a bar with one block per
+source (yes, it depends, no); after the answers a grid of sources by points, with a Prefab `Tooltip` holding each reason. A grid
+and not a donut: with 3-5 sources a donut only repeats the bar. The fill colors stay apart for color-blind readers and every box has a sign. The worker fetches the page
 (`debateScreen`) and `src/ui/Debate.tsx` hands it to `public/debate.html`, a sandboxed extension page in a frame. The web page
 never sees the server's address or key, and a strict site policy can't block it (checked on GitHub, on `frame-src 'none'` and on
 `require-corp`). The frame reports its height, so there is one scrollbar, and links between debates stay inside. The screen is
 fetched when it first appears and after every approved change. Behind the scenes only hides it, so it is there at once when
 the user comes back, and each view keeps its scroll position.
 
-**Tests.** `server/test_contract.py` (48, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
+**Tests.** `server/test_contract.py` (49, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
 `tests/e2e/mcp.spec.ts` (both models: a suggested question, the source buttons, opening a debate from another page, declining, deleting, hidden instructions on a page; and read-only,
 waiting 40 s with the panel closed, Stop, off). They use port 8766, so a server in use isn't touched.

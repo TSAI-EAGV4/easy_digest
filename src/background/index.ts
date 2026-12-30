@@ -141,7 +141,8 @@ function answerOnPort(port: chrome.runtime.Port) {
       const ctx: AgentContext = {
         page: msg.page,
         links: msg.links,
-        server: await connect(settings.library, __MCP_TOKENS__),
+        exaKey: __EXA_API_KEY__,
+        server: msg.kind === 'debate' ? await connect(settings.library, __MCP_TOKENS__) : undefined,
         askFirst: settings.library === 'full',
         approve,
         signal: stopped.signal,

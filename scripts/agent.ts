@@ -5,7 +5,7 @@
 //   npm run agent -- --models gpt-6-luna       # one model
 //   npm run agent -- --only 2                  # one example
 //
-// The MCP server must be running. Changes are approved or declined as each example says, so
+// The debate examples need the MCP server; the Ask examples don't. Changes are approved or declined as each example says, so
 // give the server a library of its own first:
 //   EASYDIGEST_LIBRARY=/tmp/example-library.json npm run server
 //
@@ -211,11 +211,12 @@ async function main() {
     const apiKey = envKey(isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY');
     for (const { n, ex } of examples) {
       const { page, links } = pages.get(ex.url)!;
-      const server = await connect(ex.readOnly ? 'read' : 'full', tokens);
-      if ('problem' in server) throw new Error(server.problem);
+      const server = ex.tab === 'debate' ? await connect(ex.readOnly ? 'read' : 'full', tokens) : undefined;
+      if (server && 'problem' in server) throw new Error(server.problem);
       const ctx = {
         page,
         links,
+        exaKey: envKey('EXA_API_KEY'),
         server,
         askFirst: !ex.readOnly,
         approve: async () => ex.approve === true,

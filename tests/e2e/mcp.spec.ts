@@ -84,6 +84,12 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await shot(page, `wide-end-${model}`);
     // Every voice and every argument has a button to its source.
     const voices = await debate.locator('.voice:not(.own)').count();
+    // The bar has one block per source; the grid one marked box per reply, with its reason.
+    await expect(debate.locator('.bar-part')).toHaveCount(voices);
+    const boxes = debate.locator('.map .row .cell[class*="f-"]');
+    await expect(boxes).toHaveCount(await debate.locator('.reply').count());
+    await boxes.first().hover();
+    await expect(debate.getByText(/ with point \d\. /)).toBeVisible();
     await expect(debate.getByText('Read the source')).toHaveCount(voices);
     await expect(debate.getByText('Read it in the source')).toHaveCount(await debate.locator('.reply').count());
     const [source] = await Promise.all([context.waitForEvent('page'), debate.getByText('Read the source').first().click()]);
@@ -185,18 +191,20 @@ test('Stop while a change waits: nothing is saved, and the chat goes on', async 
   await context.close();
 });
 
-test('turned off: Debate says why and how to go on; Ask still answers from the page', async () => {
+test('turned off: Debate says why and how to go on; Ask still searches the web without it', async () => {
   const { context, page } = await openTab('debate', { library: 'off' });
   await expect(page.getByTestId('debate-problem')).toContainText('turned off');
   await expect(page.getByTestId('topic').first()).toBeDisabled({ timeout: READY });
   await shot(page, 'off');
   await page.getByTestId('tab-ask').click();
   const tab = page.getByTestId('ask');
-  await tab.getByTestId('ask-input').fill('How hot should the oven be?');
+  await tab.getByTestId('ask-input').fill('Search the web: which bacteria are most common in sourdough starters?');
   await tab.getByTestId('ask-send').click();
   await expect(tab.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
   await tab.getByTestId('view-behind').click();
-  await expect(tab.getByTestId('server-problem')).toContainText('turned off');
+  await expect(tab.getByTestId('tool-call').filter({ hasText: 'web_search' }).first()).toContainText('Web tool');
+  await expect(tab.getByTestId('inspector-sum')).not.toContainText('MCP server');
+  await expect(tab.getByTestId('server-problem')).toHaveCount(0);
   await context.close();
 });
 
