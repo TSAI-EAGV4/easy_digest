@@ -1,10 +1,11 @@
 # gpt-6-luna · paulgraham.com
 
+- Tab: Debate
 - Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
 - Question: Delete this debate from my library.
-- Time: 7.3 s · model cost: $0.0003
-- Tools used: list_debates, delete_debate, give_answer
+- Time: 6.7 s · model cost: $0.0003
+- Tools used: get_debate, delete_debate, give_answer
 
 ## Reasoning chain
 
@@ -14,19 +15,23 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Step 1 · model** (1.6 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3490 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3464 tokens read</summary>
 
 ```json
 {
   "type": "user",
   "content": {
     "question": "Delete this debate from my library.",
-    "selected_text": "",
     "page": {
       "title": "Founder Mode",
       "url": "https://paulgraham.com/foundermode.html",
       "site": "paulgraham.com",
       "words": 1057
+    },
+    "debate": {
+      "id": "D-1",
+      "question": "Should founders stay hands-on as their company grows?",
+      "about_this_page": true
     },
     "server": "connected"
   }
@@ -36,30 +41,26 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 46 tokens out</summary>
+<details><summary>Response · 23 tokens out</summary>
 
 ```json
 {
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
-{
   "type": "call",
-  "name": "list_debates",
+  "name": "get_debate",
   "content": {
-    "page_url": "https://paulgraham.com/foundermode.html"
+    "debate_id": "D-1"
   }
 }
 ```
 
 </details>
 
-- `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
-  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should company founders stay deeply involved as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"Founders Create Managers","url":"https://skamille.medium.com/fo…
+- `get_debate` (MCP server) {"debate_id":"D-1"}
+  → ok: {"question":"Should founders stay hands-on as their company grows?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"yes","page_position":"Founders should stay closely involved as their companies grow, while adjusting how much they delegate.","arguments":…
 
-**Step 2 · model** (2.6 s)
+**Step 2 · model** (2.5 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0d3cb08… · 3831 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_026a269… · 4377 tokens read</summary>
 
 ```json
 {
@@ -67,41 +68,37 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "total": 1,
-      "debates": [
+      "question": "Should founders stay hands-on as their company grows?",
+      "page_title": "Founder Mode",
+      "page_url": "https://paulgraham.com/foundermode.html",
+      "page_side": "yes",
+      "page_position": "Founders should stay closely involved as their companies grow, while adjusting how much they delegate.",
+      "arguments": [
         {
-          "id": "D-1",
-          "question": "Should company founders stay deeply involved as their companies grow?",
-          "page_title": "Founder Mode",
-          "page_url": "https://paulgraham.com/foundermode.html",
-          "page_side": "for",
-          "sources": [
-            {
-              "title": "Founders Create Managers",
-              "url": "https://skamille.medium.com/founders-create-managers-aba3c88981ba",
-              "side": "against"
-            },
-            {
-              "title": "Letting Go to Grow—Empirical Findings on a Hearsay",
-              "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
-              "side": "against"
-            },
-            {
-              "title": "Airbnb CEO Brian Chesky on the gospel of Steve Jobs and what founder mode really means",
-              "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024",
-              "side": "for"
-            },
-            {
-              "title": "Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?",
-              "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html",
-              "side": "mixed"
-            }
-          ],
-          "updated": "2026-12-30T11:38:12+00:00"
+          "number": 1,
+          "text": "The usual advice to hire capable managers and leave them alone can hurt companies by shutting founders out of important work."
+        },
+        {
+          "number": 2,
+          "text": "Founders can add value by reaching beyond direct reports and staying close to important people and decisions."
+        },
+        {
+          "number": 3,
+          "text": "Founders still need to delegate, and the right limits on team autonomy can change as the company grows."
         }
-      ]
-    }
-  }…
+      ],
+      "sources": [
+        {
+          "name": "Brettel et al.",
+          "title": "Letting Go to Grow-Empirical Findings on a Hearsay",
+          "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
+          "side": "no",
+          "position": "The study finds that heavy founder involvement brings less benefit at later stages, supporting more delegation as ventures mature.",
+          "replies": [
+            {
+              "argument": 3,
+              "stance": "disagrees",
+              "reason": "The study finds close involvem…
 ```
 
 </details>
@@ -125,9 +122,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `delete_debate` (MCP server, declined by the user) {"debate_id":"D-1"}
   → error: {"error":"The user declined this change. Nothing was changed.","hint":"Do not try it again. Finish the rest, and say in the answer that this was not done."}
 
-**Step 3 · model** (3.2 s)
+**Step 3 · model** (2.6 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0d3cb08… · 3907 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_026a269… · 4453 tokens read</summary>
 
 ```json
 {
@@ -143,13 +140,9 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 111 tokens out</summary>
+<details><summary>Response · 85 tokens out</summary>
 
 ```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
 {
   "type": "call",
   "name": "give_answer",
@@ -157,16 +150,16 @@ The `.json` file next to this one has every request and response in full (`steps
     "title": "Debate not deleted",
     "sections": [
       {
-        "heading": "No changes made",
-        "body": "The delete request was declined, so the debate remains in your library."
+        "heading": "Nothing changed",
+        "body": "The deletion was declined, so the debate remains in your library."
       }
     ],
     "sources": [],
     "from_page": false,
     "follow_ups": [
-      "Show me the debate",
-      "What sources are in this debate?",
-      "Find another debate in my library"
+      "What does the debate conclude?",
+      "Which sources disagree with the page?",
+      "Can I review the article’s main arguments?"
     ]
   }
 }
@@ -174,19 +167,19 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"No changes made","body":"The delete request was declined, so the debate remains in your library."}],"sources":[],"from_page":false,"follow_ups":["…
+- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"Nothing changed","body":"The deletion was declined, so the debate remains in your library."}],"sources":[],"from_page":false,"follow_ups":["What d…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
 ### Debate not deleted
 
-**No changes made**
+**Nothing changed**
 
-The delete request was declined, so the debate remains in your library.
+The deletion was declined, so the debate remains in your library.
 
 Follow-ups:
-- Show me the debate
-- What sources are in this debate?
-- Find another debate in my library
+- What does the debate conclude?
+- Which sources disagree with the page?
+- Can I review the article’s main arguments?
 

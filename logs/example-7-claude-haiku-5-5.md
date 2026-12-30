@@ -1,10 +1,11 @@
 # claude-haiku-5-5 · paulgraham.com
 
+- Tab: Debate
 - Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
 - Question: Delete this debate from my library.
-- Time: 4.7 s · model cost: $0.0005
-- Tools used: list_debates, delete_debate, give_answer
+- Time: 3.1 s · model cost: $0.0004
+- Tools used: delete_debate, give_answer
 
 ## Reasoning chain
 
@@ -12,21 +13,25 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.5 s)
+**Step 1 · model** (1.4 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6648 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6626 tokens read</summary>
 
 ```json
 {
   "type": "user",
   "content": {
     "question": "Delete this debate from my library.",
-    "selected_text": "",
     "page": {
       "title": "Founder Mode",
       "url": "https://paulgraham.com/foundermode.html",
       "site": "paulgraham.com",
       "words": 1057
+    },
+    "debate": {
+      "id": "D-1",
+      "question": "Should founders stay hands-on as their company grows?",
+      "about_this_page": true
     },
     "server": "connected"
   }
@@ -36,81 +41,13 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 92 tokens out</summary>
+<details><summary>Response · 133 tokens out</summary>
 
 ```json
 {
   "type": "thinking",
   "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
 }
-{
-  "type": "call",
-  "name": "list_debates",
-  "content": {
-    "page_url": "https://paulgraham.com/foundermode.html"
-  }
-}
-```
-
-</details>
-
-- `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
-  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Antidote to \"Manager Mode\" is Actual Management","url":"https://edbatist…
-
-**Step 2 · model** (1.2 s)
-
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqw… · 7165 tokens read</summary>
-
-```json
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "total": 1,
-      "debates": [
-        {
-          "id": "D-1",
-          "question": "Should founders stay hands-on as their companies grow?",
-          "page_title": "Founder Mode",
-          "page_url": "https://paulgraham.com/foundermode.html",
-          "page_side": "for",
-          "sources": [
-            {
-              "title": "The Antidote to \"Manager Mode\" is Actual Management",
-              "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
-              "side": "mixed"
-            },
-            {
-              "title": "What is 'founder mode?' The meaning behind the latest Silicon Valley buzzword",
-              "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap",
-              "side": "against"
-            },
-            {
-              "title": "Letting Go to Grow-Empirical Findings on a Hearsay",
-              "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
-              "side": "against"
-            },
-            {
-              "title": "Evolution of the Founder: Shifts in Delegation",
-              "url": "https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579",
-              "side": "against"
-            }
-          ],
-          "updated": "2026-12-30T11:38:18+00:00"
-        }
-      ]
-    }
-  }
-}
-```
-
-</details>
-
-
-<details><summary>Response · 54 tokens out</summary>
-
-```json
 {
   "type": "call",
   "name": "delete_debate",
@@ -126,9 +63,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `delete_debate` (MCP server, declined by the user) {"debate_id":"D-1"}
   → error: {"error":"The user declined this change. Nothing was changed.","hint":"Do not try it again. Finish the rest, and say in the answer that this was not done."}
 
-**Step 3 · model** (2.0 s)
+**Step 2 · model** (1.7 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqw… · 7288 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvs… · 6828 tokens read</summary>
 
 ```json
 {
@@ -144,7 +81,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 274 tokens out</summary>
+<details><summary>Response · 285 tokens out</summary>
 
 ```json
 {
@@ -155,15 +92,15 @@ The `.json` file next to this one has every request and response in full (`steps
     "sections": [
       {
         "heading": "Nothing was changed",
-        "body": "You declined the deletion request, so debate D-1 (\"Should founders stay hands-on as their companies grow?\") is still in your library. I haven't tried again."
+        "body": "You declined the deletion, so the debate \"Should founders stay hands-on as their company grows?\" is still in your library. I did not delete it, and I will not try again."
       }
     ],
     "sources": [],
     "from_page": false,
     "follow_ups": [
-      "Show me the saved debate on founder mode",
-      "What are the main arguments in the Founder Mode debate?",
-      "Which sources in this debate disagree with Paul Graham?"
+      "Show me the saved debate on whether founders should stay hands-on.",
+      "What are the main arguments in the Founder Mode essay?",
+      "Which other sources disagree with Paul Graham on founder involvement?"
     ]
   }
 }
@@ -171,7 +108,7 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"Nothing was changed","body":"You declined the deletion request, so debate D-1 (\"Should founders stay hands-on as their companies grow?\") is stil…
+- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"Nothing was changed","body":"You declined the deletion, so the debate \"Should founders stay hands-on as their company grows?\" is still in your l…
   → ok: {"shown_to_user":true}
 
 ## Answer
@@ -180,10 +117,10 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Nothing was changed**
 
-You declined the deletion request, so debate D-1 ("Should founders stay hands-on as their companies grow?") is still in your library. I haven't tried again.
+You declined the deletion, so the debate "Should founders stay hands-on as their company grows?" is still in your library. I did not delete it, and I will not try again.
 
 Follow-ups:
-- Show me the saved debate on founder mode
-- What are the main arguments in the Founder Mode debate?
-- Which sources in this debate disagree with Paul Graham?
+- Show me the saved debate on whether founders should stay hands-on.
+- What are the main arguments in the Founder Mode essay?
+- Which other sources disagree with Paul Graham on founder involvement?
 

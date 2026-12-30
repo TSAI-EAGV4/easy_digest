@@ -1,9 +1,10 @@
 # claude-haiku-5-5 · www.anthropic.com
 
+- Tab: Ask
 - Page: https://www.anthropic.com/engineering/building-effective-agents
 - Selected text: (none)
 - Question: Which links on this page are about tools or tool use? Read one and summarize what it adds.
-- Time: 8.7 s · model cost: $0.0011
+- Time: 6.9 s · model cost: $0.0010
 - Tools used: list_page_links, search_page, read_url, give_answer
 
 ## Reasoning chain
@@ -12,9 +13,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (2.0 s)
+**Step 1 · model** (1.6 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6648 tokens read</summary>
+<details><summary>Request: system prompt + 6 tools + 1 message(s) · 2704 tokens read</summary>
 
 ```json
 {
@@ -36,7 +37,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 214 tokens out</summary>
+<details><summary>Response · 140 tokens out</summary>
 
 ```json
 {
@@ -67,9 +68,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `search_page` (extension) {"query":"tool use","max_results":5}
   → ok: {"page_title":"Building effective agents","matches":[{"passage":"No matter which agentic system you're building, tools will likely be an important part of your agent. Tools enable Claude to interact with external services and APIs by specifying their exact structure and definition in our API. When C…
 
-**Step 2 · model** (1.2 s)
+**Step 2 · model** (1.0 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqe… · 7776 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvo… · 3758 tokens read</summary>
 
 ```json
 {
@@ -117,7 +118,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 127 tokens out</summary>
+<details><summary>Response · 97 tokens out</summary>
 
 ```json
 {
@@ -140,7 +141,7 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Step 3 · model** (3.9 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqe… · 9631 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvo… · 5583 tokens read</summary>
 
 ```json
 {
@@ -156,7 +157,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 697 tokens out</summary>
+<details><summary>Response · 791 tokens out</summary>
 
 ```json
 {
@@ -167,20 +168,20 @@ The `.json` file next to this one has every request and response in full (`steps
     "sections": [
       {
         "heading": "Three links are about tools",
-        "body": "- **\"Tool use\"** → anthropic.com/search?topic=tool-use (a search page listing Anthropic's tool-use content)\n- **\"Tools\"** → anthropic.com/news/tool-use-ga (the announcement \"Claude can now use tools\")\n- **\"tool use block\"** → docs.anthropic.com, the developer docs on tool use"
+        "body": "- **Tool use** (anthropic.com/search?topic=tool-use): a search page listing Anthropic content on tool use.\n- **Tools** (anthropic.com/news/tool-use-ga): the announcement \"Claude can now use tools\". I read this one.\n- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer documentation. I did not open it."
       },
       {
-        "heading": "What the announcement adds",
-        "body": "I read the \"Tools\" link. It says tool use lets Claude connect to external tools and APIs, and that you define a toolset and describe the task in plain language. Claude picks the right tool and can run the action. It gives examples such as pulling names and amounts from invoices, turning requests like \"cancel subscription\" into API calls, and searching databases for support answers.\n- It also adds developer features: streaming, forced tool use (you choose which tool Claude must use), and tools that work with images.\n- It notes that Claude 3 models could not yet make parallel tool calls.\n- The page is from the Claude 3 era, so its details may be out of date."
+        "heading": "What the \"Tools\" announcement adds",
+        "body": "Tool use lets Claude connect to external tools and APIs. You define a toolset and describe the request in natural language, and Claude picks the right tool and, when appropriate, runs the action. The post was about general availability across the Claude 3 family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI.\n\nIt adds concrete use cases: pulling fields from invoices, turning requests like \"cancel subscription\" into API calls, answering questions from databases, and automating simple data entry. It also covers developer features: streaming tool use, forced tool selection, and tools that work with images. It notes that Claude 3 models could not yet make parallel tool calls."
       },
       {
-        "heading": "How it relates to the article",
-        "body": "The article says tools are a basic building block of agents. It also says tool definitions deserve as much prompt-engineering care as the main prompts. The announcement …
+        "heading": "How it relates to this page",
+        "body": "The essay itself treats tools as one of three basic augmentation…
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"Tool-related links on this page","sections":[{"heading":"Three links are about tools","body":"- **\"Tool use\"** → anthropic.com/search?topic=tool-use (a search page listing Anthropic's tool…
+- `give_answer` (extension) {"title":"Tool-related links on this page","sections":[{"heading":"Three links are about tools","body":"- **Tool use** (anthropic.com/search?topic=tool-use): a search page listing Anthropic content on…
   → ok: {"shown_to_user":true}
 
 ## Answer
@@ -189,26 +190,25 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Three links are about tools**
 
-- **"Tool use"** → anthropic.com/search?topic=tool-use (a search page listing Anthropic's tool-use content)
-- **"Tools"** → anthropic.com/news/tool-use-ga (the announcement "Claude can now use tools")
-- **"tool use block"** → docs.anthropic.com, the developer docs on tool use
+- **Tool use** (anthropic.com/search?topic=tool-use): a search page listing Anthropic content on tool use.
+- **Tools** (anthropic.com/news/tool-use-ga): the announcement "Claude can now use tools". I read this one.
+- **tool use block** (docs.anthropic.com/en/docs/build-with-claude/tool-use): the developer documentation. I did not open it.
 
-**What the announcement adds**
+**What the "Tools" announcement adds**
 
-I read the "Tools" link. It says tool use lets Claude connect to external tools and APIs, and that you define a toolset and describe the task in plain language. Claude picks the right tool and can run the action. It gives examples such as pulling names and amounts from invoices, turning requests like "cancel subscription" into API calls, and searching databases for support answers.
-- It also adds developer features: streaming, forced tool use (you choose which tool Claude must use), and tools that work with images.
-- It notes that Claude 3 models could not yet make parallel tool calls.
-- The page is from the Claude 3 era, so its details may be out of date.
+Tool use lets Claude connect to external tools and APIs. You define a toolset and describe the request in natural language, and Claude picks the right tool and, when appropriate, runs the action. The post was about general availability across the Claude 3 family on the Anthropic Messages API, Amazon Bedrock and Google Cloud Vertex AI.
 
-**How it relates to the article**
+It adds concrete use cases: pulling fields from invoices, turning requests like "cancel subscription" into API calls, answering questions from databases, and automating simple data entry. It also covers developer features: streaming tool use, forced tool selection, and tools that work with images. It notes that Claude 3 models could not yet make parallel tool calls.
 
-The article says tools are a basic building block of agents. It also says tool definitions deserve as much prompt-engineering care as the main prompts. The announcement shows what that looks like in practice.
+**How it relates to this page**
+
+The essay itself treats tools as one of three basic augmentations of an LLM, next to retrieval and memory. The essay's appendix says tool definitions deserve as much prompt-engineering care as the prompts themselves. The announcement is the product-side companion: it shows what the API feature does, while the essay explains how to design agents around it.
 
 Sources:
 - [Claude can now use tools | Claude by Anthropic](https://www.anthropic.com/news/tool-use-ga)
 
 Follow-ups:
-- How does the article say to write good tool definitions?
-- What is the Model Context Protocol the article mentions?
-- What is the difference between workflows and agents in this article?
+- What does the essay's appendix say about prompt engineering tools?
+- How does the Model Context Protocol mentioned on this page work?
+- What is the difference between workflows and agents in this essay?
 

@@ -7,8 +7,8 @@ A Chrome extension that turns any web page, PDF or YouTube video into a calm, **
 
 - **Digest**: zoom out for the gist, zoom in to go deeper, on the whole page or a single point.
 - **Ask**: an agent searches the page and the web with its own tools, and shows every step it takes.
-- **Debate**: one click finds other sources on the topic, also ones that disagree, and sets their arguments against the
-  article's.
+- **Debate**: suggests questions the page takes a side on. One click finds other sources, also ones that disagree, and sets
+  their arguments against the article's. Every argument has a button to its source.
 - **Its own MCP server**: web search, saved debates in a local file, and a [Prefab](https://prefab.prefect.io) screen.
   Nothing in the file changes until you approve it.
 - **Side by side**: the page moves over to make room, so you can use both at once.
@@ -18,10 +18,10 @@ Full design: [SPEC.md](SPEC.md) · TSAI EAG V4: Session 1, extended in Session 3
 
 **The one prompt that uses all three kinds of tool** (internet, local file, Prefab UI):
 
-> Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show
-> it to me.
+> Debate this question: "Should founders stay hands-on as their company grows?" Find 3 other sources,
+> including ones that disagree with this page. Save the debate to my library and show it to me.
 
-It is one click in the **Ask** tab: **Show me the debate**.
+It is one click in the **Debate** tab: pick one of the suggested questions.
 
 ## Contents
 
@@ -29,7 +29,7 @@ It is one click in the **Ask** tab: **Show me the debate**.
 |---|---|---|
 | [Quick start](#quick-start) | [Architecture](#architecture) | [Project layout](#project-layout) |
 | [The digest](#the-digest) | [Workflow: a digest](#workflow-a-digest) | [Tests](#tests) |
-| [The Ask agent](#the-ask-agent) | [Workflow: a question](#workflow-a-question) | [Model benchmark](#model-benchmark) |
+| [The Ask agent](#the-ask-agent) · [The Debate tab](#the-debate-tab) | [Workflow: a question](#workflow-a-question) | [Model benchmark](#model-benchmark) |
 | [Settings](#settings) | [Tools](#tools) | |
 | [Troubleshooting](#troubleshooting) | [The MCP server](#the-mcp-server) | |
 | | [Example runs and logs](#example-runs-and-logs) | |
@@ -73,7 +73,7 @@ npm run build
 2. Click **Load unpacked** and choose the `dist/` folder.
 3. Pin EasyDigest from the puzzle-piece menu.
 
-**5. Start the MCP server**, and leave it running while you use Ask:
+**5. Start the MCP server**, and leave it running while you use Ask and Debate:
 
 ```bash
 npm run server
@@ -142,20 +142,6 @@ page again is instant.
 
 ## The Ask agent
 
-### The debate: see the other side
-
-An article gives one point of view. In the **Ask** tab, choose **Top 3** or **Top 5** and click **Show me the debate**.
-
-1. The agent finds the article's main arguments and the question behind them.
-2. It searches the web for other sources, also for the opposite view, and reads them.
-3. You see who is for and against, and **approve** or **decline** saving it.
-4. The debate appears in the answer, in plain language. Click **Side by side** for a wider panel with your article on the
-   left and the replies on the right.
-
-Every quote is checked against its source's page before you are asked, so an invented quote can't get in. If the sources
-mostly agree with the article, the agent says so. Each article has one debate, which you can change later: *"add a source from
-an economist"*, *"remove the second source"*, *"delete this debate"*.
-
 ### Three ways to ask
 
 1. **From the page:** select text, right-click, and choose **Ask EasyDigest about "…"**.
@@ -168,9 +154,7 @@ text box.
 ### What you see
 
 - **One line while it works**, such as "Searching the web…". Every step is in **Behind the scenes**.
-- **A card before every change** to your library, with exactly what will be saved, changed or deleted. Approve or decline.
-  It waits as long as you need, even with the panel closed.
-- **The answer:** short sections, the debate or the sources used, and at least three follow-up questions to click.
+- **The answer:** short sections, the sources used, and at least three follow-up questions to click.
 
 ### Controls
 
@@ -179,16 +163,16 @@ text box.
 | **Model** | GPT-6 Luna (default) or Claude Haiku 5.5. Switching starts a new chat |
 | **Reasoning** slider | Low, medium, high, extra high or max. New chats start at medium. Higher is more thorough, slower and costs more |
 | **New chat** | Starts fresh; the old chat is kept |
-| **Previous chats** | Earlier chats on this page. Open one to read or continue it |
+| **Previous chats** | Everything you asked before, on any page. A chat about this page can be continued; one about another page can be read, with a link to that page |
 | **Stop** | Ends the question that is running |
 | **Download log** | The chat as JSON, with every exact request, response, tool call and result |
 
-**How long chats are kept:** each tab and page has its own chats. They survive closing the panel and refreshing the
-page. They are gone when you close the tab or reload the extension.
+**How long chats are kept:** on your computer, until you delete them: the last 100 Ask chats and 30 debate chats. They survive
+closing the panel, the tab and Chrome. **Settings** has a button to delete them all.
 
 ### Behind the scenes
 
-Switch from **Answer** to **Behind the scenes** at any time to see what really happened, as a numbered timeline:
+Ask and Debate each have their own. Switch from **Answer** (or **Debate**) to **Behind the scenes** at any time to see what really happened, as a numbered timeline:
 
 | Card | What it shows |
 |---|---|
@@ -198,6 +182,29 @@ Switch from **Answer** to **Behind the scenes** at any time to see what really h
 
 The line on top counts calls, tokens and how many of them came from the cache. API keys never appear here. Neither
 does the model's private reasoning, which providers only return encrypted.
+
+## The Debate tab
+
+An article gives one point of view. The **Debate** tab shows what others say.
+
+1. **Pick a question.** The tab lists up to five questions the page takes a side on, or type your own.
+2. The agent searches the web for other sources, also for the opposite view, and reads them.
+3. You see who says yes and who says no, and **approve** or **decline** saving it. The card waits as long as you need, even
+   with the panel closed.
+4. **The debate opens in the panel.** Click **Side by side** for a wider panel with your article on the left and the replies on
+   the right.
+
+**Every argument leads to its source.** **Read the source** opens the page, and **Read it in the source** opens it at the quoted
+sentence when the browser finds it there (not in PDFs). Every quote is checked against its source's page before you are asked, so
+an invented quote can't get in. If the sources mostly agree with the article, the agent says so.
+
+**Go on with it.** Ask about the open debate, or change it: *"add a source from an economist"*, *"remove the second source"*,
+*"delete this debate"*. A page can have several debates, one per question.
+
+**My debates** lists every debate you saved, from any page. Open one wherever you are, together with its conversation.
+
+A question that can't be debated, such as "summarize this page", is not saved: the tab points to **Ask** and suggests questions
+that can.
 
 ## Architecture
 
@@ -209,14 +216,14 @@ flowchart TB
   subgraph tab["Web page tab: content script"]
     direction LR
     read["Read the page<br/>article · PDF · YouTube"]
-    ui["Panel in a Shadow DOM<br/>Digest tab · Ask tab"]
+    ui["Panel in a Shadow DOM<br/>Digest · Ask · Debate"]
     page["Work with the page<br/>squeeze · match theme · highlight"]
     read --> ui --> page
   end
 
   subgraph bg["Background worker: holds the API keys"]
     digest["Digest calls<br/>one JSON schema each"]
-    agent["Ask agent loop<br/>up to 12 model calls"]
+    agent["Agent loop: Ask or Debate<br/>up to 12 model calls"]
     harness["Model harness<br/>stream · time out · retry"]
     tools["Page tools<br/>read_page · search_page<br/>list_page_links"]
     client["MCP client<br/>asks you before a change"]
@@ -255,10 +262,11 @@ flowchart TB
 | **Content script** | Added to a tab only when you open EasyDigest there. Its Shadow DOM keeps page styles out of the panel |
 | **Model harness** | The same loop, timeouts and retries for both providers. Two thin translators map them to OpenAI's Responses API and Anthropic's Messages API |
 | **Validation** | Every digest reply must match its JSON schema. If not, the errors go back to the model once; if it fails again, you see a clear error |
-| **Storage** | Digests and settings stay on your computer. Chats are kept in memory, per tab |
+| **Two agents, one loop** | Ask and Debate share the code, with their own instructions and tools. Only Debate can use the library |
+| **Storage** | Digests, settings and chats stay on your computer, in Chrome's extension storage |
 | **Stalled requests** | A request with no reply after 25 seconds is sent once more |
 
-**Permissions:** `activeTab`, `scripting`, `storage`, `contextMenus` (the right-click item), access to the two model
+**Permissions:** `activeTab`, `scripting`, `storage`, `unlimitedStorage` (past chats), `contextMenus` (the right-click item), access to the two model
 APIs and to the MCP server on your computer, and `file:///*` for local PDFs, which does nothing until you allow it in Chrome.
 
 ## Workflow: a digest
@@ -389,12 +397,13 @@ has just seen costs **10%** of the normal price. Storing it costs 25% extra, onc
 | The conversation so far | In every call after the first |
 | The page text | From the second point you zoom to +2 or +3 |
 
-In the example runs below, **80%** (GPT-6 Luna) and **84%** (Claude Haiku 5.5) of input tokens came from the cache.
+In the example runs below, **81%** (GPT-6 Luna) and **82%** (Claude Haiku 5.5) of input tokens came from the cache.
 The other digest calls aren't cached: each has a different output schema, which never matches.
 
 ## Tools
 
-The agent has three tools inside the extension, for the open page, and eight on the MCP server.
+There are three tools inside the extension, for the open page, and eight on the MCP server. **Ask** gets the page and internet
+tools; **Debate** gets all of them.
 
 | Tool | Runs in | Kind | What it does |
 |---|---|---|---|
@@ -426,17 +435,18 @@ One Python program, built with [FastMCP](https://gofastmcp.com) and [Prefab](htt
 ### The library
 
 Debates are kept in one file, `server/data/library.json`, which is not in git. Set `EASYDIGEST_LIBRARY` to use another file.
-A debate holds the question, the article's view and arguments, and for each source its side (for, against or it depends) and
+A debate holds the question, the article's view and arguments, and for each source its answer (yes, no or it depends) and
 its replies: agrees, partly agrees or disagrees, with the reason and a quote.
 
 ### The debate screen
 
-[server/screen.py](server/screen.py) builds the screen from Prefab components in Python, and it appears inside the answer:
+[server/screen.py](server/screen.py) builds the screen from Prefab components in Python, and it appears in the Debate tab:
 
 - **Yes, It depends or No**: what your article and every source answer to the question, with one sentence why.
 - **Point by point**: each point of your article, next to who agrees or disagrees. Click **Show the quote** for the proof.
 - **In short**: what they agree on, what they disagree about, and what your article doesn't mention.
-- **See all your debates**: everything you saved, without leaving the panel.
+- **Read the source**, **Read it in the source**: on every source and every argument.
+- **See all your debates**: goes to **My debates**.
 
 The answers and summaries are the AI's reading of the sources, so check the quotes when it matters.
 
@@ -444,7 +454,7 @@ The answers and summaries are the AI's reading of the sources, so check the quot
 
 | Risk | What stops it |
 |---|---|
-| The model changes something you didn't want | Ask shows the exact change and waits for **Approve** or **Decline**. The code enforces this, not the prompt |
+| The model changes something you didn't want | The panel shows the exact change and waits for **Approve** or **Decline**. The code enforces this, not the prompt |
 | A caller that should only read | The read-only token: the server itself refuses every change |
 | Another program or website calls the server | Every call needs a token, and requests from websites are refused |
 | The model invents a quote | The server looks for every quote on the source's page and refuses the change if one is missing |
@@ -462,22 +472,22 @@ The output of the contract tests is in [logs/contract-tests.txt](logs/contract-t
 
 | # | Page · question | Model | Tools used | Time | Model cost | Log |
 |---|---|---|---|---|---|---|
-| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page ×3, web_search ×2, read_url ×2, give_answer | 11.9 s | $0.0015 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | search_page, web_search ×2, read_url, give_answer | 16.7 s | $0.0023 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
-| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | read_page, give_answer | 4.6 s | $0.0006 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | search_page, give_answer | 4.8 s | $0.0006 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
-| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | read_page, list_page_links, read_url, give_answer | 12.0 s | $0.0011 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 8.7 s | $0.0011 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
-| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search ×2, read_url ×2, give_answer | 13.8 s | $0.0012 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.5 s | $0.0012 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
-| 5 | **The one prompt** (the debate button) on Paul Graham *Founder Mode*. The save is approved | GPT-6 Luna | read_page, list_debates, web_search ×3, read_url ×3, save_debate, show_debate, give_answer | 25.7 s | $0.0031 | [md](logs/example-5-gpt-6-luna.md) · [json](logs/example-5-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | read_page, list_debates, web_search ×3, read_url ×4, save_debate, show_debate, give_answer | 30.9 s | $0.0064 | [md](logs/example-5-claude-haiku-5-5.md) · [json](logs/example-5-claude-haiku-5-5.json) |
-| 6 | **Update.** *Add one more source to this debate, from someone who studies management.* Approved | GPT-6 Luna | read_page, list_debates, get_debate, web_search ×3, read_url ×2, update_debate, show_debate, give_answer | 21.6 s | $0.0020 | [md](logs/example-6-gpt-6-luna.md) · [json](logs/example-6-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | list_debates, get_debate, web_search, read_url, save_debate, update_debate, show_debate, give_answer | 19.6 s | $0.0037 | [md](logs/example-6-claude-haiku-5-5.md) · [json](logs/example-6-claude-haiku-5-5.json) |
-| 7 | **A declined change.** *Delete this debate from my library.* The user declines | GPT-6 Luna | list_debates, delete_debate, give_answer | 7.3 s | $0.0003 | [md](logs/example-7-gpt-6-luna.md) · [json](logs/example-7-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | list_debates, delete_debate, give_answer | 4.7 s | $0.0005 | [md](logs/example-7-claude-haiku-5-5.md) · [json](logs/example-7-claude-haiku-5-5.json) |
-| 8 | **A refused change.** The same request with the read-only token | GPT-6 Luna | list_debates, delete_debate, give_answer | 6.7 s | $0.0002 | [md](logs/example-8-gpt-6-luna.md) · [json](logs/example-8-gpt-6-luna.json) |
-|  |  | Claude Haiku 5.5 | list_debates, delete_debate, give_answer | 4.5 s | $0.0005 | [md](logs/example-8-claude-haiku-5-5.md) · [json](logs/example-8-claude-haiku-5-5.json) |
+| 1 | Wikipedia *Sourdough*, selected "lactic acid bacteria": *usual ratio to yeast, and recent research?* | GPT-6 Luna | search_page, web_search ×2, read_url ×2, give_answer | 13.4 s | $0.0014 | [md](logs/example-1-gpt-6-luna.md) · [json](logs/example-1-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | search_page, web_search ×2, read_url, give_answer | 12.7 s | $0.0023 | [md](logs/example-1-claude-haiku-5-5.md) · [json](logs/example-1-claude-haiku-5-5.json) |
+| 2 | Paul Graham *How to Do Great Work*: *what does it say about curiosity? Quote the key line.* | GPT-6 Luna | read_page, give_answer | 5.0 s | $0.0002 | [md](logs/example-2-gpt-6-luna.md) · [json](logs/example-2-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | search_page, give_answer | 3.8 s | $0.0005 | [md](logs/example-2-claude-haiku-5-5.md) · [json](logs/example-2-claude-haiku-5-5.json) |
+| 3 | Anthropic *Building effective agents*: *which links are about tools? Read one and summarize it.* | GPT-6 Luna | list_page_links, search_page, read_url, give_answer | 10.1 s | $0.0006 | [md](logs/example-3-gpt-6-luna.md) · [json](logs/example-3-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | list_page_links, search_page, read_url, give_answer | 6.9 s | $0.0010 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
+| 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page ×2, web_search ×2, read_url, give_answer | 17.1 s | $0.0011 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | search_page, web_search, give_answer | 8.8 s | $0.0011 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
+| 5 | **The one prompt** (a click on a suggested question) on Paul Graham *Founder Mode*. The save is approved | GPT-6 Luna | read_page, list_debates, web_search ×3, read_url ×3, save_debate, show_debate, give_answer | 30.7 s | $0.0035 | [md](logs/example-5-gpt-6-luna.md) · [json](logs/example-5-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | read_page, list_debates, web_search ×3, read_url ×3, save_debate, show_debate, give_answer | 25.2 s | $0.0056 | [md](logs/example-5-claude-haiku-5-5.md) · [json](logs/example-5-claude-haiku-5-5.json) |
+| 6 | **Update.** *Add one more source to this debate, from someone who studies management.* Approved | GPT-6 Luna | get_debate, web_search, read_url, update_debate ×2, show_debate, give_answer | 24.8 s | $0.0019 | [md](logs/example-6-gpt-6-luna.md) · [json](logs/example-6-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | get_debate, web_search ×2, read_url ×2, update_debate, show_debate, give_answer | 17.0 s | $0.0036 | [md](logs/example-6-claude-haiku-5-5.md) · [json](logs/example-6-claude-haiku-5-5.json) |
+| 7 | **A declined change.** *Delete this debate from my library.* The user declines | GPT-6 Luna | get_debate, delete_debate, give_answer | 6.7 s | $0.0003 | [md](logs/example-7-gpt-6-luna.md) · [json](logs/example-7-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | delete_debate, give_answer | 3.1 s | $0.0004 | [md](logs/example-7-claude-haiku-5-5.md) · [json](logs/example-7-claude-haiku-5-5.json) |
+| 8 | **A refused change.** The same request with the read-only token | GPT-6 Luna | get_debate, delete_debate, give_answer | 6.8 s | $0.0002 | [md](logs/example-8-gpt-6-luna.md) · [json](logs/example-8-gpt-6-luna.json) |
+|  |  | Claude Haiku 5.5 | delete_debate, give_answer | 3.0 s | $0.0004 | [md](logs/example-8-claude-haiku-5-5.md) · [json](logs/example-8-claude-haiku-5-5.json) |
 
 Web search and page reads are billed by Exa on top: about $0.007 per search and $0.001 per page read. To run the
 examples again, give the server a library of its own first, so yours stays as it is:
@@ -501,10 +511,11 @@ to digests; Ask has its own controls.
 | **Reasoning effort** | Low | Low, medium or high |
 | **Fast first view** | On | Writes the default view without reasoning, so it starts in about a second |
 | **Priority processing** | Off | OpenAI only: about 40% faster, at a higher price |
-| **Library access** | Full | What Ask may do on the MCP server. **Full** asks you before every change, with **Read only** the server refuses changes, **Off** doesn't use the server |
+| **Library access** | Full | What Ask and Debate may do on the MCP server. **Full** asks you before every change, with **Read only** the server refuses changes, **Off** doesn't use the server |
 | **Theme** | Match page | Or always light or dark |
 | **API key** | Empty | Replaces the `.env` key for the selected model's provider |
 | **Clear cached digests** | | Removes all saved digests |
+| **Delete past chats** | | Removes all Ask and Debate chats. Saved debates stay in the library |
 
 ## Troubleshooting
 
@@ -516,7 +527,8 @@ to digests; Ask has its own controls.
 | "…does not accept this extension's token" | Run `npm run build`, reload the extension and refresh the page |
 | "Port 8765 is already in use" | The server already runs in another terminal. Use that one, or stop it first |
 | The debate doesn't appear | Start the server with `npm run server`, then close and reopen the panel |
-| "This page already has a saved debate" | Ask to show it, to add sources, or to delete it first |
+| "This page already has a debate on this question" | Open it under **My debates**, and add sources or delete it there |
+| No suggested questions | The page takes no side on anything. Type your own question |
 | A red **!** on the toolbar icon | Chrome doesn't allow extensions here (`chrome://` pages, the Web Store), or local file access is off |
 | Old entries on the extension's **Errors** page | Click **Clear all**. Chrome keeps them until you do |
 | Changes in `.env` have no effect | Run `npm run build` again, reload the extension and refresh the page |
@@ -528,7 +540,7 @@ to digests; Ask has its own controls.
 | `src/background/` | Background worker: digest calls, agent loop, page tools, MCP client, prompts, schemas, storage |
 | `src/background/llm/` | Model harness, with one translator each for OpenAI and Anthropic |
 | `src/content/` | Page side: reading pages, PDFs and YouTube, squeezing the page, highlighting sources |
-| `src/ui/` | The panel: digest, Ask, Behind the scenes, settings |
+| `src/ui/` | The panel: Digest, Ask, Debate, Behind the scenes, settings |
 | `src/options/` | The settings page |
 | `src/shared/` | Types, messages, validation and other helpers |
 | `server/` | The MCP server: web tools, library of debates, Prefab screen, contract tests |
@@ -543,7 +555,7 @@ to digests; Ask has its own controls.
 | Command | What it does | API cost |
 |---|---|---|
 | `npm test` | Unit tests | None |
-| `npm run server:test` | 47 contract tests of the MCP server, without a model: every tool, permissions, errors, invented quotes, damaged files, two changes at once | None |
+| `npm run server:test` | 48 contract tests of the MCP server, without a model: every tool, permissions, errors, invented quotes, damaged files, two changes at once | None |
 | `npm run test:e2e` | Drives the real extension in Chromium, with a real server on its own port and a scratch library, so your own can keep running | A few cents |
 | `npm run agent` | Runs the example questions and rewrites `logs/` | A few cents |
 | `npm run baseline` | Runs the benchmark below and rewrites [RESULTS.md](RESULTS.md) | A few cents |

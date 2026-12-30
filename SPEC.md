@@ -168,7 +168,7 @@ can't be ES modules) · Manifest V3 · Preact for the overlay UI · `@mozilla/re
 background bundle only, at build time. The settings override, if set, takes precedence for its provider.
 `.env` and `dist/` are git-ignored. No key reaches the content script or the page.
 
-**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `http://127.0.0.1:8765/*` (the MCP server),
+**Permissions:** `activeTab`, `contextMenus`, `scripting`, `storage`, `unlimitedStorage`; host permissions `https://api.openai.com/*`, `https://api.anthropic.com/*` and `http://127.0.0.1:8765/*` (the MCP server),
 plus `file:///*` for local PDFs, which Chrome ignores until the user turns on "Allow access to file URLs".
 No "read and change all your data on all websites" warning.
 
@@ -415,9 +415,9 @@ without options a model rejects, error messages, and the validated JSON call the
 **After an extension reload or update**, a panel that is still open can't reach the worker: a question ends with a
 message to refresh. The next toolbar or menu click injects a new copy of the content script, which removes the old panel.
 
-**UI.** Ask turns into Stop while a question runs. Model switch, reasoning slider, Previous chats (a list; opening one continues it, `Chat.open`), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
+**UI.** Ask turns into Stop while a question runs. Model switch, reasoning slider, Previous chats (from every page; opening one from this page continues it, one from another page is read-only), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
 Shift+Enter new line). The Answer view shows only what the user needs: one progress line while the agent
-works, changes to approve, and a card with the sections, source chips and follow-up chips. The steps are in Behind the scenes. The chat is kept while the browser tab is open (below).
+works, changes to approve, and a card with the sections, source chips and follow-up chips. The steps are in Behind the scenes. Chats are kept (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
 writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–19 s, model cost $0.0003–$0.0017 per
@@ -426,7 +426,7 @@ question, plus Exa ($0.007 per search, $0.001 per page read).
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
 (only new messages, full resend when the conversation is lost, reasoning replay, invalid answer retried, nudge,
 step limit) and on Claude (`tool_use` / `tool_result`, message threads). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows
-an answer → follow-up with history → log download → tabs keep the chat → New chat.
+an answer → follow-up with history → log download → New chat.
 `tests/e2e/chats.spec.ts`: slider, New chat, reload, open an earlier chat and continue it.
 
 **Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
@@ -438,12 +438,12 @@ JSON is drawn by `src/ui/Json.tsx` as a tree in which every object and list fold
 starts with only the top-level keys showing.
 Tests: `tests/unit/exchange.test.ts`, `tests/e2e/ask.spec.ts` (OpenAI) and `tests/e2e/behind.spec.ts` (Claude).
 
-**Keeping the chat.** `src/ui/chat.ts` holds a page's chat in the content script, outside the panel, so closing the
-panel neither loses it nor stops a running question; the panel reopens on the tab it was left on. A copy goes to
-`chrome.storage.session` (`src/background/chats.ts`, key = tab id + normalised URL) when a question starts and ends, so
-it survives a reload; a question cut off by the reload says so. `tabs.onRemoved` deletes a closed tab's chats. If
-Chrome's 10 MB limit is reached, the oldest other chat is dropped. Tests: `tests/unit/chat.test.ts`,
-`tests/e2e/history.spec.ts`.
+**Keeping the chats.** `src/ui/chat.ts` holds a page's two chats (Ask, Debate) in the content script, outside the panel, so
+closing the panel neither loses them nor stops a running question; the panel reopens on the tab it was left on. The worker
+(`src/background/chats.ts`) stores every chat when a question starts and ends: a small index and one entry per chat in
+`chrome.storage.local`, the last 100 Ask and 30 Debate chats. `chrome.storage.session` remembers which chats a page in a tab was
+showing, so a reload brings them back; a question cut off by the reload says so. Closing a tab deletes only that.
+Tests: `tests/unit/chat.test.ts`, `tests/e2e/history.spec.ts`.
 
 **Mouse wheel.** The overlay blocks the wheel only when nothing under the pointer can scroll that way
 (`src/ui/scroll.ts`), so every list and box scrolls and the page underneath never does.
@@ -476,17 +476,30 @@ where each PDF page or stretch of video starts in the text.
 **Tests.** Unit: `tests/unit/read.test.ts`. End-to-end: `tests/e2e/pdf.spec.ts` (digest, page numbers, Ask, local,
 scanned and locked files). YouTube depends on the live site, so it is in `scripts/sites-check.mjs` instead.
 
-## 18. Debates and the MCP server (assignment 4)
+## 19. Debates and the MCP server (assignment 4)
 
-**What.** An article gives one point of view; a debate sets it against other sources. The "See the other side" card in Ask
-(Top 3 or Top 5) sends one visible prompt that uses the web, the library file and the Prefab screen. `server/` is a
-FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. Ask connects to it at the start of
-every question, so its tools always match what is running.
+**What.** An article gives one point of view; a debate sets it against other sources. It has its own tab with its own chat and
+Behind the scenes. A click on a suggested question sends one visible prompt that uses the web, the library file and the Prefab
+screen. `server/` is a FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. The agent connects
+to it at the start of every question, so its tools always match what is running.
+
+**Two agents.** `runAgent` takes a `kind`. Ask and Debate have their own instructions, and Ask never gets a library tool: it
+points to the Debate tab. Debate is told which debate is open and whether it is about the open page. A question that can't be
+debated is answered with a pointer to Ask, and nothing is saved.
+
+**Suggested questions.** `src/background/topics.ts`: one structured call per page and model at low reasoning, cached with the
+digests: up to five yes-or-no questions the page takes a side on, its answer and why. The call is shown behind the scenes.
+
+**Saved debates.** The start of the tab lists every debate in the library, from all pages. Opening one brings back the chat that
+made it if that is still kept (same id and question), otherwise just the debate.
 
 **A debate.** A yes-or-no question; the article's side, view and 1-5 arguments; 1-8 sources, each with a name, a side, a view and
 replies to arguments (`agrees`, `partly`, `disagrees`, a reason and a quote); and three short texts: common ground, still
-disputed, left out. One debate per article. IDs (`D-1`) are never reused.
+disputed, left out. One debate per question of an article. IDs (`D-1`) are never reused.
 The prompt and the field descriptions ask for everyday words and one sentence of at most 20-25 words per text.
+
+**Sources.** Every source and every reply has a link to its page. A reply's link has a text fragment (`#:~:text=`) with its quote,
+so the browser can scroll to it; PDFs open at the start.
 
 **Quotes.** `read_url` remembers the text of a page. Before a debate is saved or a source added, every quote must be in its
 page's text; only case, punctuation, spacing and markup may differ. A page not read before is read first.
@@ -519,6 +532,6 @@ never sees the server's address or key, and a strict site policy can't block it 
 fetched when it first appears and after every approved change. Behind the scenes only hides it, so it is there at once when
 the user comes back, and each view keeps its scroll position.
 
-**Tests.** `server/test_contract.py` (47, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
-`tests/e2e/mcp.spec.ts` (both models: the debate button, declining, deleting, hidden instructions on a page; and read-only,
+**Tests.** `server/test_contract.py` (48, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
+`tests/e2e/mcp.spec.ts` (both models: a suggested question, the source buttons, opening a debate from another page, declining, deleting, hidden instructions on a page; and read-only,
 waiting 40 s with the panel closed, Stop, off). They use port 8766, so a server in use isn't touched.

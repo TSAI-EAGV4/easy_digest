@@ -1,9 +1,10 @@
 # gpt-6-luna · paulgraham.com
 
+- Tab: Ask
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 4.6 s · model cost: $0.0006
+- Time: 5.0 s · model cost: $0.0002
 - Tools used: read_page, give_answer
 
 ## Reasoning chain
@@ -14,7 +15,7 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Step 1 · model** (1.5 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3481 tokens read</summary>
+<details><summary>Request: system prompt + 6 tools + 1 message(s) · 1382 tokens read</summary>
 
 ```json
 {
@@ -51,9 +52,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `read_page` (extension) {}
   → ok: {"page_title":"How to Do Great Work","text":"If you collected lists of techniques for doing great work in a lot of different fields, what would the intersection look like? I decided to find out by making it.\nPartly my goal was to create a guide that could be used by someone working in any field. Bu…
 
-**Step 2 · model** (3.1 s)
+**Step 2 · model** (3.4 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_07d31a7… · 6664 tokens read</summary>
+<details><summary>Request: 6 tools + 1 message(s) · continues from resp_0d9d21b… · 4565 tokens read</summary>
 
 ```json
 {
@@ -68,7 +69,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 172 tokens out</summary>
+<details><summary>Response · 206 tokens out</summary>
 
 ```json
 {
@@ -79,19 +80,23 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Curiosity as a guide",
+    "title": "Curiosity in the essay",
     "sections": [
       {
         "heading": "Key line",
-        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work.” Graham says curiosity both motivates you and helps point you toward what to work on. He advises following what you’re unusually curious about."
+        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work.”"
+      },
+      {
+        "heading": "What Graham means",
+        "body": "Curiosity both motivates you and guides you toward what to work on. He says to look for what you’re “excessively curious about”—even if it would bore most other people—and to follow that interest toward unanswered questions."
       }
     ],
     "sources": [],
     "from_page": true,
     "follow_ups": [
-      "How does Graham suggest finding a field to work in?",
-      "What does he mean by curiosity being the “rudder”?",
-      "How does curiosity help you notice gaps in knowledge?"
+      "How does curiosity help you choose a field?",
+      "What does the essay mean by “the frontier of knowledge”?",
+      "Why does Graham say to follow unusual interests?"
     ]
   }
 }
@@ -99,19 +104,23 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Curiosity as a guide","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work.” Graham says curiosity both motivate…
+- `give_answer` (extension) {"title":"Curiosity in the essay","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work.”"},{"heading":"What Graham means",…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Curiosity as a guide
+### Curiosity in the essay
 
 **Key line**
 
-“There's a kind of excited curiosity that's both the engine and the rudder of great work.” Graham says curiosity both motivates you and helps point you toward what to work on. He advises following what you’re unusually curious about.
+“There's a kind of excited curiosity that's both the engine and the rudder of great work.”
+
+**What Graham means**
+
+Curiosity both motivates you and guides you toward what to work on. He says to look for what you’re “excessively curious about”—even if it would bore most other people—and to follow that interest toward unanswered questions.
 
 Follow-ups:
-- How does Graham suggest finding a field to work in?
-- What does he mean by curiosity being the “rudder”?
-- How does curiosity help you notice gaps in knowledge?
+- How does curiosity help you choose a field?
+- What does the essay mean by “the frontier of knowledge”?
+- Why does Graham say to follow unusual interests?
 

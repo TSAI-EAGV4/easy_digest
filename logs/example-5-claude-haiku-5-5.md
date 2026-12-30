@@ -1,9 +1,10 @@
 # claude-haiku-5-5 · paulgraham.com
 
+- Tab: Debate
 - Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
-- Question: Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.
-- Time: 30.9 s · model cost: $0.0064
+- Question: Debate this question: "Should founders stay hands-on as their company grows?" Find 3 other sources, including ones that disagree with this page. Save the debate to my library and show it to me.
+- Time: 25.2 s · model cost: $0.0056
 - Tools used: read_page, list_debates, web_search, read_url, save_debate, show_debate, give_answer
 
 ## Reasoning chain
@@ -14,20 +15,20 @@ The `.json` file next to this one has every request and response in full (`steps
 
 **Step 1 · model** (1.4 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6676 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6641 tokens read</summary>
 
 ```json
 {
   "type": "user",
   "content": {
-    "question": "Find 3 other sources on this topic, including ones that disagree with this page. Save the debate to my library and show it to me.",
-    "selected_text": "",
+    "question": "Debate this question: \"Should founders stay hands-on as their company grows?\" Find 3 other sources, including ones that disagree with this page. Save the debate to my library and show it to me.",
     "page": {
       "title": "Founder Mode",
       "url": "https://paulgraham.com/foundermode.html",
       "site": "paulgraham.com",
       "words": 1057
     },
+    "debate": null,
     "server": "connected"
   }
 }
@@ -36,7 +37,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 110 tokens out</summary>
+<details><summary>Response · 107 tokens out</summary>
 
 ```json
 {
@@ -64,9 +65,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
   → ok: {"total":0,"debates":[]}
 
-**Step 2 · model** (3.7 s)
+**Step 2 · model** (1.9 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqs… · 8623 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvp… · 8585 tokens read</summary>
 
 ```json
 {
@@ -91,7 +92,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 553 tokens out</summary>
+<details><summary>Response · 309 tokens out</summary>
 
 ```json
 {
@@ -102,40 +103,40 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "web_search",
   "content": {
-    "query": "founder mode vs manager mode criticism Paul Graham essay",
-    "num_results": 5
+    "query": "founder mode criticism CEO should delegate as company grows",
+    "num_results": 4
   }
 }
 {
   "type": "call",
   "name": "web_search",
   "content": {
-    "query": "Brian Chesky founder mode Airbnb Steve Jobs hands-on management",
-    "num_results": 5
+    "query": "founder CEO stepping back hands-on research startup growth performance study",
+    "num_results": 4
   }
 }
 {
   "type": "call",
   "name": "web_search",
   "content": {
-    "query": "research CEO micromanagement delegation company growth evidence study",
-    "num_results": 5
+    "query": "Brian Chesky founder mode Airbnb hands-on management",
+    "num_results": 4
   }
 }
 ```
 
 </details>
 
-- `web_search` (MCP server) {"query":"founder mode vs manager mode criticism Paul Graham essay","num_results":5}
-  → ok: {"query":"founder mode vs manager mode criticism Paul Graham essay","results":[{"title":"The Antidote to \"Manager Mode\" is Actual Management - Ed Batista","url":"https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html","published":"2024-09-03","extract":"The Antidote t…
-- `web_search` (MCP server) {"query":"Brian Chesky founder mode Airbnb Steve Jobs hands-on management","num_results":5}
-  → ok: {"query":"Brian Chesky founder mode Airbnb Steve Jobs hands-on management","results":[{"title":"Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge","url":"https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024","pu…
-- `web_search` (MCP server) {"query":"research CEO micromanagement delegation company growth evidence study","num_results":5}
-  → ok: {"query":"research CEO micromanagement delegation company growth evidence study","results":[{"title":"Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT","url":"https://doi.org/10.1111/j.1540-627x.2010.00308.x","published":"2010-09-28","extract":"# Letting Go to…
+- `web_search` (MCP server) {"query":"founder mode criticism CEO should delegate as company grows","num_results":4}
+  → ok: {"query":"founder mode criticism CEO should delegate as company grows","results":[{"title":"What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business","url":"https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap","published":"2024-09-11",…
+- `web_search` (MCP server) {"query":"founder CEO stepping back hands-on research startup growth performance study","num_results":4}
+  → ok: {"query":"founder CEO stepping back hands-on research startup growth performance study","results":[{"title":"The throne vs. the kingdom: Founder control and value creation in startups","url":"https://doi.org/10.1002/smj.2478","published":"2016-01-08","extract":"# The throne vs. the kingdom: Founder …
+- `web_search` (MCP server) {"query":"Brian Chesky founder mode Airbnb hands-on management","num_results":4}
+  → ok: {"query":"Brian Chesky founder mode Airbnb hands-on management","results":[{"title":"Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge","url":"https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024","published":"2…
 
-**Step 3 · model** (3.2 s)
+**Step 3 · model** (4.2 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqs… · 15596 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvp… · 13935 tokens read</summary>
 
 ```json
 {
@@ -143,24 +144,42 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "query": "founder mode vs manager mode criticism Paul Graham essay",
+      "query": "founder mode criticism CEO should delegate as company grows",
       "results": [
         {
-          "title": "The Antidote to \"Manager Mode\" is Actual Management - Ed Batista",
-          "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
-          "published": "2024-09-03",
-          "extract": "The Antidote to \"Manager Mode\" is Actual Management - Ed Batista ## The Antidote to \"Manager Mode\" is Actual Management - September 2, 2024 This is not the solution. Management as a concept seems to have fallen into disrepute. In a recent essay Paul Graham described \"manager mode\" as the unpalatable alternative to \"founder mode.\" But what is Graham really criticizing? He recounts a talk given by Airbnb CEO Brian Chesky: > The theme of Brian's talk was that the conventional wisdom about how to run larger companies is mistaken. As Airbnb grew, well-meaning people advised him that he had to run the company in a certain way for it to scale. Their advice could be optimistically summarized as \"hire good people and give them room to do their jobs.\" He followed this advice and the results were disastrous... > > The way managers are taught to run companies seems to be like modular design i"
+          "title": "What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business",
+          "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap",
+          "published": "2024-09-11",
+          "extract": "What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business # ‘Founder mode’ is the latest Silicon Valley buzzword telling toxic bosses they’re great Analysis by Allison Morrow Updated Sep 11, 2024, 5:00 AM ET Published Sep 11, 2024, 5:00 AM ET PUBLISHED Sep 11, 2024, 5:00 AM ET While tech bros love to glorify a founder, they often gloss over the realities of a boss so committed to the vision that they refuse to delegate. pixelfit/E+/Getty Images New York The battle over “founder mode” versus “manager mode” is one of those manufactured dramas that only a small segment of the world cares about — like going to Davos or Cannes or the Vanity Fair Oscar Party. But the debate raging within a tiny group of Extremely Online commentators speaks to broader questions about the way Corporate America has evolved to venerate the alleged visionary in"
         },
         {
-          "title": "Founder Mode vs Manager Mode",
-          "url": "https://www.productleadersjourney.com/blog/founder-mode-vs-manager-mode/",
-      …
+          "title": "Founder Mode",
+          "url": "https://paulgraham.com/foundermode.html",
+          "published": null,
+          "extract": "Fo…
 {
   "type": "result",
   "content": {
     "ok": true,
     "data": {
-      "query": "Brian Chesky founder mode Airbnb Steve Jobs hands-on management",
+      "query": "founder CEO stepping back hands-on research startup growth performance study",
+      "results": [
+        {
+          "title": "The throne vs. the kingdom: Founder control and value creation in startups",
+          "url": "https://doi.org/10.1002/smj.2478",
+          "published": "2016-01-08",
+          "extract": "# The throne vs. the kingdom: Founder control and value creation in startups Strategic Management Journal. Published: 2016-01-08. 353 citations. ## Identifiers - DOI: https://doi.org/10.1002/smj.2478 ## Abstract Research summary: Does the degree to which founders keep control of their startups affect company value? I argue that founders face a “control dilemma” in which a startup's resource dependence drives a wedge between the startup's value and the founder's ability to retain control of decision making. I develop hypotheses about this tradeoff and test the hypotheses on a unique dataset of 6,130 American startups. I find that startups in which the founder is still in control of the board of directors and/or the CEO position are significantly less valuable than those in which the founder has given up control. On average, each additional level of founder control (i.e., controlling"
+        },
+        {
+          "title": "Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT",
+          "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
+   …
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "query": "Brian Chesky founder mode Airbnb hands-on management",
       "results": [
         {
           "title": "Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge",
@@ -169,30 +188,15 @@ The `.json` file next to this one has every request and response in full (`steps
           "extract": "Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge # Airbnb CEO Brian Chesky on the gospel of Steve Jobs and what founder mode really means The Airbnb cofounder discusses being ‘in the details’ and why traditional management is doing it wrong. by Nilay Patel Editor-in-Chief Oct 28, 2024, 2:00 PM UTC Photo illustration by The Verge / Photo: Airbnb The Airbnb cofounder discusses being ‘in the details’ and why traditional management is doing it wrong. is editor-in-chief of The Verge, host of the Decoder podcast, and co-host of The Vergecast. Today, I’m talking with Airbnb cofounder and CEO Brian Chesky, who is only the second person to be on Decoder three times — the other is Meta CEO Mark Zuckerberg. It’s rare company, and what made this one particularly good is that Brian and I were together in our New York studio for the first time; it’s pretty easy to hear"
         },
         {
-          "title": "Airbnb’s CEO studied Steve Jobs’s playbook to slash bureaucracy and build his $84 billion empire…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "research CEO micromanagement delegation company growth evidence study",
-      "results": [
-        {
-          "title": "Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT",
-          "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
-          "published": "2010-09-28",
-          "extract": "# Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT Journal of Small Business Management. Published: 2010-09-28. 24 citations. ## Identifiers - DOI: https://doi.org/10.1111/j.1540-627x.2010.00308.x ## Abstract Research to date has largely neglected the role of management style in new entrepreneurial ventures. We address this gap by investigating the impact of management style on company performance and how the impact is different contingent on the life cycle stage of new entrepreneurial ventures. By employing the concept of microinvolvement, our study demonstrates that management style significantly impacts company performance and that the merits of a highly involved management style are less in later-stage new entrepreneurial ventures. This finding provides support for the saying “letting go to grow” and raises important implications for manag"
-        },
-        {
-          "title": "Strategy, Structure, CEO Personality and Performance in Small Firms",
-          "url": "https://doi.org/10.1177/104225878501000305",
-      …
+          "title": "Brian Chesky",
+          "url": "https://www.cnbc.com/brian-chesky-leaders-playbook/",
+          "published…
 ```
 
 </details>
 
 
-<details><summary>Response · 644 tokens out</summary>
+<details><summary>Response · 758 tokens out</summary>
 
 ```json
 {
@@ -203,21 +207,7 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "read_url",
   "content": {
-    "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap"
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html"
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://hbs.edu/faculty/Publication%20Files/14-090_9901a957-a740-47b2-abce-4f93070d21fe.pdf"
+    "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid"
   }
 }
 {
@@ -227,22 +217,27 @@ The `.json` file next to this one has every request and response in full (`steps
     "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x"
   }
 }
+{
+  "type": "call",
+  "name": "read_url",
+  "content": {
+    "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024"
+  }
+}
 ```
 
 </details>
 
-- `read_url` (MCP server) {"url":"https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap"}
-  → ok: {"title":"What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business","url":"https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap","text":"What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business\n\n# ‘…
-- `read_url` (MCP server) {"url":"https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html"}
-  → ok: {"title":"The Antidote to \"Manager Mode\" is Actual Management - Ed Batista","url":"https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html","text":"The Antidote to \"Manager Mode\" is Actual Management - Ed Batista\n\n## The Antidote to \"Manager Mode\" is Actual Manag…
-- `read_url` (MCP server) {"url":"https://hbs.edu/faculty/Publication%20Files/14-090_9901a957-a740-47b2-abce-4f93070d21fe.pdf"}
-  → ok: {"title":"The Founder's Resource-Dependence Challenge","url":"https://hbs.edu/faculty/Publication%20Files/14-090_9901a957-a740-47b2-abce-4f93070d21fe.pdf","text":"# The Founder's Resource-Dependence Challenge\n\nPublished: 2014-03-20. 8 citations.\n\n## Abstract\n\nDoes the degree to which founders …
+- `read_url` (MCP server) {"url":"https://www.serviceableinsights.com/p/founder-mode-is-stupid"}
+  → ok: {"title":"Why Founder Mode Is Bad Management Advice - by Ben Saltiel","url":"https://www.serviceableinsights.com/p/founder-mode-is-stupid","text":"Why Founder Mode Is Bad Management Advice - by Ben Saltiel\n\n# Founder Mode is Stupid\n\n### Hype + Empty Platitudes = Viral Senstation\n\nBen Saltiel\n…
 - `read_url` (MCP server) {"url":"https://doi.org/10.1111/j.1540-627x.2010.00308.x"}
   → ok: {"title":"Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT","url":"https://doi.org/10.1111/j.1540-627x.2010.00308.x","text":"# Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT\n\nJournal of Small Business Management. Pub…
+- `read_url` (MCP server) {"url":"https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024"}
+  → ok: {"title":"Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge","url":"https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024","text":"Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge\n\n# Airb…
 
-**Step 4 · model** (13.4 s)
+**Step 4 · model** (10.8 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqs… · 25834 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvp… · 24059 tokens read</summary>
 
 ```json
 {
@@ -250,29 +245,9 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "title": "What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business",
-      "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap",
-      "text": "What is ‘founder mode?’ The meaning behind the latest Silicon Valley buzzword | CNN Business\n\n# ‘Founder mode’ is the latest Silicon Valley buzzword telling toxic bosses they’re great \n\n Analysis by Allison Morrow \n\n Updated Sep 11, 2024, 5:00 AM ET Published Sep 11, 2024, 5:00 AM ET \n\nPUBLISHED Sep 11, 2024, 5:00 AM ET\n\n While tech bros love to glorify a founder, they often gloss over the realities of a boss so committed to the vision that they refuse to delegate. \n\npixelfit/E+/Getty Images\n\nNew York\n\n The battle over “founder mode” versus “manager mode” is one of those manufactured dramas that only a small segment of the world cares about — like going to Davos or Cannes or the Vanity Fair Oscar Party. \n\n But the debate raging within a tiny group of Extremely Online commentators speaks to broader questions about the way Corporate America has evolved to venerate the alleged visionary in the corner office. \n\n Here’s the deal: Last week, Paul Graham, the co-founder of startup incubator Y",
-      "truncated": false
-    }
-  }
-}
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "The Antidote to \"Manager Mode\" is Actual Management - Ed Batista",
-      "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
-      "text": "The Antidote to \"Manager Mode\" is Actual Management - Ed Batista\n\n## The Antidote to \"Manager Mode\" is Actual Management\n\n- September 2, 2024 \n\nThis is not the solution.\n\nManagement as a concept seems to have fallen into disrepute. In a recent essay Paul Graham described \"manager mode\" as the unpalatable alternative to \"founder mode.\" But what is Graham really criticizing? He recounts a talk given by Airbnb CEO Brian Chesky:\n\n> The theme of Brian's talk was that the conventional wisdom about how to run larger companies is mistaken. As Airbnb grew, well-meaning people advised him that he had to run the company in a certain way for it to scale. Their advice could be optimistically summarized as \"hire good people and give them room to do their jobs.\" He followed this advice and the results were disastrous...\n> \n> The way managers are taught to run companies seems to be like modular design in the sense that you treat subtrees of the org chart as black boxes. You tell your direct reports what to do, and it's up to them to figure out how. But you don't get involved in the details of what they do. That would be micromanaging them, which is bad.\n> \n> Hire good people and give them room to do their…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "The Founder's Resource-Dependence Challenge",
-      "url": "https://hbs.edu/faculty/Publication%20Files/14-090_9901a957-a740-47b2-abce-4f93070d21fe.pdf",
-      "text": "# The Founder's Resource-Dependence Challenge\n\nPublished: 2014-03-20. 8 citations.\n\n## Abstract\n\nDoes the degree to which founders keep control of their startups affect company value? I argue that founders face a “control dilemma” in which a startup’s resource dependence drives a wedge between the startup’s value and the founder’s ability to retain control of decision making. I develop hypotheses about this tradeoff and test the hypotheses on a unique dataset of 6,130 American startups. I find that startups in which the founder is still in control of the board of directors and/or the CEO position are significantly less valuable than those in which the founder has given up a degree of control. On average, each additional degree of founder control (i.e., controlling the board and/or the CEO position) reduces the value of the startup by 23.0%‐58.1%.\n\n## Authors\n\n- Noam Wasserman: h-index 10; corresponding author\n\n## Topics\n\n- Private Equity and Venture Capital\n- Entrepreneurship Studies and Influences\n- Corporate Finance and Governance\n\n---\n\n## Abstract\n\nDoes the degree to which founders keep control of their startups affect company value? I argue that founders face a \"control dilemma\" in which a startup's r…
+      "title": "Why Founder Mode Is Bad Management Advice - by Ben Saltiel",
+      "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid",
+      "text": "Why Founder Mode Is Bad Management Advice - by Ben Saltiel\n\n# Founder Mode is Stupid\n\n### Hype + Empty Platitudes = Viral Senstation\n\nBen Saltiel\n\nSep 10, 2024\n\n“ Hire good people and give them room to do their jobs. Sounds great when it's described that way, doesn't it? Except in practice, judging from the report of founder after founder, what this often turns out to mean is: hire professional fakers and let them drive the company into the ground.” Paul Graham - “Founder Mode” September 2024\n\nWhile most people spent Labor day weekend enjoying the final days of summer, likely at a friends wedding, maybe hoping to secure an invite to a boat or the US open, Y Combinator (YC) Founder Paul Graham instead released the essay, Founder Mode. \n\nFounder Mode serves as a summary and reflection on a discussion Airbnb founder Brian Chesky gave a week earlier at a YC event. The general premise of the article is that burgeoning startups are ruined when they transition from “founder mode” to “manager mode”. \n\nThe implication is that professional managers suck and ruin the magic of a quickly scaling startup. The article cites Steve Jobs as the perfect example of how Apple fell off when they replaced the founder, Jobs with a manager, John Sculley…
 {
   "type": "result",
   "content": {
@@ -281,12 +256,20 @@ The `.json` file next to this one has every request and response in full (`steps
       "title": "Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT",
       "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
       "text": "# Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT\n\nJournal of Small Business Management. Published: 2010-09-28. 24 citations.\n\n## Identifiers\n\n- DOI: https://doi.org/10.1111/j.1540-627x.2010.00308.x\n\n## Abstract\n\nResearch to date has largely neglected the role of management style in new entrepreneurial ventures. We address this gap by investigating the impact of management style on company performance and how the impact is different contingent on the life cycle stage of new entrepreneurial ventures. By employing the concept of microinvolvement, our study demonstrates that management style significantly impacts company performance and that the merits of a highly involved management style are less in later-stage new entrepreneurial ventures. This finding provides support for the saying “letting go to grow” and raises important implications for management.\n\n## Authors\n\n- Malte Brettel (RWTH Aachen University): h-index 64; corresponding author\n- Andreas Engélen (RWTH Aachen University): h-index 35\n- Ludwig Voll (RWTH Aachen University): h-index 1\n\n## Topics\n\n- Entrepreneurship Studies and Influences\n- Firm Innovation and Growth\n- Private Equity and Venture Capital\n\n#…
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "title": "Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge",
+      "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024",
+      "text": "Airbnb CEO Brian Chesky on what ‘founder mode’ really means | The Verge\n\n# Airbnb CEO Brian Chesky on the gospel of Steve Jobs and what founder mode really means\n\nThe Airbnb cofounder discusses being ‘in the details’ and why traditional management is doing it wrong.\n\nby Nilay Patel\n\nEditor-in-Chief\n\nOct 28, 2024, 2:00 PM UTC\n\n Photo illustration by The Verge / Photo: Airbnb\n\nThe Airbnb cofounder discusses being ‘in the details’ and why traditional management is doing it wrong.\n\nis editor-in-chief of The Verge, host of the Decoder podcast, and co-host of The Vergecast.\n\nToday, I’m talking with Airbnb cofounder and CEO Brian Chesky, who is only the second person to be on Decoder three times — the other is Meta CEO Mark Zuckerberg. It’s rare company, and what made this one particularly good is that Brian and I were together in our New York studio for the first time; it’s pretty easy to hear how much looser and more fun the conversation was because we were in the same room.\n\nBrian made a lot of waves earlier this year when he started talking about something called “founder mode” — or at least, when well-known investor Paul Graham wrote a blog post about Bria…
 ```
 
 </details>
 
 
-<details><summary>Response · 3013 tokens out</summary>
+<details><summary>Response · 2463 tokens out</summary>
 
 ```json
 {
@@ -297,41 +280,41 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "save_debate",
   "content": {
-    "question": "Should founders stay hands-on as their companies grow?",
+    "question": "Should founders stay hands-on as their company grows?",
     "page_title": "Founder Mode",
     "page_url": "https://paulgraham.com/foundermode.html",
-    "page_side": "for",
-    "page_position": "Paul Graham argues founders should stay involved, because manager mode fails them and the advice to delegate often backfires.",
+    "page_side": "yes",
+    "page_position": "Paul Graham says founders should stay involved, because the usual manager advice to step back hurt their companies.",
     "arguments": [
-      "Founders who switch to manager mode as their company grows lose something important.",
-      "The advice to hire good people and give them room often damages companies run by founders.",
-      "Founder mode means skip-level meetings and CEOs reaching past their direct reports.",
-      "Founder mode is still poorly understood, so it needs far more study."
+      "Standard manager advice to step back and give people room often hurts founders' companies as they grow.",
+      "Founders can do things professional managers can't, so staying involved is a real advantage.",
+      "Founders should go past the org chart, for example by holding skip-level meetings.",
+      "Some delegation is always needed as a company grows, but founder mode is about finding the right balance."
     ],
     "sources": [
       {
-        "name": "Ed Batista",
-        "title": "The Antidote to \"Manager Mode\" is Actual Management",
-        "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
-        "side": "mixed",
-        "position": "A leadership coach says management is needed, but warns founder mode can become an excuse for not delegating.",
+        "name": "Ben Saltiel",
+        "title": "Why Founder Mode Is Bad Management Advice",
+        "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid",
+        "side": "depends",
+        "position": "Saltiel says the essay's premise is hype, since many founders left alone still wreck their companies.",
         "replies": [
           {
-            "argument": 2,
-            "stance": "partly",
-            "reason": "Agrees the advice is often misapplied, but says the real problem is too little management, not too much delegation.",
-            "quote": "So Graham isn't criticizing actual management. He's criticizing …
+            "argument": 1,
+            "stance": "disagrees",
+            "reason": "He says leaving founders alone has often failed too, so the essay picks only the wins.",
+            "quote": "for every Google and PayPal story, there are many more instances where the founders a…
 ```
 
 </details>
 
 - **Waits for approval:** `save_debate`
-- `save_debate` (MCP server, approved by the user) {"question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","page_position":"Paul Graham arg…
-  → ok: {"saved":{"id":"D-1","question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Antidote to \"Manager Mode\" is Actual Management","url":"https://edbatista.com/2024/09…
+- `save_debate` (MCP server, approved by the user) {"question":"Should founders stay hands-on as their company grows?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"yes","page_position":"Paul Graham says…
+  → ok: {"saved":{"id":"D-1","question":"Should founders stay hands-on as their company grows?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"yes","sources":[{"title":"Why Founder Mode Is Bad Management Advice","url":"https://www.serviceableinsights.com/p/foun…
 
-**Step 5 · model** (1.4 s)
+**Step 5 · model** (1.0 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqt… · 29230 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvq… · 26931 tokens read</summary>
 
 ```json
 {
@@ -341,28 +324,28 @@ The `.json` file next to this one has every request and response in full (`steps
     "data": {
       "saved": {
         "id": "D-1",
-        "question": "Should founders stay hands-on as their companies grow?",
+        "question": "Should founders stay hands-on as their company grows?",
         "page_title": "Founder Mode",
         "page_url": "https://paulgraham.com/foundermode.html",
-        "page_side": "for",
+        "page_side": "yes",
         "sources": [
           {
-            "title": "The Antidote to \"Manager Mode\" is Actual Management",
-            "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
-            "side": "mixed"
+            "title": "Why Founder Mode Is Bad Management Advice",
+            "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid",
+            "side": "depends"
           },
           {
-            "title": "What is 'founder mode?' The meaning behind the latest Silicon Valley buzzword",
-            "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap",
-            "side": "against"
-          },
-          {
-            "title": "Letting Go to Grow-Empirical Findings on a Hearsay",
+            "title": "Letting Go to Grow: Empirical Findings on a Hearsay",
             "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
-            "side": "against"
+            "side": "no"
+          },
+          {
+            "title": "Airbnb CEO Brian Chesky on what ‘founder mode’ really means",
+            "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024",
+            "side": "yes"
           }
         ],
-        "updated": "2026-12-30T11:37:54+00:00"
+        "updated": "2026-12-30T12:42:44+00:00"
       }
     }
   }
@@ -389,9 +372,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `show_debate` (MCP server) {"debate_id":"D-1"}
   → ok: {"shown_to_user":true,"showing":"D-1"}
 
-**Step 6 · model** (4.3 s)
+**Step 6 · model** (2.9 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXqu… · 29320 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXvr… · 27021 tokens read</summary>
 
 ```json
 {
@@ -409,67 +392,73 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 859 tokens out</summary>
+<details><summary>Response · 633 tokens out</summary>
 
 ```json
 {
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Founder mode: three other views",
+    "title": "Should founders stay hands-on as their company grows?",
     "sections": [
       {
         "heading": "Short answer",
-        "body": "The page says founders should stay hands-on as companies grow. The other sources split: one leadership coach agrees that management is needed but warns that \"founder mode\" can become an excuse, a CNN analysis says it flatters bosses who won't delegate, and a 2010 study finds heavy involvement helps less as companies mature."
+        "body": "Paul Graham says yes, but the sources split on how much. The debate is saved to your library as D-1 and shown below."
       },
       {
-        "heading": "Where they disagree",
-        "body": "- **CNN Business:** the idea covers \"toxic bosses\" who \"refuse to delegate.\"\n- **Brettel, Engelen and Voll (2010):** \"the merits of a highly involved management style are less in later-stage\" ventures. Their sample is small firms, not Airbnb-sized companies.\n- **Ed Batista:** says the real problem is too little management, and that Graham's idea will be misused."
+        "heading": "The main difference",
+        "body": "Graham's view is that founders should stay involved, and the Airbnb CEO agrees. The 2010 study says heavy involvement helps less as a company matures, so it leans toward stepping back. Saltiel says the whole idea is hype and that hands-off founders also wreck companies."
+      }
+    ],
+    "sources": [
+      {
+        "title": "Founder Mode",
+        "url": "https://paulgraham.com/foundermode.html"
       },
       {
-        "heading": "Where they agree",
-        "body": "Everyone agrees leaders must be involved at some stages. Batista says some issues stay under the leader's close eye, and the study says early involvement has value."
+        "title": "Why Founder Mode Is Bad Management Advice",
+        "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid"
       },
       {
-        "heading": "Not included",
-        "body": "A study of 6,130 US startups (Wasserman, HBS) found that founders who kept control of the board or CEO job had less valuable companies. It measures control, not day-to-day involvement, so I didn't count it as a direct answer."
-…
+        "title": "Letting Go to Grow: Empirical Findings on a Hearsay",
+        "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x"
+      },
+      {
+        "title": "Airbnb CEO Brian Chesky on what 'founder mode' really means",
+        "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024"
+      }
+    ],
+    "from_page": true,
+    "follow_ups": [
+      "What does the 2010 study on letting go actually measure?",
+      "Did Apple struggle …
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"Founder mode: three other views","sections":[{"heading":"Short answer","body":"The page says founders should stay hands-on as companies grow. The other sources split: one leadership coach ag…
+- `give_answer` (extension) {"title":"Should founders stay hands-on as their company grows?","sections":[{"heading":"Short answer","body":"Paul Graham says yes, but the sources split on how much. The debate is saved to your libr…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Founder mode: three other views
+### Should founders stay hands-on as their company grows?
 
 **Short answer**
 
-The page says founders should stay hands-on as companies grow. The other sources split: one leadership coach agrees that management is needed but warns that "founder mode" can become an excuse, a CNN analysis says it flatters bosses who won't delegate, and a 2010 study finds heavy involvement helps less as companies mature.
+Paul Graham says yes, but the sources split on how much. The debate is saved to your library as D-1 and shown below.
 
-**Where they disagree**
+**The main difference**
 
-- **CNN Business:** the idea covers "toxic bosses" who "refuse to delegate."
-- **Brettel, Engelen and Voll (2010):** "the merits of a highly involved management style are less in later-stage" ventures. Their sample is small firms, not Airbnb-sized companies.
-- **Ed Batista:** says the real problem is too little management, and that Graham's idea will be misused.
-
-**Where they agree**
-
-Everyone agrees leaders must be involved at some stages. Batista says some issues stay under the leader's close eye, and the study says early involvement has value.
-
-**Not included**
-
-A study of 6,130 US startups (Wasserman, HBS) found that founders who kept control of the board or CEO job had less valuable companies. It measures control, not day-to-day involvement, so I didn't count it as a direct answer.
+Graham's view is that founders should stay involved, and the Airbnb CEO agrees. The 2010 study says heavy involvement helps less as a company matures, so it leans toward stepping back. Saltiel says the whole idea is hype and that hands-off founders also wreck companies.
 
 Sources:
-- [The Antidote to "Manager Mode" is Actual Management](https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html)
-- [What is 'founder mode?' The meaning behind the latest Silicon Valley buzzword](https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap)
-- [Letting Go to Grow-Empirical Findings on a Hearsay](https://doi.org/10.1111/j.1540-627x.2010.00308.x)
+- [Founder Mode](https://paulgraham.com/foundermode.html)
+- [Why Founder Mode Is Bad Management Advice](https://www.serviceableinsights.com/p/founder-mode-is-stupid)
+- [Letting Go to Grow: Empirical Findings on a Hearsay](https://doi.org/10.1111/j.1540-627x.2010.00308.x)
+- [Airbnb CEO Brian Chesky on what 'founder mode' really means](https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024)
 
 Follow-ups:
-- What does the Wasserman study say about founder control and company value?
-- What did Brian Chesky say in 2025 about still being in founder mode?
-- How can a founder tell when hands-on involvement has become micromanaging?
+- What does the 2010 study on letting go actually measure?
+- Did Apple struggle after Steve Jobs stepped back, as Graham claims?
+- How do founders decide which decisions to keep and which to delegate?
 
