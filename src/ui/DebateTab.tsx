@@ -1,13 +1,13 @@
 // The Debate tab: what other people think about a question this page takes a side on. It starts
 // with questions to pick from and every debate saved before, whichever page it was about.
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
 import type { DebateRef, Result, SavedDebate, Topics } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
 import { SIDES } from './Approval';
 import { ChatView, isElsewhere, type ChatProps } from './ChatView';
-import { debatePrompt } from './debatePrompt';
+import { debatePrompt, questionIn } from './debatePrompt';
 
 const LOST: Result<never> = { ok: false, error: { code: 'unknown', message: 'EasyDigest was updated or reloaded. Refresh this page and try again.' } };
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -28,16 +28,24 @@ export function DebateTab(props: ChatProps) {
   const here = (d: DebateRef) => !!page && normalizeUrl(d.page_url) === normalizeUrl(page.url);
 
   const loadSaved = () => send({ type: 'listDebates' }).then(setSaved, () => setSaved(LOST));
-  function loadTopics() {
+  const finding = useRef(false);
+  /** `fresh`: other questions than before. */
+  function loadTopics(fresh = false) {
+    if (!page?.text || finding.current) return;
+    finding.current = true;
     setTopics(null);
-    send({ type: 'topics', page: page! }).then(setTopics, () => setTopics(LOST));
+    const besides = fresh ? [...debates.filter(here), ...(state.debate && here(state.debate) ? [state.debate] : [])].map((d) => d.question) : undefined;
+    send({ type: 'topics', page, besides })
+      .then(setTopics, () => setTopics(LOST))
+      .finally(() => (finding.current = false));
   }
+  const finished = chat.others.filter((c) => !c.turns.some((t) => t.running)).length;
 
   useEffect(() => {
     if (props.visible && atHome) loadSaved();
-  }, [props.visible, atHome]);
+  }, [props.visible, atHome, finished]);
   useEffect(() => {
-    if (props.visible && atHome && page?.text && !topics) loadTopics();
+    if (props.visible && atHome && !topics) loadTopics();
   }, [props.visible, atHome, page?.url]);
 
   function start(question: string) {
@@ -54,6 +62,8 @@ export function DebateTab(props: ChatProps) {
 
   /** Opens a saved debate with the chat that made it, if that is still kept. */
   async function open(d: DebateRef) {
+    const going = chat.others.find((c) => c.debate?.id === d.id && c.debate.question === d.question);
+    if (going) return void chat.open(going.id);
     const chats = await send({ type: 'listChats', kind: 'debate' }).catch(() => []);
     // Ids start again in another library file, so the question must match too.
     const made = chats.find((c) => c.debate?.id === d.id && c.debate.question === d.question);
@@ -62,7 +72,6 @@ export function DebateTab(props: ChatProps) {
 
   /** A link inside the debate screen. */
   async function onShow(id: string | null) {
-    if (running) return;
     const r = id ? await send({ type: 'listDebates' }).catch(() => LOST) : null;
     const d = r?.ok ? r.data.find((x) => x.id === id) : undefined;
     if (d) await open(d);
@@ -72,6 +81,13 @@ export function DebateTab(props: ChatProps) {
   /** Back to the start, at the saved debates. */
   function home() {
     setList('saved');
+    chat.reset();
+  }
+
+  /** Back to the start, with new questions to pick from. */
+  function another() {
+    setList('new');
+    loadTopics(true);
     chat.reset();
   }
 
@@ -89,9 +105,14 @@ export function DebateTab(props: ChatProps) {
       onShowDebate={onShow}
       homeSteps={topics?.ok ? [topics.data.step] : undefined}
       actions={
-        <button class="ed-btn is-small" data-testid="all-debates" disabled={atHome || running} title={running ? 'Stop the debate first' : undefined} onClick={home}>
-          All debates
-        </button>
+        <>
+          <button class="ed-btn is-small" data-testid="all-debates" disabled={atHome} onClick={home}>
+            All debates
+          </button>
+          <button class="ed-btn is-small" data-testid="new-debate" disabled={atHome || !page} onClick={another}>
+            New debate
+          </button>
+        </>
       }
       note={
         isElsewhere(state.debate && { url: state.debate.page_url }, page) && (
@@ -145,29 +166,33 @@ export function DebateTab(props: ChatProps) {
             ) : !topics.ok ? (
               <p data-testid="topics-error">
                 Couldn't suggest questions. {topics.error.message}{' '}
-                <button class="ed-link-btn" onClick={loadTopics}>
+                <button class="ed-link-btn" onClick={() => loadTopics()}>
                   Try again
                 </button>
               </p>
             ) : topics.data.topics.length === 0 ? (
               <p data-testid="topics-none">This page doesn't take a side on anything people argue about. You can type your own question below.</p>
             ) : (
+              <>
+              {topics.data.noNew && <p data-testid="topics-no-new">There are no new questions on this page, so here are the ones from before. You can also type your own.</p>}
               <ul class="ed-topics">
                 {topics.data.topics.map((t) => {
                   const before = debates.find((d) => here(d) && plain(d.question) === plain(t.question));
+                  const going = chat.others.find((c) => plain(questionIn(c.turns[0].question)) === plain(t.question));
                   return (
                     <li key={t.question}>
-                      <button data-testid="topic" disabled={!ready} onClick={() => (before ? open(before) : start(t.question))}>
+                      <button data-testid="topic" disabled={!ready} onClick={() => (going ? chat.open(going.id) : before ? open(before) : start(t.question))}>
                         <b>{t.question}</b>
                         <span>
                           This page says <em class={`is-${t.side}`}>{SIDES[t.side].toLowerCase()}</em>. {t.why}
                         </span>
-                        {before && <span class="ed-side">Saved, click to open</span>}
+                        {(going || before) && <span class="ed-side">{going ? 'Being researched, click to open' : 'Saved, click to open'}</span>}
                       </button>
                     </li>
                   );
                 })}
               </ul>
+              </>
             )}
           </section>
           )}

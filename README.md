@@ -201,6 +201,13 @@ an invented quote can't get in. If the sources mostly agree with the article, th
 **Go on with it.** Ask about the open debate, or change it: *"add a source from an economist"*, *"remove the second source"*,
 *"delete this debate"*. A page can have several debates, one per question.
 
+**Start another one any time.** **New debate** brings new questions, different from the ones suggested before. You don't have to
+wait: while one debate is being researched, open your saved ones or start the next. A bar at the top shows how it is going, and
+when it needs your approval.
+
+**If the server refuses a change**, the Debate page says **Permission denied** and opens the settings for you. Set **Library access**
+to **Full**, come back and click **Save it now**. Nothing has to be researched again.
+
 **My debates** lists every debate you saved, from any page. Open one wherever you are, together with its conversation.
 
 A question that can't be debated, such as "summarize this page", is not saved: the tab points to **Ask** and suggests questions

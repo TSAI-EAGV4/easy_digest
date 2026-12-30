@@ -223,7 +223,7 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
       await saveView(tab!.id!, msg.url, msg.view);
       return { ok: true };
     case 'saveChat':
-      await saveChat(tab!.id!, msg.url, msg.chat);
+      await saveChat(tab!.id!, msg.url, msg.chat, msg.shown);
       return { ok: true };
     case 'listChats':
       return listChats(msg.kind);
@@ -233,10 +233,15 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
       return { ok: true, removed: await clearChats() };
     case 'topics': {
       const cached = await getTopics(msg.page);
-      if (cached) return { ok: true, data: cached };
-      const r = await runTopics(msg.page, await getSettings());
-      if (r.ok) await putTopics(msg.page, r.data);
-      return r;
+      if (cached && !msg.besides) return { ok: true, data: cached };
+      const suggested = [...(cached?.earlier ?? []), ...(cached?.topics.map((t) => t.question) ?? [])];
+      const r = await runTopics(msg.page, await getSettings(), [...suggested, ...(msg.besides ?? [])]);
+      if (!r.ok) return r;
+      // Nothing new: the ones from before stay.
+      if (cached?.topics.length && !r.data.topics.length) return { ok: true, data: { ...cached, step: r.data.step, noNew: true } };
+      const data = { ...r.data, earlier: suggested };
+      await putTopics(msg.page, data);
+      return { ok: true, data };
     }
     case 'listDebates': {
       const server = await connect((await getSettings()).library, __MCP_TOKENS__);

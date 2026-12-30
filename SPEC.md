@@ -490,6 +490,16 @@ debated is answered with a pointer to Ask, and nothing is saved.
 
 **Suggested questions.** `src/background/topics.ts`: one structured call per page and model at low reasoning, cached with the
 digests: up to five yes-or-no questions the page takes a side on, its answer and why. The call is shown behind the scenes.
+**New debate** asks again with every earlier question listed, so it gets others; if there are none, the earlier ones stay.
+
+**In the background.** Opening another chat doesn't stop a running question (`Chat.others` in `src/ui/chat.ts`, for Ask and
+Debate). Each run writes to its own chat, several can run at once, and a bar above the chat says whether one is working, needs
+approval or is ready. Reloading the page still stops them.
+
+**A refused change.** When the server answers "Permission denied", the Debate view shows it above the answer with a button to the
+settings. Once Library access is Full, the button sends the change again, which still needs approval.
+
+**Settings** cover the open tab; closing them brings it back at the same place.
 
 **Saved debates.** The start of the tab lists every debate in the library, from all pages. Opening one brings back the chat that
 made it if that is still kept (same id and question), otherwise just the debate.

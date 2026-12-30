@@ -37,13 +37,14 @@ export type Request =
   | { type: 'loadPage'; url: string }
   | { type: 'saveView'; url: string; view: SavedPage['view'] }
   /** Keeps a chat, and that this page shows it. */
-  | { type: 'saveChat'; url: string; chat: AskState }
+  | { type: 'saveChat'; url: string; chat: AskState; shown: boolean }
   /** Past chats from every page. */
   | { type: 'listChats'; kind: ChatKind }
   | { type: 'openChat'; id: string }
   | { type: 'clearChats' }
   /** Questions the page takes a side on. */
-  | { type: 'topics'; page: PageInput }
+  /** `besides`: find new questions, other than the ones suggested before and these. */
+  | { type: 'topics'; page: PageInput; besides?: string[] }
   /** Every saved debate, from the server's library. */
   | { type: 'listDebates' }
   /** The screen of one debate (or of all, without an id), as an HTML page. */

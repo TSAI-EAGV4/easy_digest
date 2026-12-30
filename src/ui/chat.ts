@@ -1,5 +1,6 @@
 // The chat of one tab (Ask or Debate) on one page. It lives in the page's content script, outside
-// the panel, so closing the panel neither loses it nor stops a running question. Every chat is
+// the panel, so closing the panel neither loses it nor stops a running question; opening another
+// chat doesn't either: it goes on in `others`. Every chat is
 // also stored by the worker (background/chats.ts): it survives a reload and can be opened from
 // any other page.
 
@@ -54,7 +55,8 @@ export interface SavedPage {
 
 export interface ChatDeps {
   api: Api;
-  save: (chat: AskState) => void;
+  /** `shown`: it is the one on screen, to be shown again after a reload. */
+  save: (chat: AskState, shown: boolean) => void;
   load: (id: string) => Promise<AskState | null>;
 }
 
@@ -86,7 +88,9 @@ export function debateAfter(steps: AskStep[], open?: DebateRef): DebateRef | und
 
 export class Chat {
   state: AskState;
-  private run: AskRun | null = null;
+  private runs = new Map<string, AskRun>();
+  /** Chats that were left while a question was running, until they are opened again. */
+  private away = new Map<string, AskState>();
   private listeners = new Set<(s: AskState) => void>();
 
   constructor(
@@ -110,6 +114,11 @@ export class Chat {
     return !this.state.turns.length && !this.state.debate;
   }
 
+  /** Chats that went on without being on screen; also finished ones, until they are opened. */
+  get others(): AskState[] {
+    return [...this.away.values()];
+  }
+
   /** Calls `fn` on every change; returns a function that stops it. */
   subscribe(fn: (s: AskState) => void): () => void {
     this.listeners.add(fn);
@@ -119,7 +128,15 @@ export class Chat {
   private set(state: AskState, save = true) {
     this.state = state;
     this.listeners.forEach((fn) => fn(state));
-    if (save) this.deps.save(state);
+    if (save) this.deps.save(state, true);
+  }
+
+  /** Changes a chat, on screen or not. */
+  private put(chat: AskState, save: boolean) {
+    if (chat.id === this.state.id) return this.set(chat, save);
+    this.away.set(chat.id, chat);
+    this.set({ ...this.state }, false); // a new object, so the panel is drawn again
+    if (save) this.deps.save(chat, false);
   }
 
   /** The model from settings; a chat that has started keeps its own. */
@@ -129,7 +146,7 @@ export class Chat {
 
   /** The Stop button. The question stays, marked as stopped. */
   cancel() {
-    this.run?.stop();
+    this.runs.get(this.state.id)?.stop();
     this.set(cutOff(this.state, 'Stopped'));
   }
 
@@ -140,7 +157,7 @@ export class Chat {
       steps: t.steps.map((s) => (s.type === 'approval' && s.id === id && s.approved === undefined ? { ...s, approved } : s)),
     }));
     this.set({ ...this.state, turns }, false);
-    this.run?.decide(id, approved);
+    this.runs.get(this.state.id)?.decide(id, approved);
   }
 
   /** Reasoning for the next questions. */
@@ -162,10 +179,17 @@ export class Chat {
 
   /** Opens a past chat, from this page or another. False if it is gone. */
   async open(id: string): Promise<boolean> {
-    const chat = await this.deps.load(id);
-    if (!chat) return false;
+    if (id === this.state.id) return true;
+    const chat = this.away.has(id) ? null : await this.deps.load(id);
+    const live = this.away.get(id);
+    if (!chat && !live) return false;
     this.leave();
-    this.set(cutOff(chat, 'The page was closed'));
+    if (live) {
+      this.away.delete(id);
+      this.set(live);
+      return true;
+    }
+    this.set(cutOff(chat!, 'The page was closed'));
     return true;
   }
 
@@ -175,19 +199,20 @@ export class Chat {
     this.set(this.fresh(this.state.model, this.state.effort, debate));
   }
 
-  /** Stops a running question before another chat takes its place. */
+  /** Before another chat takes its place: a running question goes on. */
   private leave() {
-    this.run?.stop();
-    this.run = null;
-    if (this.running) this.set(cutOff(this.state, 'You left this chat'));
+    if (this.running) this.away.set(this.state.id, this.state);
   }
 
   ask(question: string, selected: string, page: PageInput, links: PageLink[]) {
     if (this.running) return;
     const started = Date.now();
-    const update = (change: (t: Turn) => Partial<Turn>, more: Partial<AskState> = {}, save = true) => {
-      const turns = this.state.turns.map((t, i, all) => (i === all.length - 1 ? { ...t, ...change(t) } : t));
-      this.set({ ...this.state, ...more, turns }, save);
+    const { id } = this.state;
+    // Works on this chat, also when another one is on screen by then.
+    const now = () => (this.state.id === id ? this.state : this.away.get(id)!);
+    const update = (change: Partial<Turn>, more: Partial<AskState> = {}, save = true) => {
+      const chat = now();
+      this.put({ ...chat, ...more, turns: [...chat.turns.slice(0, -1), { ...chat.turns[chat.turns.length - 1], ...change }] }, save);
     };
     const finished = () => ({ running: false, seconds: (Date.now() - started) / 1000 });
     const { model, effort, history, debate } = this.state;
@@ -197,20 +222,22 @@ export class Chat {
       page: this.state.page ?? { title: page.title, url: page.url },
       turns: [...this.state.turns, { question, selected, steps: [], running: true }],
     });
-    this.run = this.deps.api.ask(
+    const run = this.deps.api.ask(
       { kind: this.kind, debate, question, selected, page, links, model, effort, history },
       {
         // Steps are only saved with the answer: each carries a full request.
         onStep: (step) => {
           if (step.type === 'thinking') return;
-          const steps = [...this.state.turns[this.state.turns.length - 1].steps, step];
-          const open = debateAfter(steps, this.state.debate);
-          update(() => ({ steps }), open ? { debate: open } : {}, false);
+          const chat = now();
+          const steps = [...chat.turns[chat.turns.length - 1].steps, step];
+          const open = debateAfter(steps, chat.debate);
+          update({ steps }, open ? { debate: open } : {}, false);
         },
-        onAnswer: (answer, history) => update(() => ({ answer, ...finished() }), { history }),
-        onError: (error) => update(() => ({ error, ...finished() })),
+        onAnswer: (answer, history) => update({ answer, ...finished() }, { history }),
+        onError: (error) => update({ error, ...finished() }),
       },
     );
+    this.runs.set(id, run);
   }
 }
 

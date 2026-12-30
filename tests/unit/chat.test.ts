@@ -11,12 +11,13 @@ const model: any = { type: 'model', step: 1 };
 
 function setup(saved?: AskState, kept: AskState[] = []) {
   let stream!: AskStream;
+  const streams: AskStream[] = [];
   const stop = vi.fn();
   const save = vi.fn();
   const decide = vi.fn();
-  const api: any = { ask: vi.fn((_req, s) => ((stream = s), { stop, decide })) };
+  const api: any = { ask: vi.fn((_req, s) => ((stream = s), streams.push(s), { stop, decide })) };
   const chat = new Chat(saved?.kind ?? 'ask', { api, save, load: async (id) => kept.find((c) => c.id === id) ?? null }, saved);
-  return { chat, api, save, stop, decide, stream: () => stream };
+  return { chat, api, save, stop, decide, stream: () => stream, streams };
 }
 
 describe('Chat', () => {
@@ -67,21 +68,45 @@ describe('Chat', () => {
 
   it('New chat starts empty; a past one can be opened and continued', async () => {
     const first = old({ id: 'first', effort: 'high', history: [{ role: 'user', content: 'first' }] });
-    const { chat, api, save, stop } = setup(undefined, [first]);
+    const { chat, api, stop } = setup(undefined, [first]);
     chat.ask('second', '', page, []);
-    const second = chat.state.id;
     expect(await chat.open('gone')).toBe(false);
-    expect(chat.running).toBe(true); // nothing to open, so nothing is stopped
     expect(await chat.open('first')).toBe(true); // leaves the second chat mid-answer
-    expect(stop).toHaveBeenCalled();
-    const left = save.mock.calls.map((c) => c[0]).findLast((c) => c.id === second);
-    expect(left.turns[0].error.message).toMatch(/left this chat/);
+    expect(stop).not.toHaveBeenCalled();
     chat.ask('more', '', page, []);
     expect(api.ask.mock.lastCall[0]).toMatchObject({ effort: 'high', history: [{ content: 'first' }] });
     chat.cancel();
     chat.reset();
     expect(chat.state).toMatchObject({ effort: 'medium', turns: [], history: [] });
     expect(chat.state.id).not.toBe('first');
+  });
+
+  it('a question goes on while other chats are open, and can be gone back to', async () => {
+    const { chat, save, decide, streams } = setup(undefined, [old({ id: 'first' })]);
+    chat.ask('one', '', page, []);
+    const one = chat.state.id;
+    await chat.open('first');
+    const seen = vi.fn();
+    chat.subscribe(seen);
+    streams[0].onStep({ type: 'approval', step: 1, id: 'c1', name: 'delete_debate', args: {} });
+    expect(seen).toHaveBeenCalled(); // so the panel can say it waits
+    expect(chat.state).toMatchObject({ id: 'first', turns: [{ question: 'q', steps: [] }] });
+    expect(chat.others.map((c) => [c.id, c.turns[0].steps.length])).toEqual([[one, 1]]);
+    // Two at once: each reply goes to its own chat.
+    chat.reset();
+    chat.ask('two', '', page, []);
+    const two = chat.state.id;
+    expect(await chat.open(one)).toBe(true);
+    chat.decide('c1', true);
+    expect(decide).toHaveBeenCalledWith('c1', true);
+    streams[1].onAnswer({ ...answer, title: 'Two' }, [], { input: 1, cached: 0, written: 0, output: 1 });
+    expect(save.mock.lastCall).toMatchObject([{ id: two, turns: [{ running: false }] }, false]); // kept, but not on screen
+    streams[0].onAnswer({ ...answer, title: 'One' }, [], { input: 1, cached: 0, written: 0, output: 1 });
+    expect(chat.state.turns[0]).toMatchObject({ answer: { title: 'One' }, running: false });
+    expect(save.mock.lastCall).toMatchObject([{ id: one }, true]);
+    await chat.open(two);
+    expect(chat.state.turns[0].answer?.title).toBe('Two');
+    expect(chat.others).toEqual([]); // the first was finished when it was left
   });
 
   it('switching the model starts a new chat, on the same debate', () => {
@@ -130,6 +155,13 @@ describe('chats of all pages', () => {
     expect(await loadPage(12, 'https://x.org/b')).toMatchObject({ ask: { id: 'twelve' } });
     expect((await listChats('ask')).map((c) => [c.id, c.page.title])).toEqual([['twelve', 'B'], ['one', 'T']]);
     expect((await openChat('one'))?.turns[0].question).toBe('q');
+  });
+
+  it('a chat that ends in the background is listed, but the page keeps showing the other one', async () => {
+    await saveChat(1, 'https://x.org/a', old({ id: 'front' }));
+    await saveChat(1, 'https://x.org/a', old({ id: 'back' }), false);
+    expect(await loadPage(1, 'https://x.org/a')).toMatchObject({ ask: { id: 'front' } });
+    expect((await listChats('ask')).map((c) => c.id).sort()).toEqual(['back', 'front']);
   });
 
   it('a new, empty chat is not listed; two saves at once lose nothing', async () => {

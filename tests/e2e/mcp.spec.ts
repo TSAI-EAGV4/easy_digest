@@ -107,6 +107,13 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await expect(debate.getByText('Point by point')).toBeVisible({ timeout: 1_000 });
     await expect(debate.locator('body')).toHaveAttribute('data-same', 'yes');
     expect(await list.evaluate((e) => e.scrollTop)).toBe(300);
+    // The same for the settings.
+    await page.getByTestId('settings-btn').click();
+    await expect(page.getByTestId('save-settings')).toBeVisible();
+    await page.getByTestId('settings-btn').click();
+    await expect(debate.locator('body')).toHaveAttribute('data-same', 'yes');
+    await page.waitForTimeout(700); // no slow scroll afterwards either
+    expect(await list.evaluate((e) => e.scrollTop)).toBe(300);
     const used = await toolsRun(page);
     console.log(model, used.join(', '));
 
@@ -150,15 +157,78 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
   });
 }
 
-test('read-only access: the server refuses the change', async () => {
-  const { context, page, ask } = await openTab('debate', { library: 'read' }, 'article.html?read');
-  await ask(QUESTION);
-  await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
-  await expect(page.getByTestId('approval')).toHaveCount(0);
-  await expect(page.getByTestId('ask-answer')).toContainText(/read.only|permission|Full/i);
-  await shot(page, 'read-only');
-  await page.getByTestId('view-behind').click();
-  await expect(page.getByTestId('inspector')).toContainText('Permission denied');
+for (const askModel of ['gpt-6-luna', 'claude-haiku-5-5']) {
+  test(`read-only access: the refusal is on the debate page, and can be saved after a change of settings (${askModel})`, async () => {
+    const { context, page, ask } = await openTab('debate', { library: 'read', askModel }, `article.html?read-${askModel}`);
+    await ask(QUESTION);
+    await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+    await expect(page.getByTestId('approval')).toHaveCount(0);
+    const refused = page.getByTestId('refused');
+    await expect(refused).toContainText('Permission denied');
+    await expect(refused).toContainText('was not saved');
+    await refused.scrollIntoViewIfNeeded();
+    await shot(page, `refused-${askModel}`);
+    await page.getByTestId('view-behind').click();
+    await expect(page.getByTestId('inspector')).toContainText('Permission denied');
+    await page.getByTestId('view-answer').click();
+
+    // Settings, Full, and back on the same page: it can be saved without a new search.
+    await page.getByTestId('refused-settings').click();
+    await page.getByTestId('library-full').click();
+    await page.getByTestId('save-settings').click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await page.getByTestId('settings-done').click();
+    await shot(page, `refused-full-${askModel}`);
+    await page.getByTestId('refused-retry').click();
+    await expect(page.getByTestId('approval')).toBeVisible({ timeout: READY });
+    await approveUntilAnswer(page, 2);
+    await expect(screenOf(page).getByText('Point by point')).toBeVisible();
+    await expect(refused).toHaveCount(0);
+    await page.getByTestId('view-behind').click();
+    const second = page.getByTestId('ask-turn').nth(1);
+    await expect(second).toContainText('save_debate');
+    await expect(second.getByTestId('tool-call').filter({ hasText: 'web_search' })).toHaveCount(0);
+    await context.close();
+  });
+}
+
+test('while a debate is researched, others can be opened and started; New debate brings new questions', async () => {
+  const { context, page } = await openTab('debate', {}, 'article.html?two');
+  const topics = page.getByTestId('topic');
+  await expect(topics.first()).toBeEnabled({ timeout: READY });
+  const before = await topics.locator('b').allInnerTexts();
+  await topics.first().click();
+  await expect(page.getByTestId('ask-progress')).toBeVisible();
+
+  // The saved debates are open to the user; the research goes on.
+  await page.getByTestId('all-debates').click();
+  await expect(page.getByTestId('my-debates')).toBeVisible();
+  const away = page.getByTestId('away');
+  await expect(away).toContainText(before[0]);
+  await shot(page, 'away');
+  await page.getByTestId('list-new').click();
+  await expect(topics.first()).toContainText('Being researched');
+  await away.getByTestId('away-open').click();
+  await expect(away).toHaveCount(0);
+  await expect(page.getByTestId('ask-turn')).toContainText(before[0]);
+
+  // New questions, none of them suggested before.
+  await page.getByTestId('new-debate').click();
+  await expect(topics.first()).toBeEnabled({ timeout: READY });
+  const after = await topics.locator('b').allInnerTexts();
+  console.log('before', before, 'after', after);
+  if (await page.getByTestId('topics-no-new').count()) expect(after).toEqual(before);
+  else expect(after.filter((q) => before.includes(q))).toEqual([]);
+  await shot(page, 'new-questions');
+
+  // The first one asks for approval from the background, and is saved there.
+  await expect(away).toContainText('Needs your approval', { timeout: READY });
+  await shot(page, 'away-waiting');
+  await away.getByTestId('away-open').click();
+  await approveUntilAnswer(page);
+  await expect(screenOf(page).getByText('Point by point')).toBeVisible();
+  await page.getByTestId('all-debates').click();
+  await expect(page.getByTestId('saved-debate').filter({ hasText: before[0] })).not.toHaveCount(0);
   await context.close();
 });
 
@@ -194,6 +264,14 @@ test('Stop while a change waits: nothing is saved, and the chat goes on', async 
 test('turned off: Debate says why and how to go on; Ask still searches the web without it', async () => {
   const { context, page } = await openTab('debate', { library: 'off' });
   await expect(page.getByTestId('debate-problem')).toContainText('turned off');
+  // Settings come back to the tab they were opened from.
+  for (const close of ['settings-btn', 'settings-done']) {
+    await page.getByTestId('settings-btn').click();
+    await expect(page.getByTestId('save-settings')).toBeVisible();
+    await expect(page.getByTestId('tab-debate')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId(close).click();
+    await expect(page.getByTestId('debate-problem')).toBeVisible();
+  }
   await expect(page.getByTestId('topic').first()).toBeDisabled({ timeout: READY });
   await shot(page, 'off');
   await page.getByTestId('tab-ask').click();

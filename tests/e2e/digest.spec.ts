@@ -182,6 +182,16 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   expect(await apiCalls(sw)).toBe(callsBefore);
 
   // --- ✕ closes; a second toolbar click toggles closed too ---
+  // Settings and back: the digest is at the same place.
+  const place = await body.evaluate((e) => ((e.scrollTop = 150), e.scrollTop));
+  expect(place).toBeGreaterThan(0);
+  await page.getByTestId('settings-btn').click();
+  await expect(page.getByTestId('save-settings')).toBeVisible();
+  expect(await body.evaluate((e) => e.scrollTop)).toBe(0);
+  await page.getByTestId('settings-btn').click();
+  await expect(page.getByTestId('article')).toBeVisible();
+  expect(await body.evaluate((e) => e.scrollTop)).toBe(place);
+
   await page.getByTestId('close').click();
   await expect(ov).toHaveCount(0);
   await toggle(sw, page);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   MAX_LEVEL,
   MIN_LEVEL,
@@ -12,6 +12,7 @@ import {
   type PageInput,
   type PageLink,
   type ThemeChoice,
+  type LibraryAccess,
 } from '../shared/types';
 import {
   deepFor,
@@ -115,7 +116,23 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const [pending, setPending] = useState<Record<string, true>>({});
   const [deepErrors, setDeepErrors] = useState<Record<string, AppError>>({});
   const [error, setError] = useState<AppError | null>(null);
-  const [view, setView] = useState<'digest' | 'settings' | ChatKind>(openOn);
+  const [tab, setTab] = useState<'digest' | ChatKind>(openOn);
+  /** Settings cover the open tab; closing them brings it back as it was. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const view = settingsOpen ? 'settings' : tab;
+  const digestScroll = useRef(0);
+  const setView = (next: 'digest' | ChatKind) => {
+    setTab(next);
+    setSettingsOpen(false);
+  };
+  const toggleSettings = () => {
+    // The settings use the digest's scroll box, so its place is kept here.
+    if (view === 'digest') digestScroll.current = bodyRef.current?.scrollTop ?? 0;
+    setThemePreview(null);
+    setPopover(null);
+    setSettingsOpen(!settingsOpen);
+  };
+  const [library, setLibrary] = useState<LibraryAccess>('full');
   const [askState, setAskState] = useState(chats.ask.state);
   const [debateState, setDebateState] = useState(chats.debate.state);
   const inChat = view === 'ask' || view === 'debate';
@@ -249,8 +266,11 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     return () => stops.forEach((stop) => stop());
   }, []);
   useEffect(() => {
-    if (view !== 'settings') chats.setView(view);
-  }, [view]);
+    chats.setView(tab);
+  }, [tab]);
+  useLayoutEffect(() => {
+    if (tab === 'digest' && bodyRef.current) bodyRef.current.scrollTop = settingsOpen ? 0 : digestScroll.current;
+  }, [settingsOpen]);
 
   // Opened on another tab: the digest waits until its tab is shown.
   useEffect(() => {
@@ -270,6 +290,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     send({ type: 'getSettings' })
       .then((v) => {
         setThemeChoice(v.settings.theme ?? 'auto');
+        setLibrary(v.settings.library);
         chats.ask.setDefaultModel(v.settings.askModel);
         chats.debate.setDefaultModel(v.settings.askModel);
       })
@@ -651,6 +672,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     theme,
     wide: widthBefore !== null,
     onWide: toggleWide,
+    library,
+    onSettings: toggleSettings,
     copy: async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard"),
   });
 
@@ -710,7 +733,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               <button
                 role="tab"
                 data-testid="tab-digest"
-                aria-selected={!inChat}
+                aria-selected={tab === 'digest'}
                 onClick={() => {
                   setThemePreview(null);
                   setView('digest');
@@ -723,7 +746,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                   key={kind}
                   role="tab"
                   data-testid={`tab-${kind}`}
-                  aria-selected={view === kind}
+                  aria-selected={tab === kind}
                   onClick={() => {
                     setThemePreview(null);
                     setPopover(null);
@@ -731,12 +754,12 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                   }}
                 >
                   {name}
-                  {view !== kind && state.turns.some((t) => t.running && pendingApproval(t.steps)) && <span class="ed-tab-dot" title="Waiting for your approval" />}
+                  {view !== kind && [state, ...chats[kind].others].some((c) => c.turns.some((t) => t.running && pendingApproval(t.steps))) && <span class="ed-tab-dot" title="Waiting for your approval" />}
                 </button>
               ))}
             </div>
             <span class="ed-spacer" />
-            {!inChat && (
+            {tab === 'digest' && (
               <>
                 <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
                 <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
@@ -749,10 +772,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               aria-label="Settings"
               title="Settings"
               aria-pressed={view === 'settings'}
-              onClick={() => {
-                setThemePreview(null);
-                setView(view === 'settings' ? 'digest' : 'settings');
-              }}
+              onClick={toggleSettings}
             >
               <IconGear />
             </button>
@@ -763,7 +783,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           <h1 class="ed-title" title={title}>
             {title}
           </h1>
-          <div class="ed-meta" hidden={inChat}>
+          <div class="ed-meta" hidden={tab !== 'digest'}>
             {page?.siteName && <span>{page.siteName}</span>}
             {page?.source && !page.source.problem && (
               <>
@@ -805,13 +825,11 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           {view === 'settings' ? (
             <div class="ed-content">
               <Settings
-                onDone={() => {
-                  setThemePreview(null);
-                  setView('digest');
-                }}
+                onDone={toggleSettings}
                 onThemePreview={setThemePreview}
                 onSaved={(s) => {
                   setThemeChoice(s.theme);
+                  setLibrary(s.library);
                   setThemePreview(null);
                 }}
               />
@@ -822,7 +840,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
             </div>
           ) : status === 'error' && error ? (
             <div class="ed-content">
-              <ErrorNotice error={error} onRetry={() => run(false)} onSettings={() => setView('settings')} />
+              <ErrorNotice error={error} onRetry={() => run(false)} onSettings={toggleSettings} />
             </div>
           ) : status === 'short' ? (
             <div class="ed-content">

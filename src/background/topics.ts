@@ -1,4 +1,5 @@
-// The questions a page takes a side on, suggested in the Debate tab. One model call per page, cached.
+// The questions a page takes a side on, suggested in the Debate tab. One model call per page, cached, and one
+// more each time the user wants new ones.
 
 import type { AskStep, PageInput, Result, Settings, Topic, Topics } from '../shared/types';
 import { shortenHidden, type Exchange } from '../shared/exchange';
@@ -39,7 +40,7 @@ const SCHEMA = {
   },
 };
 
-export async function runTopics(page: PageInput, settings: Settings): Promise<Result<Topics>> {
+export async function runTopics(page: PageInput, settings: Settings, besides: string[] = []): Promise<Result<Topics>> {
   const started = Date.now();
   const trace: Exchange = { endpoint: '', request: null, response: null };
   const report = newReport();
@@ -49,7 +50,9 @@ export async function runTopics(page: PageInput, settings: Settings): Promise<Re
     model,
     effort: 'low',
     system: SYSTEM,
-    user: `${pageBlock(page)}\n\nWhich questions does this page take a side on that people disagree about?`,
+    user: `${pageBlock(page)}\n\nWhich questions does this page take a side on that people disagree about?${
+      besides.length ? `\n\nThese were suggested already. Find different ones, also about smaller points of the page, not the same ideas in other words. Return none if there are no others:\n${JSON.stringify(besides)}` : ''
+    }`,
     schemaName: 'debate_topics',
     schema: SCHEMA,
     report,

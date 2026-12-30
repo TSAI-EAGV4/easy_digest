@@ -52,7 +52,7 @@ async function chatsForPage(): Promise<PageChats> {
     page = new PageChats(
       {
         api: backgroundApi,
-        save: (chat) => void send({ type: 'saveChat', url, chat }).catch(() => {}),
+        save: (chat, shown) => void send({ type: 'saveChat', url, chat, shown }).catch(() => {}),
         load: (id) => send({ type: 'openChat', id }).catch(() => null),
       },
       (view) => void send({ type: 'saveView', url, view }).catch(() => {}),

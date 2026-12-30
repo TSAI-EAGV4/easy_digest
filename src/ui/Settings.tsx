@@ -190,8 +190,8 @@ export function Settings(props: {
           Save
         </button>
         {props.onDone && (
-          <button class="ed-btn" onClick={props.onDone}>
-            Back to digest
+          <button class="ed-btn" data-testid="settings-done" onClick={props.onDone}>
+            Back
           </button>
         )}
         <button class="ed-btn" style={{ marginLeft: 'auto' }} data-testid="clear-chats" onClick={clearChats}>

@@ -41,12 +41,14 @@ export const saveView = (tabId: number, url: string, view: SavedPage['view']): P
     await chrome.storage.session.set({ [key]: { ...(await shownAt(key)), view } });
   });
 
-export const saveChat = (tabId: number, url: string, chat: AskState): Promise<void> =>
+export const saveChat = (tabId: number, url: string, chat: AskState, shown = true): Promise<void> =>
   locked(async () => {
-    const key = tabKey(tabId, url);
-    const { [chat.kind]: _, ...others } = await shownAt(key);
     const begun = chat.turns.length > 0;
-    await chrome.storage.session.set({ [key]: begun ? { ...others, [chat.kind]: chat.id } : others });
+    if (shown) {
+      const key = tabKey(tabId, url);
+      const { [chat.kind]: _, ...others } = await shownAt(key);
+      await chrome.storage.session.set({ [key]: begun ? { ...others, [chat.kind]: chat.id } : others });
+    }
     if (!begun) return;
     const info: ChatInfo = {
       id: chat.id,

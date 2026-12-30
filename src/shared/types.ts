@@ -286,4 +286,8 @@ export interface Topic {
 export interface Topics {
   topics: Topic[];
   step: AskStep;
+  /** Questions suggested before these. */
+  earlier?: string[];
+  /** New ones were asked for, but there are none. */
+  noNew?: boolean;
 }

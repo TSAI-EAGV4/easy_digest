@@ -3,11 +3,12 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
+import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type LibraryAccess, type PageInput, type PageLink } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
 import { Approval, pendingApproval } from './Approval';
 import type { AskState, Chat, Turn } from './chat';
 import { Debate } from './Debate';
+import { questionIn, RETRY } from './debatePrompt';
 import { Inspector } from './Inspector';
 
 /** What both tabs get from the panel. */
@@ -23,6 +24,9 @@ export interface ChatProps {
   /** The panel is wide, so both sides of a debate fit next to each other. */
   wide: boolean;
   onWide: () => void;
+  /** What the settings allow in the library. */
+  library: LibraryAccess;
+  onSettings: () => void;
 }
 
 /** The chat was started on another page than the one that is open. */
@@ -122,6 +126,55 @@ function shownDebate(t: Turn): string | null | undefined {
   return s?.type === 'tool' ? ((s.args as { debate_id?: string }).debate_id ?? null) : undefined;
 }
 
+/** The change the server refused in this turn, unless it was made after all. */
+function refused(t: Turn): string | undefined {
+  const s = t.steps.findLast((s) => s.type === 'tool' && s.name in RETRY);
+  return s?.type === 'tool' && !s.result.ok && s.result.error.startsWith('Permission denied') ? s.name : undefined;
+}
+
+const REFUSED: Record<string, string> = { save_debate: 'This debate was not saved', update_debate: 'The debate was not changed', delete_debate: 'The debate was not deleted' };
+
+/** The library is read-only: what didn't happen, and the way on. */
+function Refused({ tool, library, onSettings, onRetry }: { tool: string; library: LibraryAccess; onSettings: () => void; onRetry: () => void }) {
+  return (
+    <div class="ed-refused" role="alert" data-testid="refused">
+      <h4>Permission denied</h4>
+      {library === 'full' ? (
+        <p>{REFUSED[tool]}. Library access is Full now, so you can try it again. You will still be asked to approve it.</p>
+      ) : (
+        <p>
+          {REFUSED[tool]}, because Library access is set to {library === 'read' ? 'Read only' : 'Off'}. Set it to Full in the settings, then come back here.
+        </p>
+      )}
+      {library !== 'full' ? (
+        <button class="ed-btn is-primary" data-testid="refused-settings" onClick={onSettings}>
+          Open settings
+        </button>
+      ) : (
+        <button class="ed-btn is-primary" data-testid="refused-retry" onClick={onRetry}>
+          {tool === 'save_debate' ? 'Save it now' : 'Try again'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A chat that went on while another one was opened. */
+function Away({ chat, onOpen }: { chat: AskState; onOpen: () => void }) {
+  const t = chat.turns[chat.turns.length - 1];
+  const waiting = t.running && pendingApproval(t.steps);
+  return (
+    <div class={`ed-away${waiting ? ' is-waiting' : ''}`} role="status" data-testid="away">
+      {t.running && !waiting && <span class="ed-spinner" />}
+      <b>{waiting ? 'Needs your approval' : t.running ? 'Still working' : t.error ? 'Stopped' : 'Ready'}</b>
+      <span class="ed-away-title">{chat.debate?.question ?? questionIn(t.question)}</span>
+      <button class="ed-btn is-small" data-testid="away-open" onClick={onOpen}>
+        {t.running && !waiting ? 'Go back' : 'Open'}
+      </button>
+    </div>
+  );
+}
+
 /** `children`: the debate, which lists its own sources. Without `onAsk` there are no follow-ups. */
 function Answer({ answer, onAsk, children }: { answer: AskAnswer; onAsk?: (q: string) => void; children?: ComponentChildren }) {
   return (
@@ -205,6 +258,8 @@ export function ChatView(
   // Follow new steps and answers, unless the user has scrolled up to read.
   const following = useRef(true);
   const asked = useRef({ id: state.id, turns: state.turns.length });
+  /** What was there when the chat was last on screen. */
+  const seen = useRef<Turn[] | null>(null);
   useEffect(() => {
     const before = asked.current;
     asked.current = { id: state.id, turns: state.turns.length };
@@ -218,7 +273,11 @@ export function ChatView(
       places.current.behind = null;
       following.current = true;
     }
-    if (!following.current || !props.visible) return;
+    if (!props.visible) return;
+    // Only back from another tab or the settings: stay where the user was.
+    const nothingNew = seen.current === state.turns;
+    seen.current = state.turns;
+    if (nothingNew || !following.current) return;
     // A finished answer is read from its start.
     if (state.turns.length) listRef.current?.lastElementChild?.scrollIntoView({ block: running ? 'end' : 'start', behavior: 'smooth' });
   }, [state.id, state.turns, props.visible]);
@@ -339,6 +398,10 @@ export function ChatView(
         )}
       </div>
 
+      {props.chat.others.map((c) => (
+        <Away key={c.id} chat={c} onOpen={() => props.chat.open(c.id)} />
+      ))}
+
       <div
         class="ed-ask-list"
         ref={listRef}
@@ -375,6 +438,15 @@ export function ChatView(
               {behind
                 ? inspect(t.steps, { earlier: state.turns.slice(0, i).flatMap((x) => x.steps), running: t.running, answerTitle: t.answer?.title })
                 : t.running && !waiting && <Progress steps={t.steps} />}
+              {/* Not in earlier turns: it may have been done since. */}
+              {!behind && !t.running && i === state.turns.length - 1 && refused(t) && (
+                <Refused
+                  tool={refused(t)!}
+                  library={props.library}
+                  onSettings={props.onSettings}
+                  onRetry={() => props.onAsk?.(RETRY[refused(t)!])}
+                />
+              )}
               {t.answer && (
                 <div hidden={behind}>
                   <Answer answer={t.answer} onAsk={props.onAsk}>
