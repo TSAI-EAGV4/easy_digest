@@ -20,11 +20,10 @@ export default defineConfig({
       reuseExistingServer: true,
     },
     {
-      // Stop your own "npm run server" first: that one uses your real library.
       command: 'server/.venv/bin/python server/main.py',
-      port: 8765,
+      port: 8766, // as in the test build; your own server can keep running
       reuseExistingServer: false,
-      env: { EASYDIGEST_LIBRARY: library },
+      env: { EASYDIGEST_LIBRARY: library, EASYDIGEST_PORT: '8766' },
     },
   ],
 });

@@ -1,23 +1,73 @@
-"""The debate screen, written in Python with Prefab (https://prefab.prefect.io)."""
+"""The debate screen, written in Python with Prefab (https://prefab.prefect.io).
+
+The extension shows it inside its panel, so it has to work at 350 px: the article's points sit
+beside the replies when there is room, and above them when there isn't.
+"""
 
 from collections import Counter
 from datetime import datetime
-from urllib.parse import urlsplit
+from typing import Literal
 
 from prefab_ui.app import PrefabApp
-from prefab_ui.components import (
-    H2, H3, Accordion, AccordionItem, Alert, AlertDescription, AlertTitle, Badge, BlockQuote, Card, CardContent, CardHeader,
-    CardTitle, Column, Grid, Link, Muted, Row, Tab, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, Text,
-)
+from prefab_ui.components import H2, H3, Accordion, AccordionItem, Div, Link, Span, Text
 
-from library import SIDES, STANCES, Debate
+from library import SIDES, STANCES, Debate, site
 
-SIDE_NAMES = {"for": "For", "mixed": "It depends", "against": "Against"}
-SIDE_COLORS = {"for": "#1baf7a", "mixed": "#eda100", "against": "#e34948"}
-TALLY = {"agrees": ("agrees", "agree"), "partly": ("partly agrees", "partly agree"), "disagrees": ("disagrees", "disagree")}
-STANCE_NAMES = {"agrees": "Agrees", "partly": "Partly", "disagrees": "Disagrees"}
-BADGES = {"agrees": "success", "partly": "warning", "disagrees": "destructive", "for": "success", "mixed": "warning", "against": "destructive"}
-CSS = ["body { overflow-wrap: anywhere }", *(f".side-{side} {{ border-top: 4px solid {color}; padding-top: 12px }}" for side, color in SIDE_COLORS.items())]
+ANSWERS = {"for": "Yes", "mixed": "It depends", "against": "No"}
+SAYS = {"agrees": "agrees", "partly": "partly agrees", "disagrees": "disagrees"}
+SUMMARY = (("common_ground", "They agree that"), ("still_disputed", "They disagree about"), ("left_out", "Your article doesn't mention"))
+
+# The panel's own colors and type (src/ui/styles.css), so the screen looks like part of it.
+CSS = [
+    """
+    :root { --d-bg: #fbfaf7; --d-text: #1f2421; --d-muted: #5d6460; --d-line: #dedbd3; --d-own: #e5efeb;
+            --d-yes: #2f6858; --d-mid: #875308; --d-no: #a4473b; }
+    .dark { --d-bg: #161917; --d-text: #e6e9e7; --d-muted: #a3aba6; --d-line: #353c38; --d-own: #223129;
+            --d-yes: #a3d0c1; --d-mid: #e3b26c; --d-no: #e59a8f; }
+    html, body, #root { background: var(--d-bg) !important; min-height: 0 !important; height: auto !important; }
+    body { margin: 0; overflow-wrap: anywhere; }
+    #root, #root > *, .pf-app-root { padding: 0 !important; max-width: none !important; }
+    .d { color: var(--d-text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    @media (min-width: 1000px) { .d { max-width: 860px; margin: 24px auto; } } /* on a page of its own */
+    .d p, .d a, .d span { font-size: inherit; line-height: inherit; margin: 0; }
+    .d .line { display: block; }
+    .d h2, .d h3 { font-family: 'Iowan Old Style', Charter, Georgia, serif; font-weight: 700; letter-spacing: 0; border: 0; padding: 0; }
+    .d h2 { font-size: 23px; line-height: 1.25; margin: 0 0 14px; }
+    .d h3 { margin: 0; }
+    .d h3.part { font-size: 19px; line-height: 1.3; margin: 30px 0 10px; }
+    .d a { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--d-line); text-underline-offset: 3px; }
+    .d a:hover { text-decoration-color: currentColor; }
+    .d .quiet { color: var(--d-muted); font-size: 13.5px; }
+    .d .name { font-weight: 600; }
+    .is-for, .is-agrees { --tone: var(--d-yes); } .is-mixed, .is-partly { --tone: var(--d-mid); } .is-against, .is-disagrees { --tone: var(--d-no); }
+    .tone { color: var(--tone); font-weight: 700; }
+
+    .voice { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 11px 12px; border-top: 1px solid var(--d-line); }
+    .voice .line { grid-column: 1 / -1; }
+    .voice.own { background: var(--d-own); border: 0; border-radius: 10px; }
+    .voice.own + .voice { border-top: 0; }
+
+    .point { padding: 14px 0; border-top: 1px solid var(--d-line); }
+    .own-point { background: var(--d-own); border-radius: 10px; padding: 11px 13px; align-self: start; }
+    .replies { padding: 12px 0 0 13px; }
+    .reply + .reply { margin-top: 14px; }
+    .reply { border-left: 3px solid var(--tone); padding-left: 11px; }
+    .heads { display: none; }
+    .d .pf-accordion-item { border: 0; }
+    .d .pf-accordion-trigger { padding: 3px 0; justify-content: flex-start; gap: 5px; background: none; font: 500 13.5px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: var(--d-muted); }
+    .d .pf-accordion-trigger svg { margin: 0; }
+    .d .pf-accordion-content { font-size: 14px; color: var(--d-text); }
+    .d .quote { color: var(--d-text); font-family: 'Iowan Old Style', Charter, Georgia, serif; font-size: 15px; }
+    @media (min-width: 560px) {
+      .heads, .pair { display: grid; grid-template-columns: 2fr 3fr; gap: 20px; }
+      .heads { color: var(--d-muted); font-size: 13.5px; font-weight: 600; padding-bottom: 6px; }
+      .replies { padding: 0; }
+      .voice { grid-template-columns: 6em 1fr; } .voice .line { grid-column: 2; }
+    }
+    .note { margin-top: 10px; }
+    .saved { display: block; padding: 13px 0; border-top: 1px solid var(--d-line); }
+    """
+]
 
 
 def plain(text: str) -> str:
@@ -25,134 +75,84 @@ def plain(text: str) -> str:
     return text.replace("{{", "{\u200b{").replace("}}", "}\u200b}").replace("<!--", "<\u200b!--")
 
 
-def short(text: str, n: int) -> str:
-    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
-
-
-def site(url: str) -> str:
-    return (urlsplit(url).hostname or "local file").removeprefix("www.")
-
-
 def day(iso: str) -> str:
-    return datetime.fromisoformat(iso).strftime("%d %b %Y")
+    return datetime.fromisoformat(iso).strftime("%d %b %Y").lstrip("0")
 
 
-def _sides(d: Debate) -> None:
-    """Everyone in the debate, in three columns: for, it depends, against."""
-    voices = [(d.page_side, d.page_title, d.page_url, d.page_position, True)]
-    voices += [(s.side, s.title, s.url, s.position, False) for s in d.sources]
-    with Grid(columns={"default": 1, "md": 3}, gap=4):
-        for side in SIDES:
-            here = [v for v in voices if v[0] == side]
-            with Column(gap=3, css_class=f"side-{side}"):
-                H3(f"{SIDE_NAMES[side]} ({len(here)})")
-                if not here:
-                    Muted("Nobody in this debate.")
-                for _, title, url, position, own in here:
-                    with Card(css_class="border-2 border-primary" if own else ""):
-                        with CardContent(css_class="p-4"):
-                            with Column(gap=2):
-                                if own:
-                                    with Row():
-                                        Badge("Your article")
-                                Text(plain(position))
-                                if url.startswith(("http://", "https://")):
-                                    Link(plain(short(title, 90)), href=plain(url), target="_blank")
-                                else:
-                                    Text(plain(short(title, 90)), bold=True)
-                                Muted(plain(site(url)))
+def _voice(side: str, name: str, url: str, position: str, own: bool = False) -> None:
+    """One line of the overview: the answer, who gives it, and why."""
+    with Div(css_class=f"voice is-{side}{' own' if own else ''}"):
+        Text(ANSWERS[side], css_class="tone")
+        if own:
+            Text(name, css_class="name")
+        else:
+            Link(plain(name), href=plain(url), target="_blank")
+        Text(plain(position), css_class="line")
 
 
-def _arguments(d: Debate) -> None:
-    """One row per argument of the article; it opens to what every source replies."""
-    with Accordion(multiple=True, collapsible=True, default_open_items=0):
-        for n, argument in enumerate(d.arguments, 1):
-            replies = sorted(((s, r) for s in d.sources for r in s.replies if r.argument == n), key=lambda x: STANCES.index(x[1].stance), reverse=True)
-            count = Counter(r.stance for _, r in replies)
-            tally = ", ".join(f"{count[k]} {TALLY[k][count[k] > 1]}" for k in STANCES if count[k]) or "nobody replies"
-            with AccordionItem(plain(f"{n}. {argument}  ({tally})"), value=str(n)):
-                with Column(gap=5, css_class="py-2"):
-                    if not replies:
-                        Muted("None of the sources speaks to this argument.")
-                    for s, r in replies:
-                        with Column(gap=2):
-                            with Row(gap=2, align="center", css_class="flex-wrap"):
-                                Badge(STANCE_NAMES[r.stance], variant=BADGES[r.stance])
-                                Link(plain(f"{short(s.title, 80)} ({site(s.url)})"), href=plain(s.url), target="_blank")
-                            Text(plain(r.reason))
-                            BlockQuote(plain(f"“{r.quote}”"))
+def _point(d: Debate, n: int, argument: str) -> None:
+    """One point of the article, and what the others say about it."""
+    with Div(css_class="point pair"):
+        with Div(css_class="own-point"):
+            Text(plain(argument))
+        with Div(css_class="replies"):
+            replies = [(s, r) for s in d.sources for r in s.replies if r.argument == n]
+            if not replies:
+                Text("The other sources don't talk about this.", css_class="quiet")
+            for s, r in sorted(replies, key=lambda x: STANCES.index(x[1].stance), reverse=True):
+                with Div(css_class=f"reply is-{r.stance}"):
+                    with Div():
+                        Span(plain(s.name), css_class="name")
+                        Span(f" {SAYS[r.stance]}", css_class="tone")
+                    Text(plain(r.reason), css_class="line")
+                    with Accordion(collapsible=True):
+                        with AccordionItem("Show the quote", value="quote"):
+                            Text(plain(f"“{r.quote}”"), css_class="quote line")
+                            Link(plain(s.title), href=plain(s.url), target="_blank")
 
 
-def _table(d: Debate) -> None:
-    with Table():
-        with TableHeader():
-            with TableRow():
-                TableHead("Your article says")
-                for s in d.sources:
-                    TableHead(plain(site(s.url)))
-        with TableBody():
-            for n, argument in enumerate(d.arguments, 1):
-                with TableRow():
-                    TableCell(plain(f"{n}. {argument}"), css_class="whitespace-normal min-w-64")
-                    for s in d.sources:
-                        reply = next((r for r in s.replies if r.argument == n), None)
-                        with TableCell():
-                            if reply:
-                                Badge(STANCE_NAMES[reply.stance], variant=BADGES[reply.stance])
-                            else:
-                                Muted("Doesn't say")
+def _mode(dark: bool) -> Literal["light", "dark"]:
+    return "dark" if dark else "light"
 
 
-def debate(d: Debate, link) -> PrefabApp:
+def debate(d: Debate, link, dark: bool = False) -> PrefabApp:
     """One debate. `link(id)` is the address of a debate's page, `link()` of the list."""
-    with PrefabApp(title=plain(d.question), css=CSS) as app:
-        with Column(gap=8, css_class="p-6 max-w-6xl mx-auto"):
-            with Column(gap=1):
-                H2(plain(d.question))
-                Muted(plain(f"Your article against {len(d.sources)} other source{'s' * (len(d.sources) != 1)} · {d.id} · updated {day(d.updated)}"))
-                Link("All debates", href=link())
-            _sides(d)
-            with Tabs(value="arguments", variant="line"):
-                with Tab("Argument by argument", value="arguments"):
-                    _arguments(d)
-                with Tab("Side by side", value="table"):
-                    _table(d)
-            with Grid(columns={"default": 1, "md": 3}, gap=4):
-                for title, text in (("What they agree on", d.common_ground), ("Still disputed", d.still_disputed), ("What your article leaves out", d.left_out)):
-                    with Card():
-                        with CardHeader():
-                            CardTitle(title)
-                        with CardContent():
-                            Text(plain(text))
-            Muted("Every quote was found on its source's page when it was saved. The sides and summaries are the AI's reading.")
+    with PrefabApp(title=plain(d.question), css=CSS, mode=_mode(dark)) as app:
+        with Div(css_class="d"):
+            H2(plain(d.question))
+            _voice(d.page_side, "Your article", d.page_url, d.page_position, own=True)
+            for s in sorted(d.sources, key=lambda s: (s.side == d.page_side, SIDES.index(s.side))):  # other answers first
+                _voice(s.side, s.name, s.url, s.position)
+
+            H3("Point by point", css_class="part")
+            with Div(css_class="heads"):
+                Text("Your article says")
+                Text("Others reply")
+            for n, argument in enumerate(d.arguments, 1):
+                _point(d, n, argument)
+
+            H3("In short", css_class="part")
+            for field, title in SUMMARY:
+                with Div(css_class="note"):
+                    Text(title, css_class="name line")
+                    Text(plain(getattr(d, field)), css_class="line")
+            with Div(css_class="note quiet"):
+                Text("Quotes are checked against each source. The yes and no answers are the AI's reading.", css_class="line")
+                Link("See all your debates", href=link())
     return app
 
 
-def overview(debates: list[Debate], link) -> PrefabApp:
-    with PrefabApp(title="Your debates", css=CSS) as app:
-        with Column(gap=6, css_class="p-6 max-w-6xl mx-auto"):
-            with Column(gap=1):
-                H2("Your debates")
-                Muted("Articles you read, set against other sources.")
+def overview(debates: list[Debate], link, dark: bool = False) -> PrefabApp:
+    with PrefabApp(title="Your debates", css=CSS, mode=_mode(dark)) as app:
+        with Div(css_class="d"):
+            H2("Your debates")
             if not debates:
-                with Alert(icon="info"):
-                    AlertTitle("No debates yet")
-                    AlertDescription("Open an article, go to Ask in EasyDigest and click Show me the debate.")
-                return app
-            with Grid(columns={"default": 1, "md": 2}, gap=4):
-                for d in debates:
-                    count = Counter([d.page_side, *(s.side for s in d.sources)])
-                    with Card():
-                        with CardHeader():
-                            CardTitle(plain(d.question))
-                            Muted(plain(f"{short(d.page_title, 80)} · {site(d.page_url)}"))
-                        with CardContent():
-                            with Column(gap=3):
-                                with Row(gap=2, css_class="flex-wrap"):
-                                    for side in SIDES:
-                                        if count[side]:
-                                            Badge(f"{count[side]} {SIDE_NAMES[side].lower()}", variant=BADGES[side])
-                                with Row(gap=3, align="center"):
-                                    Link("Open the debate", href=link(d.id))
-                                    Muted(f"{d.id} · {day(d.updated)}")
+                Text("Nothing saved yet. Open an article and click Show me the debate.")
+            for d in debates:
+                count = Counter(s.side for s in d.sources)
+                with Div(css_class="saved"):
+                    Link(plain(d.question), href=link(d.id))
+                    Text(plain(f"{d.page_title}, {site(d.page_url)}"), css_class="quiet line")
+                    others = ", ".join(f"{count[side]} say{'s' * (count[side] == 1)} {ANSWERS[side].lower()}" for side in SIDES if count[side])
+                    Text(f"Your article says {ANSWERS[d.page_side].lower()}. Others: {others}. Saved {day(d.updated)}.", css_class="quiet line")
     return app

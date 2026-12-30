@@ -63,23 +63,30 @@ describe('MCP client', () => {
   it('turns replies, tool errors and protocol errors into tool results', async () => {
     const replies = [text({ total: 1 }), text('Not there. Call list_debates.', { isError: true }), Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'Method not found' } })];
     const { server } = await connected(() => replies.shift());
-    expect((await server.call('list_debates', {})).out).toEqual({ ok: true, data: { total: 1 } });
-    expect((await server.call('get_debate', {})).out).toMatchObject({ ok: false, error: 'Not there. Call list_debates.' });
-    expect((await server.call('get_debate', {})).out).toMatchObject({ ok: false, error: 'Method not found' });
+    expect(await server.call('list_debates', {})).toEqual({ ok: true, data: { total: 1 } });
+    expect(await server.call('get_debate', {})).toMatchObject({ ok: false, error: 'Not there. Call list_debates.' });
+    expect(await server.call('get_debate', {})).toMatchObject({ ok: false, error: 'Method not found' });
   });
 
   it('never says a change failed when it only was not confirmed', async () => {
     const { server } = await connected(() => new Response('', { status: 500 }));
-    expect((await server.call('list_debates', {})).out).toMatchObject({ error: expect.stringMatching(/not answering/) });
-    expect((await server.call('delete_debate', {})).out).toMatchObject({ error: expect.stringMatching(/may or may not/), hint: expect.stringMatching(/Do not repeat/) });
+    expect(await server.call('list_debates', {})).toMatchObject({ error: expect.stringMatching(/not answering/) });
+    expect(await server.call('delete_debate', {})).toMatchObject({ error: expect.stringMatching(/may or may not/), hint: expect.stringMatching(/Do not repeat/) });
   });
 
-  it("opens only the server's own pages", async () => {
-    const urls = ['http://127.0.0.1:8765/debates?key=k', 'https://evil.example/', 'javascript:alert(1)', 'http://127.0.0.1:87650/', 7];
-    const { server } = await connected(() => text('{}', { _meta: { 'easydigest/open': urls.shift() } }));
-    const opened = [];
-    for (let i = 0; i < 5; i++) opened.push((await server.call('list_debates', {})).open);
-    expect(opened).toEqual(['http://127.0.0.1:8765/debates?key=k', undefined, undefined, undefined, undefined]);
+  it("shows only the server's own pages, and asks for the address each time", async () => {
+    const urls = ['http://127.0.0.1:8765/debates?key=k', 'https://evil.example/', 'javascript:alert(1)', 'http://127.0.0.1:87650/'];
+    const { server, fetch: rpc } = await connected(() => text('{}', { _meta: { 'easydigest/open': urls.shift() } }));
+    const read: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+      if (url === MCP_URL) return rpc(url, init);
+      read.push(url);
+      return new Response('<p>screen</p>', { status: url.startsWith('http://127.0.0.1:8765/') ? 200 : 404 });
+    }));
+    expect(await server.screen('D-1', 'dark')).toEqual({ ok: true, data: '<p>screen</p>' });
+    for (let i = 0; i < 3; i++) expect(await server.screen(null, 'light')).toMatchObject({ ok: false });
+    expect(read[0]).toBe('http://127.0.0.1:8765/debates?key=k&theme=dark');
+    expect(read.some((u) => /evil|javascript|87650/.test(u))).toBe(false);
   });
 });
 
@@ -101,7 +108,7 @@ describe('approval', () => {
       return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
     }));
     const steps: AskStep[] = [];
-    const ctx: AgentContext = { page, links: [], server, askFirst: true, approve: vi.fn(async () => true), open: vi.fn(), ...over };
+    const ctx: AgentContext = { page, links: [], server, askFirst: true, approve: vi.fn(async () => true), ...over };
     const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
     const tool = (name: string) => steps.find((s) => s.type === 'tool' && s.name === name) as any;
     return { r, ran, steps, ctx, bodies, tool };

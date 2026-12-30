@@ -22,6 +22,7 @@ await build({
     __ANTHROPIC_API_KEY__: '""',
     __MCP_TOKENS__: '{"full":"","read":""}',
     __TEST_BUILD__: 'false',
+    __MCP_PORT__: process.env.EASYDIGEST_PORT || '8765',
   },
   logLevel: 'warning',
 });

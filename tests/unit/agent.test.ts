@@ -21,7 +21,6 @@ const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
   server: { problem: 'not running' },
   askFirst: true,
   approve: async () => true,
-  open: () => {},
   ...over,
 });
 

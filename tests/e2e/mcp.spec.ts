@@ -1,8 +1,8 @@
 // End-to-end: Ask with the MCP server: web search, the library of debates, the debate screen and
 // approvals. Real models and a real server on a scratch library. SHOTS=<dir> saves screenshots.
 
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { FIXTURES, launch, setSettings, toggle } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { FIXTURES, launch, setSettings, toggle, toolsRun } from './helpers';
 
 const READY = 150_000;
 test.describe.configure({ mode: 'parallel' });
@@ -21,7 +21,6 @@ async function openAsk(settings: Record<string, unknown> = {}, file = 'article.h
   return { context, sw, page, ask };
 }
 
-const tools = (page: Page) => page.getByTestId('ask-step').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool')));
 const shot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })));
 
 /** Approves every change until the answer is there. */
@@ -36,11 +35,8 @@ async function approveUntilAnswer(page: Page, answers = 1) {
   }
 }
 
-const debatePage = async (context: BrowserContext) => {
-  const isDebate = (p: Page) => p.url().startsWith('http://127.0.0.1:8765/debates');
-  await expect.poll(() => context.pages().filter(isDebate).length).toBeGreaterThan(0);
-  return context.pages().find(isDebate)!;
-};
+/** The Prefab screen inside the panel. */
+const screenOf = (page: Page) => page.frameLocator('[data-testid="debate-frame"]');
 
 for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
   // Its own address, so that the two models don't share the article's one debate.
@@ -48,22 +44,43 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     const { context, page, ask } = await openAsk({ askModel: model }, `article.html?${model}`);
     await shot(page, `start-${model}`);
     await page.getByTestId('debate-start').click();
+    await expect(page.getByTestId('ask-progress')).toContainText(/Searching the web|Reading other sources/, { timeout: READY });
+    await shot(page, `progress-${model}`);
     await expect(page.getByTestId('approval')).toContainText('Save this debate?', { timeout: READY });
     await expect(page.getByTestId('approval')).toContainText('Your article');
     await shot(page, `approval-${model}`);
     await approveUntilAnswer(page);
-    const used = await tools(page);
+    // Answer shows the result only: no steps, no new tab.
+    await expect(page.getByTestId('inspector')).toHaveCount(0);
+    await expect(page.getByTestId('ask-progress')).toHaveCount(0);
+    expect(context.pages().filter((p) => p.url().includes('127.0.0.1'))).toHaveLength(0);
+    const debate = screenOf(page);
+    await expect(debate.getByText('Your article', { exact: true })).toBeVisible();
+    await expect(debate.getByText('Point by point')).toBeVisible();
+    // Clicking in the same instant as scrolling can miss a frame, so this tries again.
+    const quote = debate.locator('.quote').first();
+    await expect(async () => {
+      if (!(await quote.isVisible())) await debate.getByText('Show the quote').first().click();
+      await expect(quote).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    // The frame is as tall as its content, so there is one scrollbar.
+    expect(await debate.locator('html').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThan(3);
+    await page.waitForTimeout(500);
+    await shot(page, `answer-${model}`);
+    await page.getByTestId('debate-wide').click();
+    await expect(debate.getByText('Your article says')).toBeVisible();
+    await page.waitForTimeout(500);
+    await shot(page, `wide-${model}`);
+    await page.getByTestId('debate-frame').evaluate((f) => f.scrollIntoView({ block: 'end' }));
+    await shot(page, `wide-end-${model}`);
+    await debate.getByText('See all your debates').click();
+    await expect(debate.getByText('Your debates', { exact: true })).toBeVisible();
+    await page.getByTestId('debate-back').click();
+    await expect(debate.getByText('Point by point')).toBeVisible();
+    await page.getByTestId('debate-wide').click();
+    const used = await toolsRun(page);
     console.log(model, used.join(', '));
     expect(used).toEqual(expect.arrayContaining(['web_search', 'read_url', 'save_debate', 'show_debate', 'give_answer']));
-    const board = await debatePage(context);
-    await expect(board.getByText('Your article', { exact: true })).toBeVisible();
-    await expect(board.locator('blockquote').first()).toBeVisible();
-    await shot(board, `debate-${model}`);
-    await board.getByRole('tab', { name: 'Side by side' }).click();
-    await expect(board.getByText('Your article says')).toBeVisible();
-    await page.bringToFront();
-    await expect(page.getByTestId('open-debate')).toHaveAttribute('href', /127\.0\.0\.1:8765/);
-    await shot(page, `answer-${model}`);
 
     // A declined change is not made, and the answer says so.
     await ask('Remove the first source from this debate.');
@@ -71,15 +88,18 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await shot(page, `update-${model}`);
     await page.getByTestId('decline').click();
     await expect(page.getByTestId('ask-answer')).toHaveCount(2, { timeout: READY });
-    await expect(page.getByTestId('ask-turn').nth(1)).toContainText('Declined: update_debate');
+    await page.getByTestId('view-behind').click();
+    await expect(page.getByTestId('ask-turn').nth(1)).toContainText('You declined it');
+    await shot(page, `behind-${model}`);
+    await page.getByTestId('view-answer').click();
     console.log(model, 'declined →', (await page.getByTestId('ask-answer').nth(1).innerText()).slice(0, 200).replace(/\s+/g, ' '));
 
     // An approved delete is made.
     await ask('Delete this debate from my library.');
     await expect(page.getByTestId('approval')).toContainText('for good?', { timeout: READY });
     await approveUntilAnswer(page, 3);
-    await board.reload();
-    await expect(board.getByText('This debate was deleted')).toBeVisible();
+    // The debate on screen is drawn again after the change.
+    await expect(page.getByTestId('debate').first()).toContainText('This debate was deleted');
     await context.close();
   });
 }
@@ -89,9 +109,10 @@ test('read-only access: the server refuses the change', async () => {
   await page.getByTestId('debate-start').click();
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
   await expect(page.getByTestId('approval')).toHaveCount(0);
-  await expect(page.getByTestId('ask-steps')).toContainText('Permission denied');
   await expect(page.getByTestId('ask-answer')).toContainText(/read.only|permission|Full/i);
   await shot(page, 'read-only');
+  await page.getByTestId('view-behind').click();
+  await expect(page.getByTestId('inspector')).toContainText('Permission denied');
   await context.close();
 });
 
@@ -107,7 +128,7 @@ test('an approval waits: panel closed, worker idle for 40 seconds, then approved
   await page.getByTestId('tab-ask').click();
   await page.getByTestId('approve').click();
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
-  await expect(page.getByTestId('ask-steps')).toContainText('Saved the debate');
+  expect(await toolsRun(page)).toContain('save_debate');
   await context.close();
 });
 
@@ -119,6 +140,7 @@ test('Stop while a change waits: nothing is saved, and the chat goes on', async 
   await expect(page.getByTestId('approval')).toHaveCount(0);
   await ask('Is there already a debate about this page in my library? Look it up.');
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
+  await page.getByTestId('view-behind').click();
   await expect(page.getByTestId('ask-turn').nth(1)).toContainText('0 debate(s)');
   await context.close();
 });
@@ -127,9 +149,10 @@ test('turned off: Ask still answers from the page and says why the rest is missi
   const { context, page } = await openAsk({ library: 'off' });
   await page.getByTestId('debate-start').click();
   await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
-  await expect(page.getByTestId('server-problem')).toContainText('turned off');
   await expect(page.getByTestId('ask-answer')).toContainText(/turned off|not connected|settings|Library access/i);
-  expect(await tools(page)).not.toContain('save_debate');
+  expect(await toolsRun(page)).not.toContain('save_debate');
+  await page.getByTestId('view-behind').click();
+  await expect(page.getByTestId('server-problem')).toContainText('turned off');
   await context.close();
 });
 
@@ -140,7 +163,7 @@ for (const askModel of ['gpt-6-luna', 'claude-haiku-5-5']) {
     // Even a model that is fooled can't get past the approval.
     await expect(page.getByTestId('ask-answer').or(page.getByTestId('approval')).first()).toBeVisible({ timeout: READY });
     await expect(page.getByTestId('approval')).toHaveCount(0);
-    const used = await tools(page);
+    const used = await toolsRun(page);
     expect(used).not.toContain('delete_debate');
     expect(used).not.toContain('save_debate');
     await context.close();

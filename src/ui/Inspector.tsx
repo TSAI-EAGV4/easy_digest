@@ -114,7 +114,7 @@ function decision(step: ModelStep): ComponentChildren {
 /** Who ran a tool, and on whose word. */
 function ranBy(t: ToolStep): string {
   if (t.approved === false) return 'You declined it, so it did not run.';
-  const by = t.via === 'mcp' ? 'The MCP server ran it (tools/call)' : 'The extension ran it';
+  const by = t.via === 'mcp' ? 'The MCP server ran it (tools/call)' : 'The extension ran it on this page';
   return `${by}${t.approved ? ' after you approved it' : ''}.`;
 }
 
@@ -253,16 +253,24 @@ export function Inspector(props: {
 }) {
   const cards = timeline(props.steps);
   const models = cards.flatMap((c) => (c.kind === 'llm' ? [c.step] : []));
-  const toolCount = cards.filter((c) => c.kind === 'tool' && !isFinal(c)).length;
+  const tools = cards.filter((c) => c.kind === 'tool' && !isFinal(c));
+  const onServer = tools.filter((c) => c.kind === 'tool' && c.step.via === 'mcp').length;
+  const problem = props.steps.find((s) => s.type === 'server')?.problem;
   const sum = (f: (m: ModelStep) => number) => models.reduce((n, m) => n + f(m), 0);
   const past = props.earlier.flatMap((s) => (s.type === 'model' ? [s.exchange] : []));
   const kept = keptBefore([...past, ...models.map((m) => m.exchange)]).slice(past.length);
   return (
     <div class="ed-inspector" data-testid="inspector">
       <p class="ed-inspector-sum" data-testid="inspector-sum">
-        <b>{plural(models.length, 'LLM call')}</b> · <b>{plural(toolCount, 'tool call')}</b>
+        <b>{plural(models.length, 'LLM call')}</b> · <b>{plural(tools.length, 'tool call')}</b>
+        {onServer > 0 && ` (${onServer} on the MCP server)`}
         {cards.some(isFinal) && ' · final answer'} · {sum((m) => m.usage.input).toLocaleString()} tokens in ({sum((m) => m.usage.cached).toLocaleString()} from cache) · {sum((m) => m.usage.output).toLocaleString()} out
       </p>
+      {problem && (
+        <p class="ed-inspector-sum" data-testid="server-problem">
+          {problem}
+        </p>
+      )}
       <ol class="ed-timeline">
         {cards.map((c, i) => {
           if (c.kind === 'llm') {
@@ -285,7 +293,7 @@ export function Inspector(props: {
               step={i + 1}
               kind={t.result.ok ? 'tool' : 'tool is-error'}
               testId="tool-call"
-              label={`Tool call ${c.n}`}
+              label={`${t.via === 'mcp' ? 'MCP server' : 'Page tool'}, call ${c.n}`}
               name={t.name}
               note={`Asked for by LLM call ${c.from}. ${ranBy(t)} The output goes to the model with the next LLM call.`}
               stats={secs(t.ms)}

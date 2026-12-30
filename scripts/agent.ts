@@ -204,15 +204,13 @@ async function main() {
         server,
         askFirst: !ex.readOnly,
         approve: async () => ex.approve === true,
-        open: () => {},
       };
       const steps: AskStep[] = [];
       console.log(`\n[${model}] example ${n}: ${ex.question}`);
       const t0 = Date.now();
       const r = await runAgent({ question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
         if (s.type === 'thinking') return;
-        // The debate screen's address only works while that server runs.
-        steps.push(s.type === 'tool' && s.open ? { ...s, open: s.open.split('?')[0] } : s);
+        steps.push(s);
         if (s.type === 'tool') console.log(`  ${s.result.ok ? '✓' : '✗'} ${s.name} ${short(s.args, 100)}`);
       });
       const ms = Date.now() - t0;

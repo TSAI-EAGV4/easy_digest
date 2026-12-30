@@ -47,3 +47,11 @@ export async function apiCalls(sw: Worker): Promise<number> {
 export async function setSettings(sw: Worker, patch: Record<string, unknown>) {
   await sw.evaluate((p) => (globalThis as any).easyDigestSaveSettings(p), patch);
 }
+
+/** The tools the agent used, in order, as Behind the scenes shows them. Ends on the Answer view. */
+export async function toolsRun(page: Page): Promise<string[]> {
+  await page.getByTestId('view-behind').click();
+  const names = await page.locator('[data-testid="tool-call"], [data-testid="final-answer"]').locator('header code').allInnerTexts();
+  await page.getByTestId('view-answer').click();
+  return names;
+}

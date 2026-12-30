@@ -29,7 +29,9 @@ export type Request =
   | { type: 'readLocalPdf' }
   /** The Ask chat of a page in the sender's tab, kept until the tab closes. */
   | { type: 'loadChat'; url: string }
-  | { type: 'saveChat'; url: string; chat: SavedChat };
+  | { type: 'saveChat'; url: string; chat: SavedChat }
+  /** The screen of one debate (or of all, without an id), as an HTML page. */
+  | { type: 'debateScreen'; id: string | null; theme: 'light' | 'dark' };
 
 export interface SettingsView {
   settings: Settings;
@@ -47,6 +49,7 @@ export interface ResponseMap {
   readLocalPdf: Result<string>;
   loadChat: SavedChat | null;
   saveChat: { ok: true };
+  debateScreen: Result<string>;
 }
 
 /**

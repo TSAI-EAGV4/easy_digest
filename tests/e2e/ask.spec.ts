@@ -2,7 +2,7 @@
 // Select text in the digest → popover → Ask tab shows the reasoning chain and the answer.
 
 import { expect, test } from '@playwright/test';
-import { FIXTURES, launch, overlay, toggle } from './helpers';
+import { FIXTURES, launch, overlay, toggle, toolsRun } from './helpers';
 
 const READY = 120_000;
 
@@ -45,14 +45,10 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   await expect(turn.getByTestId('ask-error')).toHaveCount(0);
 
   // At least one page tool ran, and give_answer ended the loop.
-  const tools = await turn.getByTestId('ask-step').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool')));
+  const tools = await toolsRun(page);
   console.log('tools:', tools.join(', '));
   expect(tools).toContain('search_page');
   expect(tools[tools.length - 1]).toBe('give_answer');
-
-  // A step expands to show its JSON arguments and result.
-  await turn.getByTestId('ask-step').first().locator('summary').click();
-  await expect(turn.locator('.ed-step-io pre').first()).toContainText('"query"');
 
   // A typed follow-up keeps the chat (the history goes with it).
   await page.getByTestId('ask-input').fill('Summarize that in one sentence.');

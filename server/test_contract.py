@@ -349,7 +349,7 @@ def test_the_model_gets_one_line_and_the_person_gets_the_screen():
 
 def test_the_page_needs_the_current_link(web_app, store):
     empty = web_app.get(main.view_url())
-    assert empty.status_code == 200 and "No debates yet" in empty.text  # an empty library is fine
+    assert empty.status_code == 200 and "Nothing saved yet" in empty.text  # an empty library is fine
     assert empty.headers["referrer-policy"] == "no-referrer"
     for bad in ("/debates", "/debates?key=old", "/debates?key=é"):
         r = web_app.get(bad)
@@ -358,6 +358,22 @@ def test_the_page_needs_the_current_link(web_app, store):
     assert "Hybrid work had no effect" in web_app.get(main.view_url("D-1")).text
     store.delete("D-1")
     assert web_app.get(main.view_url("D-1")).status_code == 404
+
+
+def test_the_screen_sets_the_article_next_to_the_replies(web_app, store):
+    store.add(NewDebate(**debate(page_side="for", sources=[source(name="Stanford", side="against")])))
+    html = web_app.get(main.view_url("D-1") + "&theme=dark").text
+    for words in ("Your article says", "Others reply", "Stanford", "Show the quote", '"No"', '"Yes"', "They disagree about"):
+        assert words in html
+
+
+def test_a_debate_saved_before_sources_had_a_name_still_opens(store):
+    ok("save_debate", **debate())
+    raw = json.loads(store.path.read_text())
+    for s in raw["debates"][0]["sources"]:
+        s.pop("name", None)
+    store.path.write_text(json.dumps(raw))
+    assert store.get("D-1").sources[0].name  # the site's name
 
 
 def test_text_from_the_web_cannot_run_on_the_screen():

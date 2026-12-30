@@ -76,6 +76,8 @@ const common = {
   logLevel: 'info',
   define: {
     __TEST_BUILD__: JSON.stringify(isTest),
+    // The tests run their own server, so they never meet the one you are using.
+    __MCP_PORT__: isTest ? '8766' : '8765',
     __DEFAULT_MODEL__: JSON.stringify(model),
   },
 };

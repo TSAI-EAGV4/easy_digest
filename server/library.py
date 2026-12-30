@@ -14,9 +14,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 Side = Literal["for", "against", "mixed"]
 SIDES: tuple[Side, ...] = ("for", "mixed", "against")
@@ -28,6 +29,10 @@ def _web_url(url: str) -> str:
     if not url.lower().startswith(("http://", "https://")) or any(c.isspace() for c in url):
         raise ValueError("must be a full URL that starts with https:// or http://")
     return url
+
+
+def site(url: str) -> str:
+    return (urlsplit(url).hostname or "local file").removeprefix("www.")
 
 
 def _text(low: int, high: int):
@@ -52,18 +57,25 @@ class Reply(Strict):
 
     argument: Annotated[int, Field(ge=1, le=5, description="Number of the article's argument, starting at 1.")]
     stance: Stance
-    reason: Annotated[Point, Field(description="Why, in one or two plain sentences.")]
+    reason: Annotated[Point, Field(description="Why, in one everyday sentence of at most 20 words.")]
     quote: Annotated[str, _text(15, 400), Field(description="A short passage copied exactly from the source's text as read_url returned it. The server checks it.")]
 
 
 class Source(Strict):
     """Another voice in the debate."""
 
+    name: Annotated[str, _text(1, 60), Field(description='Who is speaking, in 1-4 words: the author or publication, e.g. "Kent Beck" or "Harvard Business Review".')]
     title: Title
     url: Annotated[WebUrl, Field(description="A page you read with read_url.")]
-    side: Annotated[Side, Field(description="This source's answer to the question.")]
-    position: Annotated[Point, Field(description="Its view in one or two sentences.")]
+    side: Annotated[Side, Field(description="This source's answer to the question: for (yes), against (no) or mixed (it depends).")]
+    position: Annotated[Point, Field(description="Why it answers that, in one everyday sentence of at most 20 words.")]
     replies: Annotated[list[Reply], Field(min_length=1, max_length=5, description="Only the arguments this source really speaks to.")]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _name(cls, data: Any) -> Any:
+        """Debates saved before sources had a name get the name of the site."""
+        return {"name": site(str(data.get("url", "")))[:60], **data} if isinstance(data, dict) else data
 
 
 class NewDebate(Strict):

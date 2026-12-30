@@ -239,4 +239,4 @@ export type AskStep =
       /** Set when the call failed. */
       error?: string;
     }
-  | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number; via: 'extension' | 'mcp'; /** What the user decided, if they were asked. */ approved?: boolean; /** A page of the server that was opened for the user. */ open?: string };
+  | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number; via: 'extension' | 'mcp'; /** What the user decided, if they were asked. */ approved?: boolean; };

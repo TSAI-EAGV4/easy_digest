@@ -8,6 +8,7 @@ export type ApprovalStep = Extract<AskStep, { type: 'approval' }>;
 
 interface SourceLike {
   title: string;
+  name?: string;
   url: string;
   side: string;
   position: string;
@@ -18,8 +19,8 @@ export function pendingApproval(steps: AskStep[]): ApprovalStep | undefined {
   return steps.find((s): s is ApprovalStep => s.type === 'approval' && s.approved === undefined);
 }
 
-const SIDES: Record<string, string> = { for: 'For', against: 'Against', mixed: 'It depends' };
-const TEXTS: Record<string, string> = { common_ground: 'What they agree on', still_disputed: 'Still disputed', left_out: 'What the article leaves out' };
+const SIDES: Record<string, string> = { for: 'Yes', against: 'No', mixed: 'It depends' };
+const TEXTS: Record<string, string> = { common_ground: 'They agree that', still_disputed: 'They disagree about', left_out: "Your article doesn't mention" };
 const host = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url);
 const plural = (n: number) => `${n} source${n === 1 ? '' : 's'}`;
 
@@ -37,9 +38,8 @@ const Voices = ({ sources }: { sources: SourceLike[] }) => (
     {sources.map((s) => (
       <Voice key={s.url} side={s.side} position={s.position}>
         <a href={s.url} target="_blank" rel="noopener noreferrer">
-          {s.title}
-        </a>{' '}
-        ({host(s.url)})
+          {s.name ?? host(s.url)}
+        </a>
       </Voice>
     ))}
   </>

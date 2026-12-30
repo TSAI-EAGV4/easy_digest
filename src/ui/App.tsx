@@ -599,6 +599,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
   }
 
   function commitWidth(w: number) {
+    setWidthBefore(null);
     setPanelWidth(w);
     host.savePanelWidth(w);
   }
@@ -606,6 +607,13 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
   function resetWidth() {
     if (panelRef.current) panelRef.current.style.width = '';
     commitWidth(0);
+  }
+
+  /** A wide panel for a debate, and back. Not remembered as the user's own width. */
+  const [widthBefore, setWidthBefore] = useState<number | null>(null);
+  function toggleWide() {
+    setWidthBefore(widthBefore === null ? panelWidth : null);
+    setPanelWidth(widthBefore ?? clampWidth(window.innerWidth * 0.6));
   }
 
   function onResizeKey(e: KeyboardEvent) {
@@ -890,6 +898,9 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
             onSelectionDone={() => setSelection('')}
             visible={view === 'ask' && !peek}
             onModelChange={changeAskModel}
+            theme={theme}
+            wide={widthBefore !== null}
+            onWide={toggleWide}
             copy={async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard")}
           />
         </div>

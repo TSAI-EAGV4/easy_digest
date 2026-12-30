@@ -1,11 +1,12 @@
 // A small MCP client (protocol version 2026-07-28) for EasyDigest's own server in server/.
 // Every request is one HTTP POST with a JSON-RPC message and a token; there is no session.
 
-import type { LibraryAccess } from '../shared/types';
+import type { LibraryAccess, Result } from '../shared/types';
+import { fail } from './llm/harness';
 import type { ToolSpec } from './llm/types';
 import type { ToolOutput } from './tools';
 
-export const MCP_URL = 'http://127.0.0.1:8765/mcp';
+export const MCP_URL = `http://127.0.0.1:${__MCP_PORT__}/mcp`;
 /** For this client only: the model never sees it. */
 const PREVIEW = 'preview_change';
 const VERSION = '2026-07-28';
@@ -20,10 +21,11 @@ export interface ServerTool extends ToolSpec {
 
 export interface Server {
   tools: ServerTool[];
-  /** `open`: a page of the server to show to the user. */
-  call(name: string, args: unknown): Promise<{ out: ToolOutput; open?: string }>;
+  call(name: string, args: unknown): Promise<ToolOutput>;
   /** Checks a change completely without making it. The data is `{before}`: the debate as it is now. */
   preview(name: string, args: unknown): Promise<ToolOutput>;
+  /** The Prefab screen of one debate, or of all of them, as an HTML page. */
+  screen(id: string | null, theme: 'light' | 'dark'): Promise<Result<string>>;
 }
 
 /** Not connected: why, and what the user can do about it. */
@@ -93,12 +95,25 @@ export async function connect(access: LibraryAccess, tokens: { full: string; rea
   }
   return {
     tools: tools.filter((t) => t.name !== PREVIEW),
-    call: (name, args) => call(token, tools.find((t) => t.name === name)!, args),
+    call: async (name, args) => (await call(token, tools.find((t) => t.name === name)!, args)).out,
     preview: async (tool, args) => (await call(token, { name: PREVIEW, description: '', schema: {}, readOnly: true }, { tool, arguments: args })).out,
+    screen: async (id, theme) => {
+      // Asking again each time keeps old chats working: the page's address changes when the server restarts.
+      const { out, page } = await call(token, { name: 'show_debate', description: '', schema: {}, readOnly: true }, id ? { debate_id: id } : {});
+      if (!out.ok) return fail('server', id && out.error.includes('no debate') ? 'This debate was deleted.' : out.error);
+      try {
+        if (!page) return fail('server', 'The EasyDigest server sent no screen.');
+        const res = await fetch(`${page}&theme=${theme}`, { signal: AbortSignal.timeout(CALL_MS) });
+        if (res.ok) return { ok: true, data: await res.text() };
+      } catch {
+        // same advice
+      }
+      return fail('server', NOT_RUNNING);
+    },
   };
 }
 
-async function call(token: string, tool: ServerTool, args: unknown): Promise<{ out: ToolOutput; open?: string }> {
+async function call(token: string, tool: ServerTool, args: unknown): Promise<{ out: ToolOutput; /** The address of the Prefab screen. */ page?: string }> {
   const bad = (error: string, hint: string) => ({ out: { ok: false as const, error, hint } });
   let reply;
   try {
@@ -114,8 +129,8 @@ async function call(token: string, tool: ServerTool, args: unknown): Promise<{ o
   if (!result) return bad(error?.message ?? 'The server sent no result.', 'Try a different call, or answer with what you have.');
   const text = (result.content ?? []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n');
   if (result.isError) return bad(text || `${tool.name} failed.`, 'Follow the advice in the error.');
-  const open = result._meta?.['easydigest/open'];
-  return { out: { ok: true, data: parse(text) }, ...(isOwnPage(open) ? { open } : {}) };
+  const page = result._meta?.['easydigest/open'];
+  return { out: { ok: true, data: parse(text) }, ...(isOwnPage(page) ? { page } : {}) };
 }
 
 function parse(text: string): unknown {
@@ -126,7 +141,7 @@ function parse(text: string): unknown {
   }
 }
 
-/** Only the server's own pages are ever opened. */
+/** Only the server's own pages are ever shown. */
 function isOwnPage(url: unknown): url is string {
   return typeof url === 'string' && URL.canParse(url) && new URL(url).origin === new URL(MCP_URL).origin;
 }

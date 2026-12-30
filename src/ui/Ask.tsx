@@ -1,10 +1,12 @@
-// The Ask tab: a chat with the research agent about the page. Each answer shows the
-// agent's reasoning chain (every model step, tool call and tool result) above it.
+// The Ask tab: a chat with the research agent about the page. "Answer" shows only what the user
+// needs: the answer, the debate and changes to approve. "Behind the scenes" shows every step.
 
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import { Approval, pendingApproval } from './Approval';
 import type { AskState, Chat, Turn } from './chat';
+import { Debate } from './Debate';
 import { IconClose } from './icons';
 import { Inspector } from './Inspector';
 
@@ -15,19 +17,20 @@ export interface Incoming {
   selected: string;
 }
 
-const TOOL_LABELS: Record<string, string> = {
-  read_page: 'Read the page',
-  search_page: 'Searched the page',
-  list_page_links: 'Listed page links',
-  web_search: 'Searched the web',
-  read_url: 'Read a web page',
-  save_debate: 'Saved the debate',
-  list_debates: 'Looked in the library',
-  get_debate: 'Read a saved debate',
-  update_debate: 'Changed the debate',
-  delete_debate: 'Deleted the debate',
-  show_debate: 'Opened the debate',
-  give_answer: 'Wrote the answer',
+/** What the agent is doing while a tool runs. */
+const DOING: Record<string, string> = {
+  read_page: 'Reading this page',
+  search_page: 'Searching this page',
+  list_page_links: "Looking at this page's links",
+  web_search: 'Searching the web',
+  read_url: 'Reading other sources',
+  save_debate: 'Checking the quotes',
+  list_debates: 'Looking in your library',
+  get_debate: 'Looking in your library',
+  update_debate: 'Checking the change',
+  delete_debate: 'Checking the change',
+  show_debate: 'Opening the debate',
+  give_answer: 'Writing the answer',
 };
 
 const SUGGESTIONS = [
@@ -102,73 +105,22 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-function Steps({ turn }: { turn: Turn }) {
-  const tools = turn.steps.filter((s) => s.type === 'tool') as Array<Extract<AskStep, { type: 'tool' }>>;
-  const models = turn.steps.filter((s) => s.type === 'model') as Array<Extract<AskStep, { type: 'model' }>>;
-  const last = turn.steps[turn.steps.length - 1]?.type;
-  const thinking = turn.running && last !== 'model' && !pendingApproval(turn.steps);
+/** One line about what is happening now. The steps themselves are behind the scenes. */
+function Progress({ steps }: { steps: AskStep[] }) {
+  const model = steps.findLast((s) => s.type === 'model');
+  const now = model?.calls.find((c) => !steps.some((s) => s.type === 'tool' && s.id === c.id));
   return (
-    <details class="ed-steps" open data-testid="ask-steps">
-      <summary>
-        {turn.running ? <span class="ed-spinner" /> : null}
-        Reasoning · {models.length} model step{models.length === 1 ? '' : 's'}, {tools.length} tool call{tools.length === 1 ? '' : 's'}
-        {turn.seconds !== undefined && ` · ${turn.seconds.toFixed(1)} s`}
-      </summary>
-      <ol>
-        {turn.steps.map((s, i) => {
-          if (s.type === 'model') {
-            return s.text ? (
-              <li key={i} class="ed-step is-note">
-                <span class="ed-step-dot" />
-                <span>{s.text}</span>
-              </li>
-            ) : null;
-          }
-          if (s.type === 'server' && s.problem) {
-            return (
-              <li key={i} class="ed-step is-note" data-testid="server-problem">
-                <span class="ed-step-dot" />
-                <span>{s.problem}</span>
-              </li>
-            );
-          }
-          if (s.type !== 'tool') return null;
-          return (
-            <li key={i} class={`ed-step${s.result.ok ? '' : ' is-error'}`} data-testid="ask-step" data-tool={s.name}>
-              <details>
-                <summary>
-                  <span class="ed-step-dot" />
-                  <span class="ed-step-name">{s.result.ok ? (TOOL_LABELS[s.name] ?? s.name) : s.approved === false ? `Declined: ${s.name}` : s.via === 'mcp' ? `Failed: ${s.name}` : (TOOL_LABELS[s.name] ?? s.name)}</span>
-                  <code class="ed-step-arg">{argSummary(s.name, s.args)}</code>
-                  <span class="ed-step-result">{resultSummary(s)}</span>
-                </summary>
-                <div class="ed-step-io">
-                  <div>
-                    <b>{s.name}</b> arguments ({s.via === 'mcp' ? 'run by the MCP server' : 'run by the extension'}
-                    {s.approved === true && ', approved by you'})
-                  </div>
-                  <pre>{JSON.stringify(s.args, null, 2)}</pre>
-                  <div>Result ({s.ms} ms)</div>
-                  <pre>{JSON.stringify(s.result, null, 2)}</pre>
-                </div>
-              </details>
-              {s.open && (
-                <a class="ed-chip ed-step-open" href={s.open} target="_blank" rel="noopener" data-testid="open-debate">
-                  Open the debate
-                </a>
-              )}
-            </li>
-          );
-        })}
-        {thinking && (
-          <li class="ed-step is-note">
-            <span class="ed-step-dot" />
-            <span>Thinking…</span>
-          </li>
-        )}
-      </ol>
-    </details>
+    <p class="ed-progress" role="status" data-testid="ask-progress">
+      <span class="ed-spinner" />
+      {(now && DOING[now.name]) ?? 'Thinking'}…
+    </p>
   );
+}
+
+/** The debate a turn put on screen: its id, null for the list of all, undefined for none. */
+function shownDebate(t: Turn): string | null | undefined {
+  const s = t.steps.findLast((s) => s.type === 'tool' && s.name === 'show_debate' && s.result.ok);
+  return s?.type === 'tool' ? ((s.args as { debate_id?: string }).debate_id ?? null) : undefined;
 }
 
 /** One click to see what other sources say. */
@@ -177,7 +129,7 @@ function DebateStarter({ disabled, onStart }: { disabled: boolean; onStart: (que
   return (
     <div class="ed-debate" data-testid="debate-starter">
       <h3>See the other side</h3>
-      <p>Find other sources on this topic and compare their arguments with this page.</p>
+      <p>See what other sources say about this topic, next to what this page says.</p>
       <div class="ed-debate-row">
         <div class="ed-segment" role="group" aria-label="Number of sources">
           {[3, 5].map((n) => (
@@ -194,7 +146,8 @@ function DebateStarter({ disabled, onStart }: { disabled: boolean; onStart: (que
   );
 }
 
-function Answer({ answer, onAsk }: { answer: AskAnswer; onAsk: (q: string) => void }) {
+/** `children`: the debate, which lists its own sources. */
+function Answer({ answer, onAsk, children }: { answer: AskAnswer; onAsk: (q: string) => void; children?: ComponentChildren }) {
   return (
     <div class="ed-answer" data-testid="ask-answer">
       <h3>{answer.title}</h3>
@@ -204,7 +157,8 @@ function Answer({ answer, onAsk }: { answer: AskAnswer; onAsk: (q: string) => vo
           <RichText text={s.body} />
         </section>
       ))}
-      {(answer.sources.length > 0 || answer.from_page) && (
+      {children}
+      {!children && (answer.sources.length > 0 || answer.from_page) && (
         <div class="ed-sources">
           <span class="ed-sources-label">Sources</span>
           {answer.from_page && <span class="ed-chip is-static">This page</span>}
@@ -241,6 +195,10 @@ export function Ask(props: {
   visible: boolean;
   onModelChange: (model: string) => void;
   copy: (text: string) => void;
+  theme: 'light' | 'dark';
+  /** The panel is wide, so both sides of a debate fit next to each other. */
+  wide: boolean;
+  onWide: () => void;
 }) {
   const { state } = props;
   const [draft, setDraft] = useState('');
@@ -252,6 +210,10 @@ export function Ask(props: {
   const effortAt = ASK_EFFORTS.findIndex((e) => e.id === state.effort);
   const { older } = props.chat;
   const [showOlder, setShowOlder] = useState(false);
+  /** Only the newest debate is drawn; the one before it may show an older state. */
+  /** Counts the changes made, so the debate on screen is drawn again after each. */
+  const changes = state.turns.flatMap((t) => t.steps).filter((s) => s.type === 'tool' && s.approved && s.result.ok).length;
+  const debateTurn = state.turns.findLastIndex((t) => shownDebate(t) !== undefined);
 
   // A question from the selection popover is sent at once.
   useEffect(() => {
@@ -276,8 +238,15 @@ export function Ask(props: {
   // Follow new steps and answers, unless the user has scrolled up to read.
   const following = useRef(true);
   useEffect(() => {
-    if (following.current && props.visible) listRef.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    if (!following.current || !props.visible) return;
+    // A finished answer is read from its start.
+    listRef.current?.lastElementChild?.scrollIntoView({ block: running ? 'end' : 'start', behavior: 'smooth' });
   }, [state.turns, props.visible]);
+
+  // A new width moves everything: go back to the start of the debate.
+  useEffect(() => {
+    listRef.current?.querySelector('.ed-screen')?.scrollIntoView({ block: 'start' });
+  }, [props.wide]);
 
   // Switching view starts at the top of the latest question.
   useEffect(() => {
@@ -400,7 +369,12 @@ export function Ask(props: {
         </div>
         {behind && <span class="ed-ask-hint">Every request, response and tool run</span>}
         <span class="ed-spacer" />
-        {!behind && state.turns.length > 0 && (
+        {!behind && debateTurn >= 0 && (
+          <button class="ed-btn is-small" data-testid="debate-wide" aria-pressed={props.wide} onClick={props.onWide}>
+            {props.wide ? 'Narrow panel' : 'Side by side'}
+          </button>
+        )}
+        {!behind && state.turns.length > 0 && debateTurn < 0 && (
           <button class="ed-btn is-small" data-testid="debate-again" title={debatePrompt(3)} disabled={running || !props.page} onClick={() => ask(debatePrompt(3))}>
             Debate
           </button>
@@ -444,6 +418,7 @@ export function Ask(props: {
               {t.selected && <blockquote>{t.selected}</blockquote>}
               {t.question}
             </div>
+            {waiting && <Approval key={waiting.id} step={waiting} onDecide={(ok) => props.chat.decide(waiting.id, ok)} />}
             {behind ? (
               <Inspector
                 steps={t.steps}
@@ -456,10 +431,13 @@ export function Ask(props: {
                 onShowAnswer={() => setBehind(false)}
               />
             ) : (
-              (t.steps.length > 0 || t.running) && <Steps turn={t} />
+              t.running && !waiting && <Progress steps={t.steps} />
             )}
-            {waiting && <Approval key={waiting.id} step={waiting} onDecide={(ok) => props.chat.decide(waiting.id, ok)} />}
-            {t.answer && !behind && <Answer answer={t.answer} onAsk={(q) => ask(q)} />}
+            {t.answer && !behind && (
+              <Answer answer={t.answer} onAsk={(q) => ask(q)}>
+                {i === debateTurn && <Debate key={changes} id={shownDebate(t)!} theme={props.theme} />}
+              </Answer>
+            )}
             {t.error && (
               <div class="ed-ask-error" role="alert" data-testid="ask-error">
                 {t.error.message}

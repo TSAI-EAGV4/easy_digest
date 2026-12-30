@@ -21,6 +21,13 @@
   },
   "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
   "host_permissions": ["https://api.openai.com/*", "https://api.anthropic.com/*", "http://127.0.0.1:8765/*", "file:///*"],
+  "sandbox": { "pages": ["debate.html"] },
+  "content_security_policy": {
+    "sandbox": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+  },
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "cross_origin_opener_policy": { "value": "same-origin" },
+  "web_accessible_resources": [{ "resources": ["debate.html"], "matches": ["<all_urls>"] }],
   "options_page": "options.html",
   "commands": {
     "_execute_action": {

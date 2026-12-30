@@ -25,7 +25,7 @@ import {
 import { runAgent, type AgentContext } from './agent';
 import { forgetTab, loadChat, saveChat } from './chats';
 import { createMenu, onMenuClick } from './menu';
-import { stats } from './llm/harness';
+import { fail, stats } from './llm/harness';
 import { connect } from './mcp';
 import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
@@ -108,13 +108,6 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void)
 
 // ---------- Ask agent (port) ----------
 
-/** Shows a page of the MCP server next to the tab the question came from. */
-async function openPage(url: string, from?: chrome.tabs.Tab) {
-  await chrome.tabs
-    .create({ url, ...(from ? { openerTabId: from.id, windowId: from.windowId, index: from.index + 1 } : {}) })
-    .catch(() => chrome.tabs.create({ url }));
-}
-
 /** One question: run the agent loop, streaming each step. When the page lets go of the port, the loop stops. */
 function answerOnPort(port: chrome.runtime.Port) {
   const stopped = new AbortController();
@@ -150,7 +143,6 @@ function answerOnPort(port: chrome.runtime.Port) {
         server: await connect(settings.library, __MCP_TOKENS__),
         askFirst: settings.library === 'full',
         approve,
-        open: (url) => void openPage(url, port.sender?.tab),
         signal: stopped.signal,
       };
       const r = await runAgent(
@@ -211,6 +203,10 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
     case 'saveSettings':
       await saveSettings(msg.settings);
       return { ok: true };
+    case 'debateScreen': {
+      const server = await connect((await getSettings()).library, __MCP_TOKENS__);
+      return 'problem' in server ? fail('server', server.problem) : server.screen(msg.id, msg.theme);
+    }
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
     case 'openOptions':

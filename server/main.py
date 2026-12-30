@@ -32,7 +32,7 @@ import web
 from library import Debate, LibraryError, NewDebate, Note, PageUrl, Point, Question, Side, Source, Store, Title, WebUrl, check, preview
 
 HERE = Path(__file__).parent
-HOST, PORT = "127.0.0.1", 8765
+HOST, PORT = "127.0.0.1", int(os.environ.get("EASYDIGEST_PORT", 8765))  # the tests use another port
 READ, WRITE = "library:read", "library:write"
 
 load_dotenv(HERE.parent / ".env")
@@ -157,16 +157,16 @@ async def read_url(url: Annotated[WebUrl, Field(description="The full http(s) UR
 
 @mcp.tool(annotations=CHANGES)
 async def save_debate(
-    question: Annotated[Question, Field(description='The question the article and the sources answer differently, answerable with yes or no, e.g. "Does remote work make people more productive?"')],
+    question: Annotated[Question, Field(description='The question the article and the sources answer differently, answerable with yes or no. Short and in everyday words, e.g. "Does working from home get more done?"')],
     page_title: Annotated[Title, Field(description="Title of the article the user is reading.")],
     page_url: Annotated[PageUrl, Field(description="URL of that article.")],
-    page_side: Annotated[Side, Field(description="The article's answer to the question: for (yes), against (no) or mixed.")],
-    page_position: Annotated[Point, Field(description="The article's view in one or two sentences.")],
-    arguments: Annotated[list[Point], Field(min_length=1, max_length=5, description="The article's 2-4 main arguments, one sentence each.")],
+    page_side: Annotated[Side, Field(description="The article's answer to the question: for (yes), against (no) or mixed (it depends).")],
+    page_position: Annotated[Point, Field(description="Why it answers that, in one everyday sentence of at most 20 words.")],
+    arguments: Annotated[list[Point], Field(min_length=1, max_length=5, description="The article's 2-4 main arguments, each one everyday sentence of at most 20 words.")],
     sources: Annotated[list[Source], Field(min_length=1, max_length=8, description="The other sources, each read with read_url before.")],
-    common_ground: Annotated[Note, Field(description="What the article and the sources agree on.")],
-    still_disputed: Annotated[Note, Field(description="Where they really differ, and why. Say so if they mostly agree.")],
-    left_out: Annotated[Note, Field(description="What the sources bring up that the article doesn't mention.")],
+    common_ground: Annotated[Note, Field(description="What the article and the sources agree on, in one everyday sentence of at most 25 words.")],
+    still_disputed: Annotated[Note, Field(description="Where they really differ, in one everyday sentence of at most 25 words. Say so if they mostly agree.")],
+    left_out: Annotated[Note, Field(description="What the sources bring up that the article doesn't, in one everyday sentence of at most 25 words.")],
 ) -> dict:
     """Save a debate to the user's library: the article they are reading against other sources, argument by argument. One debate per article. Quotes that are not on the source's page are refused."""
     require_write()
@@ -237,9 +237,9 @@ def view_url(debate_id: str | None = None) -> str:
 
 @mcp.tool(annotations=READS, app=True)
 def show_debate(debate_id: Annotated[DebateId | None, Field(description="The debate to show. Leave out to show all saved debates.")] = None) -> ToolResult:
-    """Open an interactive screen for the user: who is for and against, every argument with the replies and quotes, and a side-by-side table. Save the debate first."""
+    """Show the user an interactive screen, right in the chat: what the article says next to what the others say, point by point, with quotes. Save the debate first."""
     app = screen.debate(store.get(debate_id), view_url) if debate_id else screen.overview(store.search(), view_url)
-    # The model gets this line. The person gets the screen: as MCP Apps content, and as a page the extension opens.
+    # The model gets this line. The person gets the screen: as MCP Apps content, and as a page the extension draws in its panel.
     return ToolResult(
         content=json.dumps({"shown_to_user": True, "showing": debate_id or "all debates"}),
         structured_content=app,
@@ -255,6 +255,7 @@ async def debates_page(request) -> HTMLResponse:
     """The same screen as a normal page, always with the library as it is now."""
     headers = {"cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY"}
     q = request.query_params
+    dark = q.get("theme") == "dark"
     if not secrets.compare_digest(q.get("key", "").encode(), view_key.encode()):
         return HTMLResponse(NOTICE.format("This link has expired", "Links stop working when the server restarts. Ask EasyDigest to show the debate again."), 403, headers)
     try:
@@ -265,9 +266,9 @@ async def debates_page(request) -> HTMLResponse:
         found = [d for d in found if d.id == wanted]
         if not found:
             return HTMLResponse(NOTICE.format("This debate was deleted", "Ask EasyDigest to show your other debates."), 404, headers)
-        app = screen.debate(found[0], view_url)
+        app = screen.debate(found[0], view_url, dark)
     else:
-        app = screen.overview(found, view_url)
+        app = screen.overview(found, view_url, dark)
     return HTMLResponse(app.html(renderer_mode="bundled"), headers=headers)
 
 
