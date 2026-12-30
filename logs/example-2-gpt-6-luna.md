@@ -3,8 +3,8 @@
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 5.5 s · model cost: $0.0002
-- Tools used: search_page, give_answer
+- Time: 4.6 s · model cost: $0.0006
+- Tools used: read_page, give_answer
 
 ## Reasoning chain
 
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (2.2 s)
+**Step 1 · model** (1.5 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3211 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3481 tokens read</summary>
 
 ```json
 {
@@ -36,27 +36,24 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 24 tokens out</summary>
+<details><summary>Response · 14 tokens out</summary>
 
 ```json
 {
   "type": "call",
-  "name": "search_page",
-  "content": {
-    "query": "curiosity",
-    "max_results": 4
-  }
+  "name": "read_page",
+  "content": {}
 }
 ```
 
 </details>
 
-- `search_page` (extension) {"query":"curiosity","max_results":4}
-  → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
+- `read_page` (extension) {}
+  → ok: {"page_title":"How to Do Great Work","text":"If you collected lists of techniques for doing great work in a lot of different fields, what would the intersection look like? I decided to find out by making it.\nPartly my goal was to create a guide that could be used by someone working in any field. Bu…
 
-**Step 2 · model** (3.4 s)
+**Step 2 · model** (3.1 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_08d21af… · 3548 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_07d31a7… · 6664 tokens read</summary>
 
 ```json
 {
@@ -65,50 +62,36 @@ The `.json` file next to this one has every request and response in full (`steps
     "ok": true,
     "data": {
       "page_title": "How to Do Great Work",
-      "matches": [
-        {
-          "passage": "There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.",
-          "where": "about 4% into the page"
-        },
-        {
-          "passage": "The three most powerful motives are curiosity, delight, and the desire to do something impressive. Sometimes they converge, and that combination is the most powerful of all.",
-          "where": "about 7% into the page"
-        },
-        {
-          "passage": "Curiosity and originality are closely related. Curiosity feeds originality by giving it new things to work on. But the relationship is closer than that. Curiosity is itself a kind of originality; it's roughly to questions what originality is to answers. And since questions at their best are a big component of answers, curiosity at its best is a creative force.",
-          "where": "about 41% into the page"
-        },
-        {
-          "passage": "But the most common type of overlooked problem is not explicitly unfashionable in the sense of being out of fashion. It just doesn't seem to matter as much as it actually does. How do you find these? By being self-indulgent — by letting your curiosity have its way, and tuning out, at least temporarily, the little voice in your head that says you …
+      "text": "If you collected lists of techniques for doing great work in a lot of different fields, what would the intersection look like? I decided to find out by making it.\nPartly my goal was to create a guide that could be used by someone working in any field. But I was also curious about the shape of the intersection. And one thing this exercise shows is that it does have a definite shape; it's not just a point labelled \"work hard.\"\nThe following recipe assumes you're very ambitious.\nThe first step is to decide what to work on. The work you choose needs to have three qualities: it has to be something you have a natural aptitude for, that you have a deep interest in, and that offers scope to do great work.\nIn practice you don't have to worry much about the third criterion. Ambitious people are if anything already too conservative about it. So all you need to do is find something you have an aptitude for and great interest in.\nThat sounds straightforward, but it's often quite difficult. When you're young you don't know what you're good at or what different kinds of work are like. Some kinds of work you end up doing may not even exist yet. So while some people know what they want to do at 14, most have to figure it out.\nThe way to figure out what to work on is by working. If you're not sure what to work on, guess. But pick something and get going. You'll …
 ```
 
 </details>
 
 
-<details><summary>Response · 156 tokens out</summary>
+<details><summary>Response · 172 tokens out</summary>
 
 ```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
 {
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Curiosity in great work",
+    "title": "Curiosity as a guide",
     "sections": [
       {
         "heading": "Key line",
-        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”"
-      },
-      {
-        "heading": "In short",
-        "body": "The essay presents curiosity as both motivation and guidance: it gets you working and helps point you toward worthwhile problems."
+        "body": "“There's a kind of excited curiosity that's both the engine and the rudder of great work.” Graham says curiosity both motivates you and helps point you toward what to work on. He advises following what you’re unusually curious about."
       }
     ],
     "sources": [],
     "from_page": true,
     "follow_ups": [
-      "How does the essay connect curiosity with originality?",
-      "What other motives does the essay say drive great work?",
-      "Why does the essay recommend following curiosity toward overlooked problems?"
+      "How does Graham suggest finding a field to work in?",
+      "What does he mean by curiosity being the “rudder”?",
+      "How does curiosity help you notice gaps in knowledge?"
     ]
   }
 }
@@ -116,23 +99,19 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Curiosity in great work","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but i…
+- `give_answer` (extension) {"title":"Curiosity as a guide","sections":[{"heading":"Key line","body":"“There's a kind of excited curiosity that's both the engine and the rudder of great work.” Graham says curiosity both motivate…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Curiosity in great work
+### Curiosity as a guide
 
 **Key line**
 
-“There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.”
-
-**In short**
-
-The essay presents curiosity as both motivation and guidance: it gets you working and helps point you toward worthwhile problems.
+“There's a kind of excited curiosity that's both the engine and the rudder of great work.” Graham says curiosity both motivates you and helps point you toward what to work on. He advises following what you’re unusually curious about.
 
 Follow-ups:
-- How does the essay connect curiosity with originality?
-- What other motives does the essay say drive great work?
-- Why does the essay recommend following curiosity toward overlooked problems?
+- How does Graham suggest finding a field to work in?
+- What does he mean by curiosity being the “rudder”?
+- How does curiosity help you notice gaps in knowledge?
 

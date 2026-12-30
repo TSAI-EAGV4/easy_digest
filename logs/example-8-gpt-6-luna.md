@@ -3,7 +3,7 @@
 - Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
 - Question: Delete this debate from my library.
-- Time: 7.8 s · model cost: $0.0003
+- Time: 6.7 s · model cost: $0.0002
 - Tools used: list_debates, delete_debate, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.7 s)
+**Step 1 · model** (1.5 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3203 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3490 tokens read</summary>
 
 ```json
 {
@@ -36,13 +36,9 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 49 tokens out</summary>
+<details><summary>Response · 32 tokens out</summary>
 
 ```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
 {
   "type": "call",
   "name": "list_debates",
@@ -55,11 +51,11 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 - `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
-  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Founder Mode Trade…
+  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should company founders stay deeply involved as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"Founders Create Managers","url":"https://skamille.medium.com/fo…
 
-**Step 2 · model** (2.9 s)
+**Step 2 · model** (2.4 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0888fe7… · 3532 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_07e1c53… · 3817 tokens read</summary>
 
 ```json
 {
@@ -71,38 +67,37 @@ The `.json` file next to this one has every request and response in full (`steps
       "debates": [
         {
           "id": "D-1",
-          "question": "Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?",
+          "question": "Should company founders stay deeply involved as their companies grow?",
           "page_title": "Founder Mode",
           "page_url": "https://paulgraham.com/foundermode.html",
           "page_side": "for",
           "sources": [
             {
-              "title": "The Founder Mode Tradeoff",
-              "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
-              "side": "mixed"
-            },
-            {
-              "title": "Are You the Bottleneck in Your Organization?",
-              "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your",
+              "title": "Founders Create Managers",
+              "url": "https://skamille.medium.com/founders-create-managers-aba3c88981ba",
               "side": "against"
             },
             {
-              "title": "Founder Replacement and Startup Performance",
-              "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false",
+              "title": "Letting Go to Grow—Empirical Findings on a Hearsay",
+              "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
               "side": "against"
             },
             {
-              "title": "Preparing for scaling: A study on founder role evolution",
-              "url": "https://doi.org/10.1016/j.jbusvent.2023.106315",
+              "title": "Airbnb CEO Brian Chesky on the gospel of Steve Jobs and what founder mode really means",
+              "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024",
+              "side": "for"
+            },
+            {
+              "title": "Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?",
+              "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html",
               "side": "mixed"
             }
           ],
-          "updated": "2026-12-30T11:03:24+00:00"
+          "updated": "2026-12-30T11:38:12+00:00"
         }
       ]
     }
-  }
-}
+  }…
 ```
 
 </details>
@@ -125,9 +120,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `delete_debate` (MCP server) {"debate_id":"D-1"}
   → error: {"error":"Permission denied: this connection may only read the library. Nothing was changed. Do not try again. Tell the user to set Library access to Full in the EasyDigest settings.","hint":"Follow the advice in the error."}
 
-**Step 3 · model** (3.2 s)
+**Step 3 · model** (2.7 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0888fe7… · 3619 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_07e1c53… · 3904 tokens read</summary>
 
 ```json
 {
@@ -143,30 +138,26 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 140 tokens out</summary>
+<details><summary>Response · 112 tokens out</summary>
 
 ```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
 {
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Debate not deleted",
+    "title": "Couldn’t delete the debate",
     "sections": [
       {
-        "heading": "Library access needed",
-        "body": "I found the “Founder Mode” debate, but this connection is read-only, so nothing was changed. Set **Library access** to **Full** in EasyDigest settings, then try deleting it again."
+        "heading": "Library access",
+        "body": "I couldn’t delete it because this connection only has read access. Nothing was changed. Set Library access to **Full** in EasyDigest settings, then you can try again."
       }
     ],
     "sources": [],
     "from_page": false,
     "follow_ups": [
+      "Can you show me the saved debate?",
       "How do I change Library access to Full?",
-      "Which debate did you find?",
-      "Can you show me the debate instead?"
+      "What’s in this Founder Mode debate?"
     ]
   }
 }
@@ -174,19 +165,19 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"Library access needed","body":"I found the “Founder Mode” debate, but this connection is read-only, so nothing was changed. Set **Library access**…
+- `give_answer` (extension) {"title":"Couldn’t delete the debate","sections":[{"heading":"Library access","body":"I couldn’t delete it because this connection only has read access. Nothing was changed. Set Library access to **Fu…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Debate not deleted
+### Couldn’t delete the debate
 
-**Library access needed**
+**Library access**
 
-I found the “Founder Mode” debate, but this connection is read-only, so nothing was changed. Set **Library access** to **Full** in EasyDigest settings, then try deleting it again.
+I couldn’t delete it because this connection only has read access. Nothing was changed. Set Library access to **Full** in EasyDigest settings, then you can try again.
 
 Follow-ups:
+- Can you show me the saved debate?
 - How do I change Library access to Full?
-- Which debate did you find?
-- Can you show me the debate instead?
+- What’s in this Founder Mode debate?
 

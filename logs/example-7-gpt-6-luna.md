@@ -3,7 +3,7 @@
 - Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
 - Question: Delete this debate from my library.
-- Time: 7.6 s · model cost: $0.0002
+- Time: 7.3 s · model cost: $0.0003
 - Tools used: list_debates, delete_debate, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.7 s)
+**Step 1 · model** (1.6 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3203 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 3490 tokens read</summary>
 
 ```json
 {
@@ -36,7 +36,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 47 tokens out</summary>
+<details><summary>Response · 46 tokens out</summary>
 
 ```json
 {
@@ -55,11 +55,11 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 - `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
-  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Founder Mode Trade…
+  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should company founders stay deeply involved as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"Founders Create Managers","url":"https://skamille.medium.com/fo…
 
-**Step 2 · model** (2.9 s)
+**Step 2 · model** (2.6 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0e14de2… · 3530 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0d3cb08… · 3831 tokens read</summary>
 
 ```json
 {
@@ -71,38 +71,37 @@ The `.json` file next to this one has every request and response in full (`steps
       "debates": [
         {
           "id": "D-1",
-          "question": "Should scaling companies favor founder-style hands-on CEO leadership over delegation to professional managers?",
+          "question": "Should company founders stay deeply involved as their companies grow?",
           "page_title": "Founder Mode",
           "page_url": "https://paulgraham.com/foundermode.html",
           "page_side": "for",
           "sources": [
             {
-              "title": "The Founder Mode Tradeoff",
-              "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
-              "side": "mixed"
-            },
-            {
-              "title": "Are You the Bottleneck in Your Organization?",
-              "url": "https://hbr.org/2009/12/are-you-the-bottleneck-in-your",
+              "title": "Founders Create Managers",
+              "url": "https://skamille.medium.com/founders-create-managers-aba3c88981ba",
               "side": "against"
             },
             {
-              "title": "Founder Replacement and Startup Performance",
-              "url": "https://academic.oup.com/rfs/article/31/4/1532/4604800?guestAccessKey=c295e5d3-ff6e-4257-8dea-4d3167a9a7f5&login=false",
+              "title": "Letting Go to Grow—Empirical Findings on a Hearsay",
+              "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
               "side": "against"
             },
             {
-              "title": "Preparing for scaling: A study on founder role evolution",
-              "url": "https://doi.org/10.1016/j.jbusvent.2023.106315",
+              "title": "Airbnb CEO Brian Chesky on the gospel of Steve Jobs and what founder mode really means",
+              "url": "https://www.theverge.com/24279570/airbnb-ceo-brian-chesky-founder-mode-apple-steve-jobs-management-decoder-podcast-2024",
+              "side": "for"
+            },
+            {
+              "title": "Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?",
+              "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html",
               "side": "mixed"
             }
           ],
-          "updated": "2026-12-30T11:03:24+00:00"
+          "updated": "2026-12-30T11:38:12+00:00"
         }
       ]
     }
-  }
-}
+  }…
 ```
 
 </details>
@@ -126,9 +125,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `delete_debate` (MCP server, declined by the user) {"debate_id":"D-1"}
   → error: {"error":"The user declined this change. Nothing was changed.","hint":"Do not try it again. Finish the rest, and say in the answer that this was not done."}
 
-**Step 3 · model** (3.0 s)
+**Step 3 · model** (3.2 s)
 
-<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0e14de2… · 3606 tokens read</summary>
+<details><summary>Request: 12 tools + 1 message(s) · continues from resp_0d3cb08… · 3907 tokens read</summary>
 
 ```json
 {
@@ -144,7 +143,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 106 tokens out</summary>
+<details><summary>Response · 111 tokens out</summary>
 
 ```json
 {
@@ -158,16 +157,16 @@ The `.json` file next to this one has every request and response in full (`steps
     "title": "Debate not deleted",
     "sections": [
       {
-        "heading": "Nothing changed",
-        "body": "The deletion was declined, so the “Founder Mode” debate remains in your library."
+        "heading": "No changes made",
+        "body": "The delete request was declined, so the debate remains in your library."
       }
     ],
     "sources": [],
     "from_page": false,
     "follow_ups": [
       "Show me the debate",
-      "What arguments are in the debate?",
-      "Find another saved debate"
+      "What sources are in this debate?",
+      "Find another debate in my library"
     ]
   }
 }
@@ -175,19 +174,19 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"Nothing changed","body":"The deletion was declined, so the “Founder Mode” debate remains in your library."}],"sources":[],"from_page":false,"follo…
+- `give_answer` (extension) {"title":"Debate not deleted","sections":[{"heading":"No changes made","body":"The delete request was declined, so the debate remains in your library."}],"sources":[],"from_page":false,"follow_ups":["…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
 ### Debate not deleted
 
-**Nothing changed**
+**No changes made**
 
-The deletion was declined, so the “Founder Mode” debate remains in your library.
+The delete request was declined, so the debate remains in your library.
 
 Follow-ups:
 - Show me the debate
-- What arguments are in the debate?
-- Find another saved debate
+- What sources are in this debate?
+- Find another debate in my library
 

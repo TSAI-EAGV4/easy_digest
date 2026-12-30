@@ -3,8 +3,8 @@
 - Page: https://paulgraham.com/foundermode.html
 - Selected text: (none)
 - Question: Add one more source to this debate, from someone who studies management.
-- Time: 18.0 s · model cost: $0.0033
-- Tools used: list_debates, get_debate, web_search, read_url, update_debate, give_answer
+- Time: 19.6 s · model cost: $0.0037
+- Tools used: list_debates, get_debate, web_search, read_url, save_debate, update_debate, show_debate, give_answer
 
 ## Reasoning chain
 
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.8 s)
+**Step 1 · model** (1.9 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6238 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6656 tokens read</summary>
 
 ```json
 {
@@ -36,7 +36,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 133 tokens out</summary>
+<details><summary>Response · 188 tokens out</summary>
 
 ```json
 {
@@ -47,19 +47,20 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "list_debates",
   "content": {
-    "page_url": "https://paulgraham.com/foundermode.html"
+    "page_url": "https://paulgraham.com/foundermode.html",
+    "query": ""
   }
 }
 ```
 
 </details>
 
-- `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html"}
-  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should founders stay hands-on (founder mode) instead of delegating as their companies scale?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Founder Mode Tradeoff - by Kent Beck…
+- `list_debates` (MCP server) {"page_url":"https://paulgraham.com/foundermode.html","query":""}
+  → ok: {"total":1,"debates":[{"id":"D-1","question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Antidote to \"Manager Mode\" is Actual Management","url":"https://edbatist…
 
-**Step 2 · model** (1.0 s)
+**Step 2 · model** (1.3 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXoN… · 6739 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXqu… · 7200 tokens read</summary>
 
 ```json
 {
@@ -71,28 +72,28 @@ The `.json` file next to this one has every request and response in full (`steps
       "debates": [
         {
           "id": "D-1",
-          "question": "Should founders stay hands-on (founder mode) instead of delegating as their companies scale?",
+          "question": "Should founders stay hands-on as their companies grow?",
           "page_title": "Founder Mode",
           "page_url": "https://paulgraham.com/foundermode.html",
           "page_side": "for",
           "sources": [
             {
-              "title": "The Founder Mode Tradeoff - by Kent Beck",
-              "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+              "title": "The Antidote to \"Manager Mode\" is Actual Management",
+              "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
               "side": "mixed"
             },
             {
-              "title": "Why Founder Mode Is Bad Management Advice - by Ben Saltiel",
-              "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid",
+              "title": "What is 'founder mode?' The meaning behind the latest Silicon Valley buzzword",
+              "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap",
               "side": "against"
             },
             {
-              "title": "Are Founder CEOs Good Managers? (Bennett, Lawrence & Sadun, NBER)",
-              "url": "https://www.nber.org/system/files/chapters/c13499/revisions/c13499.rev2.pdf",
+              "title": "Letting Go to Grow-Empirical Findings on a Hearsay",
+              "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
               "side": "against"
             }
           ],
-          "updated": "2026-12-30T11:04:35+00:00"
+          "updated": "2026-12-30T11:37:54+00:00"
         }
       ]
     }
@@ -103,7 +104,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 53 tokens out</summary>
+<details><summary>Response · 140 tokens out</summary>
 
 ```json
 {
@@ -113,16 +114,26 @@ The `.json` file next to this one has every request and response in full (`steps
     "debate_id": "D-1"
   }
 }
+{
+  "type": "call",
+  "name": "web_search",
+  "content": {
+    "query": "management scholar research founder hands-on CEO delegation company growth study",
+    "num_results": 5
+  }
+}
 ```
 
 </details>
 
 - `get_debate` (MCP server) {"debate_id":"D-1"}
-  → ok: {"question":"Should founders stay hands-on (founder mode) instead of delegating as their companies scale?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","page_position":"Paul Graham argues that scaling startups should not switch to conventional \"…
+  → ok: {"question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","page_position":"Paul Graham argues founders should stay involved, because manager mode fails them and the advice to delegate often …
+- `web_search` (MCP server) {"query":"management scholar research founder hands-on CEO delegation company growth study","num_results":5}
+  → ok: {"query":"management scholar research founder hands-on CEO delegation company growth study","results":[{"title":"Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT","url":"https://doi.org/10.1111/j.1540-627x.2010.00308.x","published":"2010-09-28","extract":"# Le…
 
-**Step 3 · model** (2.0 s)
+**Step 3 · model** (1.6 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXoN… · 8548 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXqu… · 10620 tokens read</summary>
 
 ```json
 {
@@ -130,115 +141,63 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "question": "Should founders stay hands-on (founder mode) instead of delegating as their companies scale?",
+      "question": "Should founders stay hands-on as their companies grow?",
       "page_title": "Founder Mode",
       "page_url": "https://paulgraham.com/foundermode.html",
       "page_side": "for",
-      "page_position": "Paul Graham argues that scaling startups should not switch to conventional \"manager mode.\" Founders have abilities managers lack, and the standard advice to hire good people and give them room to do their jobs has damaged founders' companies.",
+      "page_position": "Paul Graham argues founders should stay involved, because manager mode fails them and the advice to delegate often backfires.",
       "arguments": [
         {
           "number": 1,
-          "text": "The standard advice to hire good people and give them room to do their jobs fails as companies grow, so founders should stay involved in the details."
+          "text": "Founders who switch to manager mode as their company grows lose something important."
         },
         {
           "number": 2,
-          "text": "Founders can do things professional managers cannot, such as skip-level engagement, and doing so is right for them."
+          "text": "The advice to hire good people and give them room often damages companies run by founders."
         },
         {
           "number": 3,
-          "text": "Founders are being misled by VCs who were never founders and by C-level executives, so their own judgment should win over conventional advice."
+          "text": "Founder mode means skip-level meetings and CEOs reaching past their direct reports."
         },
         {
           "number": 4,
-          "text": "Founder mode is not yet defined or studied, and the essay offers examples rather than evidence."
+          "text": "Founder mode is still poorly understood, so it needs far more study."
         }
       ],
       "sources": [
         {
-          "title": "The Founder Mode Tradeoff - by Kent Beck",
-          "url": "https://newsletter.kentbe…
-```
-
-</details>
-
-
-<details><summary>Response · 270 tokens out</summary>
-
-```json
-{
-  "type": "thinking",
-  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "founder mode management professor essay delegation founder CEO scaling",
-    "num_results": 5
-  }
-}
-{
-  "type": "call",
-  "name": "web_search",
-  "content": {
-    "query": "Noam Wasserman founder CEO delegation research startups",
-    "num_results": 4
-  }
-}
-```
-
-</details>
-
-- `web_search` (MCP server) {"query":"founder mode management professor essay delegation founder CEO scaling","num_results":5}
-  → ok: {"query":"founder mode management professor essay delegation founder CEO scaling","results":[{"title":"Founder Mode","url":"https://paulgraham.com/foundermode.html","published":null,"extract":"Founder Mode | September 2024 At a YC event last week Brian Chesky gave a talk that everyone who was there …
-- `web_search` (MCP server) {"query":"Noam Wasserman founder CEO delegation research startups","num_results":4}
-  → ok: {"query":"Noam Wasserman founder CEO delegation research startups","results":[{"title":"The throne vs. the kingdom: Founder control and value creation in startups - Wasserman - 2017 - Strategic Management Journal - Wiley Online Library","url":"https://sms.onlinelibrary.wiley.com/doi/10.1002/smj.2478…
-
-**Step 4 · model** (1.8 s)
-
-<details><summary>Request: 1 message(s) · continues from msg_011CiXoN… · 12638 tokens read</summary>
-
-```json
+          "name": "Ed Batista",
+          "title": "The Antidote to \"Manager Mode\" is Actual Management",
+          "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
+          "side": "mixed",
+          "position": "A leadership coach says management is needed, but warns founder mode can become an excuse for not delegating.",
+          "replies": [
+            {
+              "argument": 2…
 {
   "type": "result",
   "content": {
     "ok": true,
     "data": {
-      "query": "founder mode management professor essay delegation founder CEO scaling",
+      "query": "management scholar research founder hands-on CEO delegation company growth study",
       "results": [
         {
-          "title": "Founder Mode",
-          "url": "https://paulgraham.com/foundermode.html",
-          "published": null,
-          "extract": "Founder Mode | September 2024 At a YC event last week Brian Chesky gave a talk that everyone who was there will remember. Most founders I talked to afterward said it was the best they'd ever heard. Ron Conway, for the first time in his life, forgot to take notes. I'm not going to try to reproduce it here. Instead I want to talk about a question it raised. The theme of Brian's talk was that the conventional wisdom about how to run larger companies is mistaken. As Airbnb grew, well-meaning people advised him that he had to run the company in a certain way for it to scale. Their advice could be optimistically summarized as \"hire good people and give them room to do their jobs.\" He followed this advice and the results were disastrous. So he had to figure out a better way on his own, which he did partly by studying how Steve Jobs ran Apple. So far it seems to be working. Airbnb's free cash f"
+          "title": "Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT",
+          "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
+          "published": "2010-09-28",
+          "extract": "# Letting Go to Grow-Empirical Findings on a Hearsay: JOURNAL OF SMALL BUSINESS MANAGEMENT Journal of Small Business Management. Published: 2010-09-28. 24 citations. ## Identifiers - DOI: https://doi.org/10.1111/j.1540-627x.2010.00308.x ## Abstract Research to date has largely neglected the role of management style in new entrepreneurial ventures. We address this gap by investigating the impact of management style on company performance and how the impact is different contingent on the life cycle stage of new entrepreneurial ventures. By employing the concept of microinvolvement, our study demonstrates that management style significantly impacts company performance and that the merits of a highly involved management style are less in later-stage new entrepreneurial ventures. This finding provides support for the saying “letting go to grow” and raises important implications for manag"
         },
         {
-          "title": "How to let go of founder mode – and move to manager mode | Vlerick Business School",
-          "url": "https://www.vlerick.com/en/insights/what-is-the-difference-between-founder-mode-and-manager-mode/",
-          "published":…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "query": "Noam Wasserman founder CEO delegation research startups",
-      "results": [
-        {
-          "title": "The throne vs. the kingdom: Founder control and value creation in startups - Wasserman - 2017 - Strategic Management Journal - Wiley Online Library",
-          "url": "https://sms.onlinelibrary.wiley.com/doi/10.1002/smj.2478",
-          "published": "2015-11-13",
-          "extract": "The throne vs. the kingdom: Founder control and value creation in startups - Wasserman - 2017 - Strategic Management Journal - Wiley Online Library Volume 38, Issue 2 pp. 255-277 # The throne vs. the kingdom: Founder control and value creation in startups Noam Wasserman, Corresponding Author Noam Wasserman - nwasserman@mba1999.hbs.edu Harvard Business School, Boston, MA, U.S.A. University of Southern California, Los Angeles, California, U.S.A. Correspondence to: Noam Wasserman, 150 Eliot Street, Chestnut Hill, MA. E-mail: nwasserman@mba1999.hbs.edu Search for more papers by this author Noam Wasserman, Corresponding Author Noam Wasserman - nwasserman@mba1999.hbs.edu Harvard Business School, Boston, MA, U.S.A. University of Southern California, Los Angeles, California, U.S.A. Correspondence to: Noam Wasserman, 150 Eliot Street, Chestnut Hill, MA. E-mail: nwasserman@mba199"
-        },
-        {
-          "title": "The Founder’s Dilemma",
-          "url": "https://hbr.org/2008/02/the-founders-dilemma",
-          …
+          "title": "New venture delegation",
+          "url": "https://hdl.handle.net/1828/9971",
+          "published": "2018-01-01",
+          "ex…
 ```
 
 </details>
 
 
-<details><summary>Response · 279 tokens out</summary>
+<details><summary>Response · 202 tokens out</summary>
 
 ```json
 {
@@ -249,28 +208,19 @@ The `.json` file next to this one has every request and response in full (`steps
   "type": "call",
   "name": "read_url",
   "content": {
-    "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html"
-  }
-}
-{
-  "type": "call",
-  "name": "read_url",
-  "content": {
-    "url": "https://www.vlerick.com/en/insights/what-is-the-difference-between-founder-mode-and-manager-mode/"
+    "url": "https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579"
   }
 }
 ```
 
 </details>
 
-- `read_url` (MCP server) {"url":"http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html"}
-  → ok: {"title":"Professor Michael Roberto's Blog: Founder Mode:  Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?","url":"http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html","text":"Professor Michael Roberto's Blog: Founder Mode: Shou…
-- `read_url` (MCP server) {"url":"https://www.vlerick.com/en/insights/what-is-the-difference-between-founder-mode-and-manager-mode/"}
-  → ok: {"title":"How to let go of founder mode – and move to manager mode | Vlerick Business School","url":"https://www.vlerick.com/en/insights/what-is-the-difference-between-founder-mode-and-manager-mode/","text":"How to let go of founder mode – and move to manager mode | Vlerick Business School\n\n# What…
+- `read_url` (MCP server) {"url":"https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579"}
+  → ok: {"title":"Evolution of the Founder: Shifts in Delegation","url":"https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579","text":"## Evolution of the Founder: Shifts in Delegation\n\nMitchell Davidson\n\nUniversity of Michigan\n\nAbstract\n\nStart-up founders routinely exercise d…
 
-**Step 5 · model** (5.4 s)
+**Step 4 · model** (7.7 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXoP… · 15561 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXqv… · 13563 tokens read</summary>
 
 ```json
 {
@@ -278,23 +228,75 @@ The `.json` file next to this one has every request and response in full (`steps
   "content": {
     "ok": true,
     "data": {
-      "title": "Professor Michael Roberto's Blog: Founder Mode:  Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?",
-      "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html",
-      "text": "Professor Michael Roberto's Blog: Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?\n\n## Monday, September 09, 2024\n\n### Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies? \n\n| Source: Y Combinator |\n| --- |\n\nY Combinator co-founder Paul Graham sparked a vibrant and wide-ranging discussion after posting a short essay titled, \"Founder Mode,\" on his website. He drafted his blog post as a reaction to a recent talk given by Airbnb founder Brian Chesky. Graham and Chesky propose that entrepreneurs ought to reject the conventional wisdom about how to scale a business. Graham writes:\n\nThe theme of Brian's talk was that the conventional wisdom about how to run larger companies is mistaken. As Airbnb grew, well-meaning people advised him that he had to run the company in a certain way for it to scale. Their advice could be optimistically summarized as \"hire good people and give them room to do their jobs.\" He followed this advice and the results were disastrous. So he had to figure out a better way on his own, which he did partly by study…
-{
-  "type": "result",
-  "content": {
-    "ok": true,
-    "data": {
-      "title": "How to let go of founder mode – and move to manager mode | Vlerick Business School",
-      "url": "https://www.vlerick.com/en/insights/what-is-the-difference-between-founder-mode-and-manager-mode/",
-      "text": "How to let go of founder mode – and move to manager mode | Vlerick Business School\n\n# What is the difference between founder mode and manager mode?\n\n## Why founder mode is not the holy grail for entrepreneurs growing their business\n\n### By Yannick Dillen\n\nProfessor of Management Practice\n\n19 November 2024\n\nA recent article by Paul Graham – entrepreneur, investor and founder of Y Combinator – sparked an important entrepreneurship discussion by highlighting the distinction between “founder mode” and “manager mode.” In the initial stages of a business, “founder mode” is characterised by creativity, rapid decision-making, and innovation. The founder focuses on product development, team building, and overcoming early challenges. As the business grows, “manager mode” becomes essential – and this requires structure, planning, and operational discipline. Professor of Entrepreneurship Yannick Dillen says founders who excel at breaking conventions and taking risks often struggle with the day-to-day management that a scaling business demands. This necessitates a shift from hands-on involvement to more structured leadership.\n\nWhy is it challenging for founders to transition to “mana…
+      "title": "Evolution of the Founder: Shifts in Delegation",
+      "url": "https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579",
+      "text": "## Evolution of the Founder: Shifts in Delegation\n\nMitchell Davidson\n\nUniversity of Michigan\n\nAbstract\n\nStart-up founders routinely exercise decision-making authority as they establish and develop their ventures. However, as start-ups grow, it becomes challenging for their founders to make all decisions on behalf of their organizations. To capitalize on new opportunities, founders must delegate to colleagues outside of their core team to free up their physical and cognitive resources. Extant research on delegation focuses on comparatively static organizational settings, failing to capture the volatile processes that are characteristic of start-ups. Given the unpredictable nature of start-ups, founders must be highly flexible to drive the success of their ventures. Through a qualitative, inductive study of 37 start-up founders, I offer a theoretical model of delegation in start-ups depicting the psychological shifts founders undergo when surpassing developmental milestones. My findings suggest that these psychological shifts occur in three broadly defined phases: (1) attachment, (2) uncoupling, and (3) opportunity. When interviewed, founders generally corroborated experiences where they made choices that led to increased growth or sta…
 ```
 
 </details>
 
 
-<details><summary>Response · 1239 tokens out</summary>
+<details><summary>Response · 2063 tokens out</summary>
+
+```json
+{
+  "type": "thinking",
+  "content": "Hidden by the provider: the model’s private reasoning is only sent encrypted."
+}
+{
+  "type": "call",
+  "name": "save_debate",
+  "content": {
+    "question": "Should founders stay hands-on as their companies grow?",
+    "page_title": "Founder Mode",
+    "page_url": "https://paulgraham.com/foundermode.html",
+    "page_side": "for",
+    "page_position": "Paul Graham argues founders should stay involved, because manager mode fails them and the advice to delegate often backfires.",
+    "arguments": [
+      "Founders who switch to manager mode as their company grows lose something important.",
+      "The advice to hire good people and give them room often damages companies run by founders.",
+      "Founder mode means skip-level meetings and CEOs reaching past their direct reports.",
+      "Founder mode is still poorly understood, so it needs far more study."
+    ],
+    "sources": [
+      {
+        "name": "Ed Batista",
+        "title": "The Antidote to \"Manager Mode\" is Actual Management",
+        "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
+        "side": "mixed",
+        "position": "A leadership coach says management is needed, but warns founder mode can become an excuse for not delegating.",
+        "replies": [
+          {
+            "argument": 2,
+            "stance": "partly",
+            "reason": "Agrees the advice is often misapplied, but says the real problem is too little management, not too much delegation.",
+            "quote": "So Graham isn't criticizing actual management. He's criticizing …
+```
+
+</details>
+
+- `save_debate` (MCP server) {"question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","page_position":"Paul Graham arg…
+  → error: {"error":"This page already has a saved debate, D-1: \"Should founders stay hands-on as their companies grow?\". Nothing was changed. Show it with show_debate, or add new sources to it with update_debate.","hint":"Follow the advice in the error."}
+
+**Step 5 · model** (2.8 s)
+
+<details><summary>Request: 1 message(s) · continues from msg_011CiXqv… · 15776 tokens read</summary>
+
+```json
+{
+  "type": "result",
+  "content": {
+    "ok": false,
+    "error": "This page already has a saved debate, D-1: \"Should founders stay hands-on as their companies grow?\". Nothing was changed. Show it with show_debate, or add new sources to it with update_debate.",
+    "hint": "Follow the advice in the error."
+  }
+}
+```
+
+</details>
+
+
+<details><summary>Response · 554 tokens out</summary>
 
 ```json
 {
@@ -308,26 +310,34 @@ The `.json` file next to this one has every request and response in full (`steps
     "debate_id": "D-1",
     "add_sources": [
       {
-        "title": "Professor Michael Roberto's Blog: Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?",
-        "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html",
-        "side": "mixed",
-        "position": "Management professor Michael Roberto says the real question is when founders should delegate and when to take a deep dive, not whether to delegate more or less. He warns that founder-mode advice could do more harm than good without guidance on how and when to intervene.",
+        "name": "Mitchell Davidson",
+        "title": "Evolution of the Founder: Shifts in Delegation",
+        "url": "https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579",
+        "side": "against",
+        "position": "A University of Michigan management researcher says founders must delegate to let start-ups grow, based on interviews with 37 founders.",
         "replies": [
           {
-            "argument": 1,
-            "stance": "partly",
-            "reason": "Roberto accepts that founders may need to dive deeper than consultants recommend, but he says the key issue is timing, not whether to delegate.",
-            "quote": "The key issue is WHEN one should delegate and when it is appropriate and effective to take a deep dive on critical issues."
+            "argument": 2,
+            "stance": "disagrees",
+            "reason": "Says founders need to hand work to others to grow, so delegation is not what damages companies.",
+            "quote": "founders must delegate to colleagues outside of their core team to free up their physical and cognitive resources"
           },
           {
-            "argument": 4,
-            "stance": "agrees",
-            "reason": "Roberto says the term is unclear and asks what founder mode actually means.",
-            "quote": "\"Founder mode\" sounds interesting, but what exactly does that mean?"
+            "argument": 1,
+            "stance": "disagrees",
+            "reason": "Says as start-ups grow, founders find it hard to make every decision themselves, so letting go is part of growing.",
+            "quote": "it becomes challenging for their founders to make all decisions on behalf of their organizations"
           }
         ]
       }
     ]
+  }
+}
+{
+  "type": "call",
+  "name": "show_debate",
+  "content": {
+    "debate_id": "D-1"
   }
 }
 ```
@@ -335,12 +345,14 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 - **Waits for approval:** `update_debate`
-- `update_debate` (MCP server, approved by the user) {"debate_id":"D-1","add_sources":[{"title":"Professor Michael Roberto's Blog: Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?","url":"http://mich…
-  → ok: {"updated":{"id":"D-1","question":"Should founders stay hands-on (founder mode) instead of delegating as their companies scale?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Founder Mode Tradeoff - by Kent Beck","url":"ht…
+- `update_debate` (MCP server, approved by the user) {"debate_id":"D-1","add_sources":[{"name":"Mitchell Davidson","title":"Evolution of the Founder: Shifts in Delegation","url":"https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/157…
+  → ok: {"updated":{"id":"D-1","question":"Should founders stay hands-on as their companies grow?","page_title":"Founder Mode","page_url":"https://paulgraham.com/foundermode.html","page_side":"for","sources":[{"title":"The Antidote to \"Manager Mode\" is Actual Management","url":"https://edbatista.com/2024/…
+- `show_debate` (MCP server) {"debate_id":"D-1"}
+  → ok: {"shown_to_user":true,"showing":"D-1"}
 
-**Step 6 · model** (3.8 s)
+**Step 6 · model** (3.0 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXoP… · 17285 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXqv… · 16833 tokens read</summary>
 
 ```json
 {
@@ -350,34 +362,44 @@ The `.json` file next to this one has every request and response in full (`steps
     "data": {
       "updated": {
         "id": "D-1",
-        "question": "Should founders stay hands-on (founder mode) instead of delegating as their companies scale?",
+        "question": "Should founders stay hands-on as their companies grow?",
         "page_title": "Founder Mode",
         "page_url": "https://paulgraham.com/foundermode.html",
         "page_side": "for",
         "sources": [
           {
-            "title": "The Founder Mode Tradeoff - by Kent Beck",
-            "url": "https://newsletter.kentbeck.com/p/the-founder-mode-tradeoff",
+            "title": "The Antidote to \"Manager Mode\" is Actual Management",
+            "url": "https://edbatista.com/2024/09/the-antidote-to-manager-mode-is-actual-management.html",
             "side": "mixed"
           },
           {
-            "title": "Why Founder Mode Is Bad Management Advice - by Ben Saltiel",
-            "url": "https://www.serviceableinsights.com/p/founder-mode-is-stupid",
+            "title": "What is 'founder mode?' The meaning behind the latest Silicon Valley buzzword",
+            "url": "https://www.cnn.com/2024/09/11/business/founder-mode-meaning-vs-manager-nightcap",
             "side": "against"
           },
           {
-            "title": "Are Founder CEOs Good Managers? (Bennett, Lawrence & Sadun, NBER)",
-            "url": "https://www.nber.org/system/files/chapters/c13499/revisions/c13499.rev2.pdf",
+            "title": "Letting Go to Grow-Empirical Findings on a Hearsay",
+            "url": "https://doi.org/10.1111/j.1540-627x.2010.00308.x",
             "side": "against"
           },
           {
-            "title": "Professor Michael Roberto's Blog: Founder Mode: Should Entrepreneurs Reject the Conventional Wisdom about How to Manage Their Companies?",
-            "url": "http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html",
-            "side": "mixed"
+            "title": "Evolution of the Founder: Shifts in Delegation",
+            "url": "https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579",
+            "side": "against"
           }
         ],
-        "updated": "2026-12-30T11:04:58+00:00"
+        "updated": "2026-12-30T11:38:18+00:00"
       }
+    }
+  }
+}
+{
+  "type": "result",
+  "content": {
+    "ok": true,
+    "data": {
+      "shown_to_user": true,
+      "showing": "D-1"
     }
   }
 }
@@ -386,63 +408,62 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 705 tokens out</summary>
+<details><summary>Response · 524 tokens out</summary>
 
 ```json
 {
   "type": "call",
   "name": "give_answer",
   "content": {
-    "title": "Added a management professor to the Founder Mode debate",
+    "title": "Added a management researcher to the debate",
     "sections": [
       {
         "heading": "What I added",
-        "body": "I added Professor Michael Roberto's blog post on founder mode to debate D-1. The debate now has four sources. The update is saved.\n- **Side:** mixed. Roberto doesn't take a clear side on whether founders should delegate less.\n- **Main point:** the real question is *when* to delegate and when to take a deep dive, not whether to delegate more or less."
+        "body": "I added Mitchell Davidson, a University of Michigan management researcher, to the existing debate \"Should founders stay hands-on as their companies grow?\" His paper, \"Evolution of the Founder: Shifts in Delegation\", interviewed 37 start-up founders. He argues that founders must delegate to grow. He disagrees with Paul Graham's view that delegating advice damages companies, and says that as a company grows, founders cannot make every decision themselves."
       },
       {
-        "heading": "Where he agrees and differs",
-        "body": "- He partly agrees with Graham's first argument. He says founders may need to dive deeper than consultants suggest, but the key issue is timing.\n- He agrees with the debate's point that \"founder mode\" is undefined. He asks, \"what exactly does that mean?\"\n- He warns that founder-mode advice could do more harm than good unless it explains how and when to step in. He notes that some entrepreneurs meddle too much, alienate people, and burn out their teams."
-      },
-      {
-        "heading": "What the page leaves out",
-        "body": "The debate's existing sources already cover the data side (the NBER study) and the critique of the essay's view of investors. Roberto's post adds a practical question the essay doesn't address: how a founder decides when to intervene."
+        "heading": "Main difference",
+        "body": "Davidson's study is qualitative and small, so it shows patterns in founders' experience rather than proof. It sides with the critics of founder mode on delegation, which the earlier sources only partly did."
       }
     ],
     "sources": [
       {
-        "title": "Professor Mi…
+        "title": "Evolution of the Founder: Shifts in Delegation",
+        "url": "https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579"
+      }
+    ],
+    "from_page": false,
+    "follow_ups": [
+      "What did the 2010 study in the debate find about involvement in later stages?",
+      "Which of the debate's sources best supports Paul Graham's view?",
+      "What does the study of 6,130 startups say about founder control?"
+    ]
+  }
+}
 ```
 
 </details>
 
-- `give_answer` (extension) {"title":"Added a management professor to the Founder Mode debate","sections":[{"heading":"What I added","body":"I added Professor Michael Roberto's blog post on founder mode to debate D-1. The debate…
+- `give_answer` (extension) {"title":"Added a management researcher to the debate","sections":[{"heading":"What I added","body":"I added Mitchell Davidson, a University of Michigan management researcher, to the existing debate \…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
-### Added a management professor to the Founder Mode debate
+### Added a management researcher to the debate
 
 **What I added**
 
-I added Professor Michael Roberto's blog post on founder mode to debate D-1. The debate now has four sources. The update is saved.
-- **Side:** mixed. Roberto doesn't take a clear side on whether founders should delegate less.
-- **Main point:** the real question is *when* to delegate and when to take a deep dive, not whether to delegate more or less.
+I added Mitchell Davidson, a University of Michigan management researcher, to the existing debate "Should founders stay hands-on as their companies grow?" His paper, "Evolution of the Founder: Shifts in Delegation", interviewed 37 start-up founders. He argues that founders must delegate to grow. He disagrees with Paul Graham's view that delegating advice damages companies, and says that as a company grows, founders cannot make every decision themselves.
 
-**Where he agrees and differs**
+**Main difference**
 
-- He partly agrees with Graham's first argument. He says founders may need to dive deeper than consultants suggest, but the key issue is timing.
-- He agrees with the debate's point that "founder mode" is undefined. He asks, "what exactly does that mean?"
-- He warns that founder-mode advice could do more harm than good unless it explains how and when to step in. He notes that some entrepreneurs meddle too much, alienate people, and burn out their teams.
-
-**What the page leaves out**
-
-The debate's existing sources already cover the data side (the NBER study) and the critique of the essay's view of investors. Roberto's post adds a practical question the essay doesn't address: how a founder decides when to intervene.
+Davidson's study is qualitative and small, so it shows patterns in founders' experience rather than proof. It sides with the critics of founder mode on delegation, which the earlier sources only partly did.
 
 Sources:
-- [Professor Michael Roberto's Blog: Founder Mode](http://michael-roberto.blogspot.com/2024/09/founder-mode-should-entrepreneurs.html)
+- [Evolution of the Founder: Shifts in Delegation](https://ojs.stanford.edu/ojs/index.php/intersect/article/download/2661/1579)
 
 Follow-ups:
-- What does the NBER study actually measure about founder-led firms?
-- How does Kent Beck's view differ from Michael Roberto's on when to intervene?
-- What are the main criticisms of Ben Saltiel's argument against founder mode?
+- What did the 2010 study in the debate find about involvement in later stages?
+- Which of the debate's sources best supports Paul Graham's view?
+- What does the study of 6,130 startups say about founder control?
 

@@ -416,8 +416,8 @@ without options a model rejects, error messages, and the validated JSON call the
 message to refresh. The next toolbar or menu click injects a new copy of the content script, which removes the old panel.
 
 **UI.** Ask turns into Stop while a question runs. Model switch, reasoning slider, Previous chats (a list; opening one continues it, `Chat.open`), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
-Shift+Enter new line). Each answer shows a collapsible reasoning list (one line per tool call, click for the
-JSON) above a card with the sections, source chips and follow-up chips. The chat is kept while the browser tab is open (below).
+Shift+Enter new line). The Answer view shows only what the user needs: one progress line while the agent
+works, changes to approve, and a card with the sections, source chips and follow-up chips. The steps are in Behind the scenes. The chat is kept while the browser tab is open (below).
 
 **Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
 writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–19 s, model cost $0.0003–$0.0017 per
@@ -425,14 +425,14 @@ question, plus Exa ($0.007 per search, $0.001 per page read).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
 (only new messages, full resend when the conversation is lost, reasoning replay, invalid answer retried, nudge,
-step limit) and on Claude (`tool_use` / `tool_result`, message threads). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows steps
-and an answer → step JSON → follow-up with history → log download → tabs keep the chat → New chat.
+step limit) and on Claude (`tool_use` / `tool_result`, message threads). End-to-end (`tests/e2e/ask.spec.ts`): select text → popover → Ask tab shows
+an answer → follow-up with history → log download → tabs keep the chat → New chat.
 `tests/e2e/chats.spec.ts`: slider, New chat, reload, open an earlier chat and continue it.
 
 **Behind the scenes.** `sendTurn` fills a `trace` with the request body and the raw reply; each `model` step carries
 it as `exchange` (keys are in headers, so never included; encrypted reasoning is shortened). `src/shared/exchange.ts`
 reads both providers' JSON into one shape, and `src/ui/Inspector.tsx` draws it as a numbered timeline with separate
-cards: LLM call (Request, Response; `keptBefore` rebuilds what the provider already had, shown folded), Tool call (Input, Output,
+cards: LLM call (Request, Response; `keptBefore` rebuilds what the provider already had, shown folded), MCP server or Page tool call (Input, Output,
 and which LLM call asked for it) and Final answer (the accepted `give_answer`). Failed calls are shown too.
 JSON is drawn by `src/ui/Json.tsx` as a tree in which every object and list folds. Exact JSON
 starts with only the top-level keys showing.
@@ -483,9 +483,10 @@ scanned and locked files). YouTube depends on the live site, so it is in `script
 FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. Ask connects to it at the start of
 every question, so its tools always match what is running.
 
-**A debate.** A yes-or-no question; the article's side, view and 1-5 arguments; 1-8 sources, each with a side, a view and
+**A debate.** A yes-or-no question; the article's side, view and 1-5 arguments; 1-8 sources, each with a name, a side, a view and
 replies to arguments (`agrees`, `partly`, `disagrees`, a reason and a quote); and three short texts: common ground, still
 disputed, left out. One debate per article. IDs (`D-1`) are never reused.
+The prompt and the field descriptions ask for everyday words and one sentence of at most 20-25 words per text.
 
 **Quotes.** `read_url` remembers the text of a page. Before a debate is saved or a source added, every quote must be in its
 page's text; only case, punctuation, spacing and markup may differ. A page not read before is read first.
@@ -509,8 +510,14 @@ shape. Making every tool strict is too much for Claude ("compiled grammar is too
 
 **Results.** A failed read says the server isn't answering. A failed change says it may or may not have been made, and
 tells the model to look before repeating it. `show_debate` returns the Prefab view to MCP hosts, and in `_meta` the
-address of the same page; the extension opens only addresses of its own server.
+address of the same page; the extension reads only addresses of its own server.
 
-**Tests.** `server/test_contract.py` (45, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
+**The screen in the panel.** `server/screen.py` draws it, one column at 350 px and two from 560 px. The worker fetches the page
+(`debateScreen`) and `src/ui/Debate.tsx` hands it to `public/debate.html`, a sandboxed extension page in a frame. The web page
+never sees the server's address or key, and a strict site policy can't block it (checked on GitHub, on `frame-src 'none'` and on
+`require-corp`). The frame reports its height, so there is one scrollbar, and links between debates stay inside. The screen is
+fetched again whenever it is shown, so it is always the library's current state.
+
+**Tests.** `server/test_contract.py` (47, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
 `tests/e2e/mcp.spec.ts` (both models: the debate button, declining, deleting, hidden instructions on a page; and read-only,
-waiting 40 s with the panel closed, Stop, off).
+waiting 40 s with the panel closed, Stop, off). They use port 8766, so a server in use isn't touched.

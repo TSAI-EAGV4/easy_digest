@@ -3,7 +3,7 @@
 - Page: https://paulgraham.com/greatwork.html
 - Selected text: (none)
 - Question: What does the essay say about curiosity? Quote the key line.
-- Time: 3.9 s · model cost: $0.0005
+- Time: 4.8 s · model cost: $0.0006
 - Tools used: search_page, give_answer
 
 ## Reasoning chain
@@ -12,9 +12,9 @@ The first request carries the system prompt, the tools and the question. Later o
 keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.
 The `.json` file next to this one has every request and response in full (`steps[].exchange`).
 
-**Step 1 · model** (1.4 s)
+**Step 1 · model** (1.6 s)
 
-<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6221 tokens read</summary>
+<details><summary>Request: system prompt + 12 tools + 1 message(s) · 6639 tokens read</summary>
 
 ```json
 {
@@ -36,7 +36,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 112 tokens out</summary>
+<details><summary>Response · 110 tokens out</summary>
 
 ```json
 {
@@ -58,9 +58,9 @@ The `.json` file next to this one has every request and response in full (`steps
 - `search_page` (extension) {"query":"curiosity","max_results":6}
   → ok: {"page_title":"How to Do Great Work","matches":[{"passage":"There's a kind of excited curiosity that's both the engine and the rudder of great work. It will not only drive you, but if you let it have its way, will also show you what to work on.","where":"about 4% into the page"},{"passage":"The thre…
 
-**Step 2 · model** (2.5 s)
+**Step 2 · model** (3.1 s)
 
-<details><summary>Request: 1 message(s) · continues from msg_011CiXo7… · 6973 tokens read</summary>
+<details><summary>Request: 1 message(s) · continues from msg_011CiXqd… · 7389 tokens read</summary>
 
 ```json
 {
@@ -89,7 +89,7 @@ The `.json` file next to this one has every request and response in full (`steps
 </details>
 
 
-<details><summary>Response · 510 tokens out</summary>
+<details><summary>Response · 509 tokens out</summary>
 
 ```json
 {
@@ -99,20 +99,20 @@ The `.json` file next to this one has every request and response in full (`steps
     "title": "What the essay says about curiosity",
     "sections": [
       {
-        "heading": "Key line",
-        "body": "The essay's central line is: **\"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\"**"
+        "heading": "Short answer",
+        "body": "Graham treats curiosity as the main engine of great work. It drives you, and it also tells you what to work on. The key line is: **\"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to.\"**"
       },
       {
-        "heading": "Main points",
-        "body": "- Curiosity is the \"engine and the rudder\" of great work: it drives you and, if you let it, shows you what to work on.\n- It is one of the three most powerful motives, along with delight and the desire to do something impressive.\n- Curiosity and originality are closely related. Curiosity is \"roughly to questions what originality is to answers,\" so at its best it is \"a creative force.\"\n- To find overlooked problems, Graham suggests being self-indulgent: letting curiosity have its way and tuning out the voice that says you should only work on \"important\" problems.\n- Young people have time to spend on slightly frivolous things, such as learning something just out of curiosity."
+        "heading": "Other points the essay makes",
+        "body": "- Curiosity is one of three powerful motives, along with delight and the desire to do something impressive.\n- It feeds originality. Graham says curiosity \"is itself a kind of originality; it's roughly to questions what originality is to answers.\"\n- It helps you find overlooked problems. You find them by \"letting your curiosity have its way\" and tuning out the voice that says you should only work on \"important\" problems.\n- Young people can use their spare time on curiosity-driven projects, such as learning something \"just out of curiosity.\""
       }
     ],
     "sources": [],
     "from_page": true,
     "follow_ups": [
-      "How does the essay say to find overlooked problems?",
-      "What does the essay say about delight and the desire to do something impressive?",
-      "How does the essay connect originality with working on questions?"
+      "How does the essay connect curiosity to finding overlooked problems?",
+      "What does Graham mean by saying the young have a lot of time?",
+      "Which other motives does the essay compare with curiosity?"
     ]
   }
 }
@@ -120,27 +120,26 @@ The `.json` file next to this one has every request and response in full (`steps
 
 </details>
 
-- `give_answer` (extension) {"title":"What the essay says about curiosity","sections":[{"heading":"Key line","body":"The essay's central line is: **\"Curiosity is the best guide. Your curiosity never lies, and it knows more than…
+- `give_answer` (extension) {"title":"What the essay says about curiosity","sections":[{"heading":"Short answer","body":"Graham treats curiosity as the main engine of great work. It drives you, and it also tells you what to work…
   → ok: {"shown_to_user":true}
 
 ## Answer
 
 ### What the essay says about curiosity
 
-**Key line**
+**Short answer**
 
-The essay's central line is: **"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to."**
+Graham treats curiosity as the main engine of great work. It drives you, and it also tells you what to work on. The key line is: **"Curiosity is the best guide. Your curiosity never lies, and it knows more than you do about what's worth paying attention to."**
 
-**Main points**
+**Other points the essay makes**
 
-- Curiosity is the "engine and the rudder" of great work: it drives you and, if you let it, shows you what to work on.
-- It is one of the three most powerful motives, along with delight and the desire to do something impressive.
-- Curiosity and originality are closely related. Curiosity is "roughly to questions what originality is to answers," so at its best it is "a creative force."
-- To find overlooked problems, Graham suggests being self-indulgent: letting curiosity have its way and tuning out the voice that says you should only work on "important" problems.
-- Young people have time to spend on slightly frivolous things, such as learning something just out of curiosity.
+- Curiosity is one of three powerful motives, along with delight and the desire to do something impressive.
+- It feeds originality. Graham says curiosity "is itself a kind of originality; it's roughly to questions what originality is to answers."
+- It helps you find overlooked problems. You find them by "letting your curiosity have its way" and tuning out the voice that says you should only work on "important" problems.
+- Young people can use their spare time on curiosity-driven projects, such as learning something "just out of curiosity."
 
 Follow-ups:
-- How does the essay say to find overlooked problems?
-- What does the essay say about delight and the desire to do something impressive?
-- How does the essay connect originality with working on questions?
+- How does the essay connect curiosity to finding overlooked problems?
+- What does Graham mean by saying the young have a lot of time?
+- Which other motives does the essay compare with curiosity?
 
