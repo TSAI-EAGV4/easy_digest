@@ -4,7 +4,7 @@
 
 import type { Msg } from '../background/llm/types';
 import { ASK_EFFORT, DEFAULT_SETTINGS, type AppError, type AskEffort, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
-import type { Api } from './api';
+import type { Api, AskRun } from './api';
 
 export interface Turn {
   question: string;
@@ -54,7 +54,7 @@ export class Chat {
   state = newChat(DEFAULT_SETTINGS.askModel);
   older: AskState[] = [];
   view: SavedChat['view'] = 'digest';
-  private stop = () => {};
+  private run: AskRun | null = null;
   private listeners = new Set<(s: AskState) => void>();
 
   constructor(
@@ -100,8 +100,18 @@ export class Chat {
 
   /** The Stop button. The question stays, marked as stopped. */
   cancel() {
-    this.stop();
+    this.run?.stop();
     this.set(cutOff(this.state, 'Stopped'));
+  }
+
+  /** The user's answer to a tool call that waits for approval. */
+  decide(id: string, approved: boolean) {
+    const turns = this.state.turns.map((t) => ({
+      ...t,
+      steps: t.steps.map((s) => (s.type === 'approval' && s.id === id && s.approved === undefined ? { ...s, approved } : s)),
+    }));
+    this.set({ ...this.state, turns }, false);
+    this.run?.decide(id, approved);
   }
 
   /** Reasoning for the next questions. */
@@ -132,7 +142,7 @@ export class Chat {
 
   /** Stops a running question and puts the current chat, if it has begun, with the earlier ones. */
   private leave() {
-    this.stop();
+    this.run?.stop();
     if (this.state.turns.length) this.older = [cutOff(this.state, 'You left this chat'), ...this.older];
   }
 
@@ -146,7 +156,7 @@ export class Chat {
     const finished = () => ({ running: false, seconds: (Date.now() - started) / 1000 });
     const { model, effort, history } = this.state;
     this.set({ ...this.state, turns: [...this.state.turns, { question, selected, steps: [], running: true }] });
-    this.stop = this.deps.api.ask(
+    this.run = this.deps.api.ask(
       { question, selected, page, links, model, effort, history },
       {
         // Steps are only saved with the answer: each carries a full request.

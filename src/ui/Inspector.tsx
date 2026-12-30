@@ -111,6 +111,13 @@ function decision(step: ModelStep): ComponentChildren {
   );
 }
 
+/** Who ran a tool, and on whose word. */
+function ranBy(t: ToolStep): string {
+  if (t.approved === false) return 'You declined it, so it did not run.';
+  const by = t.via === 'mcp' ? 'The MCP server ran it (tools/call)' : 'The extension ran it';
+  return `${by}${t.approved ? ' after you approved it' : ''}.`;
+}
+
 // ---------- Cards ----------
 
 /** A numbered step on the timeline. */
@@ -280,7 +287,7 @@ export function Inspector(props: {
               testId="tool-call"
               label={`Tool call ${c.n}`}
               name={t.name}
-              note={`Asked for by LLM call ${c.from}. EasyDigest runs it and sends the output with the next LLM call.`}
+              note={`Asked for by LLM call ${c.from}. ${ranBy(t)} The output goes to the model with the next LLM call.`}
               stats={secs(t.ms)}
             >
               <JsonFold stage="Input" text={props.toolInput(t)} value={t.args} copy={props.copy} />

@@ -13,6 +13,8 @@ export interface ToolSpec {
   name: string;
   description: string;
   schema: object;
+  /** False if the schema has optional fields, as those of the MCP server do. */
+  strict?: boolean;
 }
 
 export interface ToolCall {
@@ -42,7 +44,7 @@ export type Msg =
        * blocks), replayed as-is on the next request so hidden reasoning and signed
        * blocks survive. Only used by the provider that wrote it.
        */
-      native?: { provider: Provider; items: unknown[]; /** The reply's id, to continue the conversation from. */ id?: string; effort?: CallEffort | null };
+      native?: { provider: Provider; items: unknown[]; /** The reply's id, to continue the conversation from. */ id?: string; effort?: CallEffort | null; tools?: string };
     }
   | { role: 'tool'; results: ToolResult[] };
 
@@ -84,6 +86,8 @@ export interface TurnRequest {
    */
   keep?: 'continue' | 'restart';
   signal: AbortSignal;
+  /** The user stopped the question. */
+  cancel?: AbortSignal;
   /** Called when the API starts to reply. */
   onStart?: () => void;
   /** Called with all text of this turn received so far, as the model writes it. */
@@ -111,13 +115,16 @@ export function addUsage(into: Usage, u: Usage) {
   into.output += u.output;
 }
 
+/** Which tools a request offers, in short. */
+export const toolNames = (tools: ToolSpec[] = []) => tools.map((t) => t.name).join(' ');
+
 /** With `keep: 'continue'`: the reply to continue from, and the messages the provider hasn't seen. */
-export function unsent(req: Pick<TurnRequest, 'keep' | 'messages' | 'opt'>, provider: Provider): { previousId?: string; messages: Msg[] } {
+export function unsent(req: Pick<TurnRequest, 'keep' | 'messages' | 'opt' | 'tools'>, provider: Provider): { previousId?: string; messages: Msg[] } {
   const { keep, messages } = req;
   const at = messages.findLastIndex((m) => m.role === 'assistant');
   const last = messages[at];
   if (keep !== 'continue' || last?.role !== 'assistant' || last.native?.provider !== provider || !last.native.id) return { messages };
-  // A Claude thread can't change its effort: a new one is started with everything.
-  if (provider === 'anthropic' && last.native.effort !== req.opt.effort) return { messages };
+  // A Claude thread can't change its effort or its tools: a new one is started with everything.
+  if (provider === 'anthropic' && (last.native.effort !== req.opt.effort || last.native.tools !== toolNames(req.tools))) return { messages };
   return { previousId: last.native.id, messages: messages.slice(at + 1) };
 }

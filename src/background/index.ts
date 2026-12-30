@@ -1,5 +1,5 @@
 // Background service worker: toolbar toggle, digest stream and message router.
-// All model and web-search calls happen here, so the keys never reach the page.
+// All model and MCP server calls happen here, so the keys and tokens never reach the page.
 
 import {
   ASK_PORT,
@@ -22,10 +22,11 @@ import {
   runOverviewLevels,
   runPointDetails,
 } from './digest';
-import { runAgent } from './agent';
+import { runAgent, type AgentContext } from './agent';
 import { forgetTab, loadChat, saveChat } from './chats';
 import { createMenu, onMenuClick } from './menu';
 import { stats } from './llm/harness';
+import { connect } from './mcp';
 import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 
@@ -107,26 +108,51 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void)
 
 // ---------- Ask agent (port) ----------
 
-/** One question: run the agent loop, streaming each step. */
+/** Shows a page of the MCP server next to the tab the question came from. */
+async function openPage(url: string, from?: chrome.tabs.Tab) {
+  await chrome.tabs
+    .create({ url, ...(from ? { openerTabId: from.id, windowId: from.windowId, index: from.index + 1 } : {}) })
+    .catch(() => chrome.tabs.create({ url }));
+}
+
+/** One question: run the agent loop, streaming each step. When the page lets go of the port, the loop stops. */
 function answerOnPort(port: chrome.runtime.Port) {
-  let open = true;
-  port.onDisconnect.addListener(() => (open = false));
+  const stopped = new AbortController();
+  const waiting = new Map<string, (approved: boolean) => void>();
+  port.onDisconnect.addListener(() => {
+    stopped.abort();
+    waiting.forEach((decide) => decide(false));
+  });
   const post = (m: AskPortOut) => {
-    if (!open) return;
+    if (stopped.signal.aborted) return;
     try {
       port.postMessage(m);
     } catch {
-      open = false;
+      stopped.abort();
     }
   };
+  const approve = async (id: string) => {
+    if (stopped.signal.aborted) return false;
+    // Chrome stops a worker that does nothing for 30 s; the user may take longer to decide.
+    const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), 20_000);
+    const approved = await new Promise<boolean>((decide) => waiting.set(id, decide));
+    clearInterval(keepAlive);
+    waiting.delete(id);
+    return approved;
+  };
   port.onMessage.addListener(async (msg: AskPortIn) => {
-    const ctx = {
-      page: msg.page,
-      links: msg.links,
-      exaKey: __EXA_API_KEY__,
-    };
+    if (msg.type === 'decide') return waiting.get(msg.id)?.(msg.approved === true);
     try {
       const settings = await getSettings();
+      const ctx: AgentContext = {
+        page: msg.page,
+        links: msg.links,
+        server: await connect(settings.library, __MCP_TOKENS__),
+        askFirst: settings.library === 'full',
+        approve,
+        open: (url) => void openPage(url, port.sender?.tab),
+        signal: stopped.signal,
+      };
       const r = await runAgent(
         { question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
         ctx,

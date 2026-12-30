@@ -46,9 +46,17 @@ export interface AskStream {
   onError(error: AppError): void;
 }
 
+export interface AskRun {
+  stop(): void;
+  /** Approve or decline a tool call that waits for the user. */
+  decide(id: string, approved: boolean): void;
+}
+
+const NO_RUN: AskRun = { stop() {}, decide() {} };
+
 export interface Api {
-  /** Asks the agent a question; returns a function that stops it. */
-  ask(req: AskRequest, stream: AskStream): () => void;
+  /** Asks the agent a question. */
+  ask(req: AskRequest, stream: AskStream): AskRun;
   /** Starts a digest; returns a function that stops listening. */
   digest(page: PageInput, force: boolean, stream: DigestStream): () => void;
   levels(page: PageInput, digest: Digest): Promise<Result<Digest>>;
@@ -132,7 +140,7 @@ export const backgroundApi: Api = {
       port = chrome.runtime.connect({ name: ASK_PORT });
     } catch (e) {
       s.onError(lostConnection(e));
-      return () => {};
+      return NO_RUN;
     }
     const finish = () => {
       done = true;
@@ -161,8 +169,13 @@ export const backgroundApi: Api = {
       done = true;
       s.onError(lostConnection(e));
     }
-    return () => {
-      if (!done) finish();
+    return {
+      stop: () => {
+        if (!done) finish();
+      },
+      decide: (id, approved) => {
+        if (!done) port.postMessage({ type: 'decide', id, approved } satisfies AskPortIn);
+      },
     };
   },
   async levels(page, digest) {
@@ -193,7 +206,7 @@ export const sampleApi: Api = {
       await wait(500);
       if (stopped) return;
       s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, written: 0, output: 0 }, exchange: { endpoint: 'sample', request: { messages: [{ role: 'user', content: req.question }] }, response: null } });
-      s.onStep({ type: 'tool', step: 1, id: 'c1', name: 'search_page', args, result: { ok: true, data: { matches: [] } }, ms: 3 });
+      s.onStep({ type: 'tool', step: 1, id: 'c1', name: 'search_page', args, result: { ok: true, data: { matches: [] } }, ms: 3, via: 'extension' });
       await wait(500);
       if (stopped) return;
       s.onAnswer(
@@ -208,7 +221,7 @@ export const sampleApi: Api = {
         { input: 0, cached: 0, written: 0, output: 0 },
       );
     })();
-    return () => (stopped = true);
+    return { ...NO_RUN, stop: () => void (stopped = true) };
   },
   digest(_page, _force, s) {
     let stopped = false;

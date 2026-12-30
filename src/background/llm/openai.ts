@@ -93,7 +93,7 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
     input: [...(previousId ? [] : [{ role: 'developer', content: tools.length ? [cachedText(req.system)] : req.system }]), ...toInput(messages)],
     ...(tools.length
       ? {
-          tools: tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: true })),
+          tools: tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: t.strict ?? true })),
           // Hidden reasoning comes back encrypted, so the conversation can be sent in full if needed.
           include: ['reasoning.encrypted_content'],
         }

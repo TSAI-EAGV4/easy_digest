@@ -121,6 +121,8 @@ export interface PageLink {
 
 export type Effort = 'low' | 'medium' | 'high';
 
+export type LibraryAccess = 'full' | 'read' | 'off';
+
 /** auto = match the page's own light/dark look. */
 export type ThemeChoice = 'auto' | 'light' | 'dark';
 
@@ -138,6 +140,8 @@ export interface Settings {
   priority: boolean;
   /** The model the Ask agent uses (switchable in the Ask tab). */
   askModel: string;
+  /** What Ask may do on the EasyDigest server: change the library, only read it, or not use the server. */
+  library: LibraryAccess;
 }
 
 /** Claude models (claude-…) go to Anthropic's API; everything else to OpenAI. */
@@ -159,6 +163,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fastFirstView: true,
   priority: false,
   askModel: 'gpt-6-luna',
+  library: 'full',
 };
 
 /** Reasoning levels of the Ask agent that both models accept, for its slider. */
@@ -218,6 +223,10 @@ export type ToolOutputView = { ok: true; data: unknown } | { ok: false; error: s
 /** One step of the agent's reasoning chain, shown live in the Ask tab and kept in the log. */
 export type AskStep =
   | { type: 'thinking'; step: number }
+  /** Whether the MCP server was there when the question was asked. */
+  | { type: 'server'; tools: number; problem?: string }
+  /** A tool that changes data waits for the user. `before`: the finding it would change. */
+  | { type: 'approval'; step: number; id: string; name: string; args: unknown; before?: unknown; approved?: boolean }
   | {
       type: 'model';
       step: number;
@@ -230,4 +239,4 @@ export type AskStep =
       /** Set when the call failed. */
       error?: string;
     }
-  | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number };
+  | { type: 'tool'; step: number; id: string; name: string; args: unknown; result: ToolOutputView; ms: number; via: 'extension' | 'mcp'; /** What the user decided, if they were asked. */ approved?: boolean; /** A page of the server that was opened for the user. */ open?: string };

@@ -9,12 +9,14 @@ import logging
 import os
 import re
 import secrets
+import socket
 import sys
 import time
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
+import fastmcp
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 from fastmcp.exceptions import NotFoundError, ToolError
@@ -37,6 +39,7 @@ load_dotenv(HERE.parent / ".env")
 logging.basicConfig(level=logging.WARNING, format="%(message)s")  # to stderr: stdout belongs to the protocol
 log = logging.getLogger("easydigest")
 log.setLevel(logging.INFO)
+fastmcp.settings.log_level = "CRITICAL"
 logging.getLogger("fastmcp").setLevel(logging.CRITICAL)  # Guard reports every failure in one line
 
 store = Store(Path(os.environ.get("EASYDIGEST_LIBRARY") or HERE / "data" / "library.json"))
@@ -251,6 +254,9 @@ if __name__ == "__main__":
     if "--stdio" in sys.argv:
         mcp.run(transport="stdio", show_banner=False)
     else:
+        with socket.socket() as probe:
+            if probe.connect_ex((HOST, PORT)) == 0:
+                sys.exit(f"Port {PORT} is already in use. The server is probably running in another terminal: use that one, or stop it first.")
         mcp.auth = verifier(load_tokens())
         log.info("EasyDigest MCP server on http://%s:%s/mcp  (library: %s)\nStop it with Ctrl+C.\n", HOST, PORT, store.path)
         mcp.run(transport="http", host=HOST, port=PORT, show_banner=False, log_level="warning", **HTTP)

@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
-import { DEFAULT_SETTINGS, MODELS, type Effort, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
+import { DEFAULT_SETTINGS, MODELS, type Effort, type LibraryAccess, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
 
 const EFFORTS: Effort[] = ['low', 'medium', 'high'];
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'auto', label: 'Match page' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
+];
+
+const ACCESS: Array<{ value: LibraryAccess; label: string }> = [
+  { value: 'full', label: 'Full' },
+  { value: 'read', label: 'Read only' },
+  { value: 'off', label: 'Off' },
 ];
 
 const LOST = 'EasyDigest was updated or reloaded. Refresh this page and try again.';
@@ -133,6 +139,21 @@ export function Settings(props: {
           ))}
         </div>
         <p class="ed-field-help">"Match page" picks light or dark from the page you're reading.</p>
+      </div>
+
+      <div class="ed-field">
+        <label>Library access</label>
+        <div class="ed-segment" role="group" aria-label="Library access">
+          {ACCESS.map((a) => (
+            <button key={a.value} aria-pressed={settings.library === a.value} data-testid={`library-${a.value}`} onClick={() => update({ library: a.value })}>
+              {a.label}
+            </button>
+          ))}
+        </div>
+        <p class="ed-field-help">
+          What Ask may do on the EasyDigest server (web search, your research library, the dashboard). Full asks you before every
+          change. With Read only the server refuses changes. Off uses only the page.
+        </p>
       </div>
 
       <div class="ed-field">

@@ -2,7 +2,7 @@
 declare const __OPENAI_API_KEY__: string;
 declare const __ANTHROPIC_API_KEY__: string;
 /** Exa web search, used by the Ask agent's web_search and read_url tools. */
-declare const __EXA_API_KEY__: string;
+declare const __MCP_TOKENS__: { full: string; read: string };
 /** EASYDIGEST_MODEL from .env (default gpt-6-luna). */
 declare const __DEFAULT_MODEL__: string;
 declare const __TEST_BUILD__: boolean;

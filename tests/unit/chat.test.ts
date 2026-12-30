@@ -12,9 +12,10 @@ function setup(saved?: SavedChat) {
   let stream!: AskStream;
   const stop = vi.fn();
   const save = vi.fn();
-  const api: any = { ask: vi.fn((_req, s) => ((stream = s), stop)) };
+  const decide = vi.fn();
+  const api: any = { ask: vi.fn((_req, s) => ((stream = s), { stop, decide })) };
   const chat = new Chat({ api, save }, saved);
-  return { chat, api, save, stop, stream: () => stream };
+  return { chat, api, save, stop, decide, stream: () => stream };
 }
 
 describe('Chat', () => {
@@ -52,6 +53,15 @@ describe('Chat', () => {
     expect(chat.state.turns[0].error?.message).toMatch(/^Stopped/);
     chat.ask('next', '', page, []);
     expect(api.ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes on a decision once and remembers it', () => {
+    const { chat, decide, stream } = setup();
+    chat.ask('q', '', page, []);
+    stream().onStep({ type: 'approval', step: 1, id: 'c1', name: 'delete_finding', args: {} });
+    chat.decide('c1', false);
+    expect(decide).toHaveBeenCalledWith('c1', false);
+    expect(chat.state.turns[0].steps[0]).toMatchObject({ approved: false });
   });
 
   it('New chat keeps the old one, which can be opened and continued', () => {

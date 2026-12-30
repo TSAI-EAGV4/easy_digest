@@ -14,6 +14,7 @@ export async function getSettings(): Promise<Settings> {
   // Only the two offered models; anything older falls back to the default.
   if (stored.model && !isKnownModel(stored.model)) delete stored.model;
   if (stored.askModel && !isKnownModel(stored.askModel)) delete stored.askModel;
+  if (stored.library && !['full', 'read', 'off'].includes(stored.library)) delete stored.library;
   return { ...DEFAULT_SETTINGS, ...stored };
 }
 

@@ -52,7 +52,7 @@ for (const wait of [true, false]) {
     await expect(answers).toHaveCount(3, { timeout: READY });
 
     // From the digest while an answer is being written: the question waits in the text box.
-    await input.fill('And in one sentence?');
+    await input.fill('Find three recent studies on this and compare what they say.'); // slow enough to stop
     await page.keyboard.press('Enter');
     await page.getByTestId('tab-digest').click();
     await page.getByTestId('overview').click({ clickCount: 3 });

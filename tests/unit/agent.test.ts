@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { runAgent } from '../../src/background/agent';
-import { runTool, searchPage, type ToolContext } from '../../src/background/tools';
+import { runAgent, type AgentContext } from '../../src/background/agent';
+import { runTool, searchPage } from '../../src/background/tools';
 import type { PageInput } from '../../src/shared/types';
 
 const page: PageInput = {
@@ -12,13 +12,16 @@ const page: PageInput = {
   coveragePct: 100,
 };
 
-const ctx = (over: Partial<ToolContext> = {}): ToolContext => ({
+const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
   page,
   links: [
     { text: 'Lactic acid bacteria', url: 'https://en.wikipedia.org/wiki/Lactic_acid_bacteria' },
     { text: 'Home', url: 'https://example.com/' },
   ],
-  exaKey: '',
+  server: { problem: 'not running' },
+  askFirst: true,
+  approve: async () => true,
+  open: () => {},
   ...over,
 });
 
@@ -50,8 +53,6 @@ describe('tools', () => {
     const cases: Array<[string, unknown]> = [
       ['search_page', { query: 'chocolate', max_results: 3 }],
       ['list_page_links', { filter: 'zzz' }],
-      ['read_url', { url: 'not a url' }],
-      ['web_search', { query: 'x', num_results: 3 }], // no EXA key
       ['no_such_tool', {}],
     ];
     for (const [name, args] of cases) {
@@ -67,25 +68,6 @@ describe('tools', () => {
   it('list_page_links filters by text or URL', async () => {
     const r = await runTool('list_page_links', { filter: 'bacteria' }, ctx());
     expect(r).toEqual({ ok: true, data: { total: 1, links: [ctx().links[0]] } });
-  });
-
-  it('web_search calls Exa and returns title, url, date and extract', async () => {
-    const fetch = vi.fn(async () =>
-      Response.json({ results: [{ title: 'Study', url: 'https://s.org/1', publishedDate: '2026-03-04T00:00:00Z', text: 'Bacteria  outnumber\nyeast.' }] }),
-    );
-    vi.stubGlobal('fetch', fetch);
-    const r = await runTool('web_search', { query: 'starter ratio', num_results: 2 }, ctx({ exaKey: 'exa-test' }));
-    expect(r).toEqual({ ok: true, data: { query: 'starter ratio', results: [{ title: 'Study', url: 'https://s.org/1', published: '2026-03-04', extract: 'Bacteria outnumber yeast.' }] } });
-    const [url, init] = fetch.mock.calls[0] as any;
-    expect(url).toBe('https://api.exa.ai/search');
-    expect(init.headers['x-api-key']).toBe('exa-test');
-    expect(JSON.parse(init.body)).toMatchObject({ query: 'starter ratio', numResults: 2 });
-  });
-
-  it('read_url turns a crawl failure into a hint', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ results: [], statuses: [{ status: 'error', error: { tag: 'CRAWL_NOT_FOUND' } }] })));
-    const r = await runTool('read_url', { url: 'https://gone.example/x' }, ctx({ exaKey: 'k' }));
-    expect(r).toMatchObject({ ok: false, error: "Couldn't read that page (CRAWL_NOT_FOUND)." });
   });
 });
 
@@ -121,7 +103,7 @@ describe('agent loop (OpenAI)', () => {
       ['function_call_output'],
     ]);
     // OpenAI doesn't keep the tools, so they go with every request.
-    expect(bodies.every((b) => b.store && b.tools.length === 5)).toBe(true);
+    expect(bodies.every((b) => b.store && b.tools.length === 3)).toBe(true);
     expect(steps.filter((s) => s.type === 'model').map((s) => !!s.error)).toEqual([false, true, false, false]);
   });
 
@@ -156,7 +138,7 @@ describe('agent loop (OpenAI)', () => {
     const q = JSON.parse(bodies[0].input[1].content);
     expect(q).toMatchObject({ question: 'What is in a starter?', selected_text: 'starter', page: { title: 'Sourdough' } });
     expect(bodies[0].reasoning).toEqual({ effort: 'medium' });
-    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'web_search', 'read_url', 'give_answer']);
+    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['search_page', 'list_page_links', 'give_answer']);
     // Turn 2 carries everything so far: the reasoning item replayed, the call and its JSON result.
     const t2 = bodies[1].input;
     expect(t2.find((i: any) => i.type === 'reasoning')).toMatchObject({ encrypted_content: 'xyz' });
@@ -195,7 +177,7 @@ describe('agent loop (OpenAI)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => openaiReply([call(`c${Math.random()}`, 'search_page', { query: 'nothing here', max_results: 2 })])));
     const r = await runAgent({ question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), () => {});
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error.message).toMatch(/No answer after 8 steps.*No passage/);
+    if (!r.ok) expect(r.error.message).toMatch(/No answer after 10 steps.*No passage/);
   });
 });
 
@@ -271,7 +253,7 @@ describe('agent loop (Claude)', () => {
     vi.stubGlobal('fetch', vi.fn(async (_u: any, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!)));
     const r = await runAgent({ question: 'links?', selected: '', page, apiKey: 'sk-ant', model: 'claude-haiku-5-5', history: [] }, ctx(), () => {});
     expect(r.ok && r.data.answer.title).toBe('Bacteria and yeast');
-    expect(bodies[0].tools.find((t: any) => t.name === 'web_search').input_schema.required).toEqual(['query', 'num_results']);
+    expect(bodies[0].tools.find((t: any) => t.name === 'search_page').input_schema.required).toEqual(['query', 'max_results']);
     expect(bodies[0].output_config).toEqual({ effort: 'medium' });
     const [results] = bodies[1].messages;
     expect(results.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1', is_error: false });

@@ -23,6 +23,10 @@ def plain(text: str) -> str:
     return text.replace("{{", "{\u200b{").replace("}}", "}\u200b}").replace("<!--", "<\u200b!--")
 
 
+def short(text: str, n: int) -> str:
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
 def site(url: str) -> str:
     return urlsplit(url).hostname or "local file"
 
@@ -55,9 +59,9 @@ def _table(findings: list[Finding]) -> None:
     for f in findings:
         data = {
             "id": f.id,
-            "claim": plain(f.claim if len(f.claim) <= 110 else f.claim[:109] + "…"),
+            "claim": plain(short(f.claim, 110)),
             "verdict": f.verdict,
-            "page": plain(f.page_title[:60]),
+            "page": plain(short(f.page_title, 60)),
             "sources": len(f.sources),
             "updated": f.updated[:10],
         }
@@ -185,7 +189,7 @@ def build(findings: list[Finding], title: str = "Research library", page_url: st
                         CardTitle("By page")
                     with CardContent():
                         BarChart(
-                            data=[{"page": plain(titles[u][:22]), **{v: sum(f.page_url == u and f.verdict == v for f in findings) for v in shown}} for u, _ in pages],
+                            data=[{"page": plain(short(titles[u], 22)), **{v: sum(f.page_url == u and f.verdict == v for f in findings) for v in shown}} for u, _ in pages],
                             series=[ChartSeries(data_key=v, label=v.capitalize(), color=COLORS[v]) for v in shown],
                             x_axis="page", stacked=True, show_legend=True, height=240, animate=False,
                         )

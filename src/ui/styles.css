@@ -1470,6 +1470,83 @@
   white-space: normal;
   color: var(--accent-strong) !important;
 }
+/* A change to the library waits for the user. */
+.ed-approval {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--accent-line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.ed-approval h4 {
+  margin: 0 0 8px;
+  font: 600 15px/1.4 var(--sans);
+}
+.ed-approval-body {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ed-approval-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ed-approval-body li + li {
+  margin-top: 10px;
+}
+.ed-approval-body blockquote {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+}
+.ed-approval-body small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ed-approval-body s {
+  color: var(--muted);
+}
+.ed-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ed-verdict {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--hover);
+  color: var(--muted);
+  font: 600 12px/1.5 var(--sans);
+}
+.ed-verdict.is-supported {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.ed-verdict.is-disputed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ed-tab-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: middle;
+}
+.ed-step-open {
+  display: inline-block;
+  margin: 6px 0 2px 18px;
+}
+
 .ed-ask-error {
   margin-top: 10px;
   padding: 10px 14px;

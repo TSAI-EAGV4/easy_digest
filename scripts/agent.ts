@@ -5,6 +5,10 @@
 //   npm run agent -- --models gpt-6-luna       # one model
 //   npm run agent -- --only 2                  # one example
 //
+// The MCP server must be running. Changes are approved or declined as each example says, so
+// give the server a library of its own first:
+//   EASYDIGEST_LIBRARY=/tmp/example-library.json npm run server
+//
 // It uses the extension's own agent loop, tools and harness (src/background/agent.ts).
 // Pages are read in Chromium with the extension's own extractor.
 
@@ -12,8 +16,8 @@ import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { runAgent } from '../src/background/agent';
+import { connect } from '../src/background/mcp';
 import type { Msg } from '../src/background/llm/types';
-import type { ToolContext } from '../src/background/tools';
 import { readRequest, readResponse, type Entry } from '../src/shared/exchange';
 import { isClaude, type AskStep, type PageInput, type PageLink } from '../src/shared/types';
 
@@ -21,6 +25,10 @@ interface Example {
   url: string;
   selected: string;
   question: string;
+  /** What the user answers when a change needs approval. */
+  approve?: boolean;
+  /** Use the read-only token. */
+  readOnly?: boolean;
 }
 
 const EXAMPLES: Example[] = [
@@ -43,6 +51,25 @@ const EXAMPLES: Example[] = [
     url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching',
     selected: 'stale-while-revalidate',
     question: 'Is this supported in all major browsers today?',
+  },
+  {
+    // The assignment's one prompt: the internet, the local file and the dashboard.
+    url: 'https://en.wikipedia.org/wiki/Sourdough',
+    selected: '',
+    question: 'Check three main claims on this page against the web, save the findings to my library, and show me a dashboard.',
+    approve: true,
+  },
+  {
+    url: 'https://en.wikipedia.org/wiki/Sourdough',
+    selected: '',
+    question: 'Delete the newest finding in my library.',
+    approve: false,
+  },
+  {
+    url: 'https://paulgraham.com/greatwork.html',
+    selected: '',
+    question: 'Save the key line about curiosity to my library as an unchecked note.',
+    readOnly: true,
   },
 ];
 
@@ -130,8 +157,11 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
       const kept = req.continues ? ` · continues from ${req.continues.slice(0, 12)}…` : '';
       lines.push(details(`Request: ${sent}${kept} · ${s.usage.input} tokens read`, req.entries));
       lines.push(details(`Response · ${s.usage.output} tokens out`, readResponse(s.exchange.response)));
+    } else if (s.type === 'approval') {
+      lines.push(`- **Waits for approval:** \`${s.name}\``);
     } else if (s.type === 'tool') {
-      lines.push(`- \`${s.name}\` ${short(s.args, 200)}`);
+      const by = s.via === 'mcp' ? 'MCP server' : 'extension';
+      lines.push(`- \`${s.name}\` (${by}${s.approved === undefined ? '' : s.approved ? ', approved by the user' : ', declined by the user'}) ${short(s.args, 200)}`);
       lines.push(`  → ${s.result.ok ? 'ok' : 'error'}: ${short(s.result.ok ? s.result.data : { error: s.result.error, hint: s.result.hint }, 300)}`);
     }
   }
@@ -151,23 +181,29 @@ async function main() {
   console.log(`Reading ${examples.length} page(s)…`);
   const pages = await readPages([...new Set(examples.map((e) => e.ex.url))]);
   fs.mkdirSync('logs', { recursive: true });
-  const exaKey = envKey('EXA_API_KEY');
+  const tokens = JSON.parse(fs.readFileSync('server/data/tokens.json', 'utf8'));
 
   for (const model of MODELS) {
     const apiKey = envKey(isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY');
     for (const { n, ex } of examples) {
       const { page, links } = pages.get(ex.url)!;
-      const ctx: ToolContext = {
+      const server = await connect(ex.readOnly ? 'read' : 'full', tokens);
+      if ('problem' in server) throw new Error(server.problem);
+      const ctx = {
         page,
         links,
-        exaKey,
+        server,
+        askFirst: !ex.readOnly,
+        approve: async () => ex.approve === true,
+        open: () => {},
       };
       const steps: AskStep[] = [];
       console.log(`\n[${model}] example ${n}: ${ex.question}`);
       const t0 = Date.now();
       const r = await runAgent({ question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
         if (s.type === 'thinking') return;
-        steps.push(s);
+        // The dashboard's address only works while that server runs.
+        steps.push(s.type === 'tool' && s.open ? { ...s, open: s.open.split('?')[0] } : s);
         if (s.type === 'tool') console.log(`  ${s.result.ok ? '✓' : '✗'} ${s.name} ${short(s.args, 100)}`);
       });
       const ms = Date.now() - t0;

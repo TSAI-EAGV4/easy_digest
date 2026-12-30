@@ -6,13 +6,14 @@
 //                                    Playwright can open the overlay without a
 //                                    real toolbar click (activeTab needs a user gesture)
 //
-// OPENAI_API_KEY, ANTHROPIC_API_KEY and EXA_API_KEY (web search for Ask) are read from .env and injected into background.js
-// only. EASYDIGEST_MODEL picks the default model (an OpenAI or a Claude model).
+// OPENAI_API_KEY and ANTHROPIC_API_KEY from .env, and the MCP server's tokens from server/data/tokens.json,
+// are injected into background.js only. (The server reads EXA_API_KEY itself.) EASYDIGEST_MODEL picks the default model (an OpenAI or a Claude model).
 // dist/ and dist-test/ are git-ignored for that reason.
 
 import { build, context } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,17 +37,28 @@ function readEnv() {
   });
 }
 
+/** The MCP server's tokens, made here if the server hasn't yet (server/main.py does the same). */
+async function serverTokens() {
+  const file = path.join(root, 'server/data/tokens.json');
+  if (!existsSync(file)) {
+    const token = () => randomBytes(24).toString('base64url');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify({ full: token(), read: token() }, null, 2) + '\n', { mode: 0o600 });
+  }
+  const { full, read } = JSON.parse(await readFile(file, 'utf8'));
+  return JSON.stringify({ full, read });
+}
+
 const env = await readEnv();
 const openaiKey = env.OPENAI_API_KEY ?? '';
 // The e2e tests use OpenAI unless EASYDIGEST_MODEL is set in the shell.
 const model = process.env.EASYDIGEST_MODEL || (isTest ? 'gpt-6-luna' : env.EASYDIGEST_MODEL) || 'gpt-6-luna';
 const anthropicKey = env.ANTHROPIC_API_KEY ?? '';
-const exaKey = env.EXA_API_KEY ?? '';
 const neededKey = model.startsWith('claude') ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY';
 if (!env[neededKey]) {
   console.warn(`⚠  ${neededKey} is empty in .env (model ${model}) — add a key in the extension settings instead.`);
 }
-const noKeys = { __OPENAI_API_KEY__: '""', __ANTHROPIC_API_KEY__: '""', __EXA_API_KEY__: '""' };
+const noKeys = { __OPENAI_API_KEY__: '""', __ANTHROPIC_API_KEY__: '""', __MCP_TOKENS__: '{"full":"","read":""}' };
 
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -73,7 +85,7 @@ const entries = [
     entryPoints: [path.join(root, 'src/background/index.ts')],
     outfile: path.join(outdir, 'background.js'),
     define: { ...common.define, __OPENAI_API_KEY__: JSON.stringify(openaiKey), __ANTHROPIC_API_KEY__: JSON.stringify(anthropicKey),
-      __EXA_API_KEY__: JSON.stringify(exaKey),
+      __MCP_TOKENS__: await serverTokens(),
     },
   },
   {

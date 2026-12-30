@@ -4,7 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { MessageStream } from '@anthropic-ai/sdk/lib/MessageStream';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { unsent, type Msg, type TurnRequest, type TurnResult } from './types';
+import { toolNames, unsent, type Msg, type TurnRequest, type TurnResult } from './types';
 
 export const ANTHROPIC_API = 'https://api.anthropic.com';
 const THREADS_BETA = 'message-threads-2026-08-12';
@@ -90,7 +90,7 @@ export async function anthropicTurn(req: TurnRequest): Promise<TurnResult> {
     const written = u.cache_creation_input_tokens ?? 0;
     return {
       kind: 'done',
-      message: { role: 'assistant', text, calls, native: { provider: 'anthropic', items: msg.content, id: msg.id, effort: opt.effort } },
+      message: { role: 'assistant', text, calls, native: { provider: 'anthropic', items: msg.content, id: msg.id, effort: opt.effort, tools: toolNames(tools) } },
       usage: { input: u.input_tokens + cached + written, cached, written, output: u.output_tokens },
     };
   } catch (e) {

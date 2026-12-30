@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
+import { Approval, pendingApproval } from './Approval';
 import type { AskState, Chat, Turn } from './chat';
 import { IconClose } from './icons';
 import { Inspector } from './Inspector';
@@ -19,6 +20,12 @@ const TOOL_LABELS: Record<string, string> = {
   list_page_links: 'Listed page links',
   web_search: 'Searched the web',
   read_url: 'Read a web page',
+  save_findings: 'Saved to the library',
+  list_findings: 'Looked in the library',
+  get_finding: 'Read a finding',
+  update_finding: 'Changed a finding',
+  delete_finding: 'Deleted a finding',
+  show_dashboard: 'Opened the dashboard',
   give_answer: 'Wrote the answer',
 };
 
@@ -26,6 +33,7 @@ const SUGGESTIONS = [
   'What is the main argument, in two sentences?',
   'Which claims here would be worth double-checking?',
   'Find newer sources on this topic.',
+  'Check the main claims on this page against the web, save the findings to my library, and show me a dashboard.',
 ];
 
 const SELECTION_SUGGESTIONS = ['Explain this simply.', 'Is this true? Check other sources.', 'Why does this matter here?'];
@@ -34,7 +42,9 @@ const SELECTION_SUGGESTIONS = ['Explain this simply.', 'Is this true? Check othe
 function argSummary(name: string, args: any): string {
   if (!args || typeof args !== 'object') return '';
   if (name === 'give_answer') return args.title ?? '';
-  const v = args.query ?? args.url ?? args.quote ?? args.filter;
+  if (name === 'save_findings') return `${args.findings?.length ?? 0} finding(s)`;
+  if (name === 'show_dashboard' || name === 'list_findings') return args.query || args.verdict || (args.page_url ? 'this page' : 'everything');
+  const v = args.query ?? args.url ?? args.quote ?? args.filter ?? args.finding_id;
   return typeof v === 'string' ? (v ? `"${v}"` : 'all links') : '';
 }
 
@@ -47,6 +57,9 @@ function resultSummary(step: Extract<AskStep, { type: 'tool' }>): string {
   if (step.name === 'list_page_links') return `${d.total} link(s)`;
   if (step.name === 'web_search') return `${d.results?.length ?? 0} result(s)`;
   if (step.name === 'read_url') return `${(d.text?.length ?? 0).toLocaleString()} characters from ${d.title || d.url}`;
+  if (step.name === 'save_findings') return `${d.saved?.length ?? 0} saved${d.already_saved?.length ? `, ${d.already_saved.length} already there` : ''}`;
+  if (step.name === 'list_findings') return `${d.total} finding(s)`;
+  if (step.name === 'show_dashboard') return `${d.findings_shown} finding(s) shown`;
   if (step.name === 'give_answer') return 'Answer accepted';
   return 'Done';
 }
@@ -85,7 +98,8 @@ function RichText({ text }: { text: string }) {
 function Steps({ turn }: { turn: Turn }) {
   const tools = turn.steps.filter((s) => s.type === 'tool') as Array<Extract<AskStep, { type: 'tool' }>>;
   const models = turn.steps.filter((s) => s.type === 'model') as Array<Extract<AskStep, { type: 'model' }>>;
-  const thinking = turn.running && turn.steps[turn.steps.length - 1]?.type !== 'model';
+  const last = turn.steps[turn.steps.length - 1]?.type;
+  const thinking = turn.running && last !== 'model' && !pendingApproval(turn.steps);
   return (
     <details class="ed-steps" open data-testid="ask-steps">
       <summary>
@@ -103,25 +117,39 @@ function Steps({ turn }: { turn: Turn }) {
               </li>
             ) : null;
           }
+          if (s.type === 'server' && s.problem) {
+            return (
+              <li key={i} class="ed-step is-note" data-testid="server-problem">
+                <span class="ed-step-dot" />
+                <span>{s.problem}</span>
+              </li>
+            );
+          }
           if (s.type !== 'tool') return null;
           return (
             <li key={i} class={`ed-step${s.result.ok ? '' : ' is-error'}`} data-testid="ask-step" data-tool={s.name}>
               <details>
                 <summary>
                   <span class="ed-step-dot" />
-                  <span class="ed-step-name">{TOOL_LABELS[s.name] ?? s.name}</span>
+                  <span class="ed-step-name">{s.result.ok ? (TOOL_LABELS[s.name] ?? s.name) : s.approved === false ? `Declined: ${s.name}` : s.via === 'mcp' ? `Failed: ${s.name}` : (TOOL_LABELS[s.name] ?? s.name)}</span>
                   <code class="ed-step-arg">{argSummary(s.name, s.args)}</code>
                   <span class="ed-step-result">{resultSummary(s)}</span>
                 </summary>
                 <div class="ed-step-io">
                   <div>
-                    <b>{s.name}</b> arguments
+                    <b>{s.name}</b> arguments ({s.via === 'mcp' ? 'run by the MCP server' : 'run by the extension'}
+                    {s.approved === true && ', approved by you'})
                   </div>
                   <pre>{JSON.stringify(s.args, null, 2)}</pre>
                   <div>Result ({s.ms} ms)</div>
                   <pre>{JSON.stringify(s.result, null, 2)}</pre>
                 </div>
               </details>
+              {s.open && (
+                <a class="ed-chip ed-step-open" href={s.open} target="_blank" rel="noopener" data-testid="open-dashboard">
+                  Open the dashboard
+                </a>
+              )}
             </li>
           );
         })}
@@ -371,7 +399,9 @@ export function Ask(props: {
             ))}
           </div>
         )}
-        {state.turns.map((t, i) => (
+        {state.turns.map((t, i) => {
+          const waiting = t.running && pendingApproval(t.steps);
+          return (
           <div class="ed-turn" key={i} data-testid="ask-turn">
             <div class="ed-question">
               {t.selected && <blockquote>{t.selected}</blockquote>}
@@ -391,6 +421,7 @@ export function Ask(props: {
             ) : (
               (t.steps.length > 0 || t.running) && <Steps turn={t} />
             )}
+            {waiting && <Approval key={waiting.id} step={waiting} onDecide={(ok) => props.chat.decide(waiting.id, ok)} />}
             {t.answer && !behind && <Answer answer={t.answer} onAsk={(q) => ask(q)} />}
             {t.error && (
               <div class="ed-ask-error" role="alert" data-testid="ask-error">
@@ -398,7 +429,8 @@ export function Ask(props: {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {props.selection && (

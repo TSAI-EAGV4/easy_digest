@@ -24,6 +24,7 @@ import {
 import { clampLevel, locatePart } from '../shared/util';
 import { send } from '../shared/messages';
 import type { Api } from './api';
+import { pendingApproval } from './Approval';
 import { Ask, type Incoming } from './Ask';
 import type { Chat } from './chat';
 import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
@@ -694,6 +695,7 @@ export function App({ api, host, chat, hostEl, onClose, registerClose, initialSe
                 }}
               >
                 Ask
+                {view !== 'ask' && askState.turns.some((t) => t.running && pendingApproval(t.steps)) && <span class="ed-tab-dot" title="Waiting for your approval" />}
               </button>
             </div>
             <span class="ed-spacer" />

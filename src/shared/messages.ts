@@ -68,8 +68,10 @@ export type DigestPortOut =
 
 export const ASK_PORT = 'ask';
 
-/** UI → worker: a question, with the chat so far. */
-export type AskPortIn = { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
+/** UI → worker: a question, with the chat so far; then a decision for each step that needs approval. */
+export type AskPortIn = { type: 'decide'; id: string; approved: boolean } | AskQuestion;
+
+export type AskQuestion = { type: 'ask'; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
 
 /** Worker → UI: reasoning steps as they happen, then the answer or an error. */
 export type AskPortOut =

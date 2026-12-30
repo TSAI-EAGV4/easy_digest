@@ -66,6 +66,8 @@ export async function sendTurn(req: Omit<TurnRequest, 'signal' | 'onStart'>, tim
 async function attempt(req: Omit<TurnRequest, 'signal' | 'onStart'>, timeoutMs: number, startMs: number): Promise<TurnResult | null> {
   const controller = new AbortController();
   let silent = false;
+  const cancel = () => controller.abort();
+  req.cancel?.addEventListener('abort', cancel);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const startTimer = setTimeout(() => {
     silent = startMs < timeoutMs;
@@ -85,6 +87,7 @@ async function attempt(req: Omit<TurnRequest, 'signal' | 'onStart'>, timeoutMs: 
     clearTimeout(timer);
     clearTimeout(startTimer);
     clearInterval(keepAlive);
+    req.cancel?.removeEventListener('abort', cancel);
   }
 }
 
