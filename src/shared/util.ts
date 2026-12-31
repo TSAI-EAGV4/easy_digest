@@ -21,6 +21,10 @@ export function normalizeUrl(raw: string): string {
   }
 }
 
+export function askQuestionKey(question: string): string {
+  return question.trim().replace(/\s+/gu, ' ').toLowerCase();
+}
+
 /** FNV-1a 32-bit hash as hex. Fast and good enough for cache keys. */
 export function hash(text: string): string {
   let h = 0x811c9dc5;

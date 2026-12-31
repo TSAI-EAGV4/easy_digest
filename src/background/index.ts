@@ -30,7 +30,7 @@ import {
   runPointDetails,
 } from './digest';
 import { runAgent, type AgentContext } from './agent';
-import { clearChats, deleteAskChat, deleteDebateChats, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
+import { clearChats, deleteAskChat, deleteDebateChats, findAskChat, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
 import { createMenu, onMenuClick } from './menu';
 import { fail, missingKey, stats } from './llm/harness';
 import { localDebateLibrary } from './debateLibrary';
@@ -347,6 +347,10 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
     case 'openChat': {
       const account = await sessionAccountId();
       return account === null ? null : openChat(msg.id, account);
+    }
+    case 'findAskChat': {
+      const account = await sessionAccountId();
+      return account === null ? null : findAskChat(msg.url, msg.question, msg.selected, account);
     }
     case 'deleteAskChat': {
       const account = await sessionAccountId();

@@ -1,9 +1,10 @@
 // The Ask tab: questions about the page, answered from the page and the web. Past questions from
 // every page stay under "Previous chats".
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
 import { MODELS, type ChatInfo } from '../shared/types';
+import { askQuestionKey } from '../shared/util';
 import { ChatView, isElsewhere, type ChatProps } from './ChatView';
 import { HistoryItem } from './HistoryItem';
 import { IconClose } from './icons';
@@ -40,6 +41,7 @@ export function Ask(
   const [draft, setDraft] = useState('');
   const [past, setPast] = useState<ChatInfo[]>([]);
   const [showPast, setShowPast] = useState(false);
+  const lookingUp = useRef(false);
   const running = state.turns.some((t) => t.running);
   const elsewhere = isElsewhere(state.page, page);
   const history = past.filter((c) => !chat.isDiscarded(c.id));
@@ -66,13 +68,29 @@ export function Ask(
     props.onIncomingDone();
   }, [props.incoming?.id]);
 
-  function ask(question: string, selected = '') {
+  async function ask(question: string, selected = '') {
     const q = question.trim();
-    if (!q || !page || running) return;
+    if (!q || !page || chat.running || lookingUp.current) return;
     // A chat from another page is only for reading: this page gets its own.
     if (elsewhere) chat.reset();
     setDraft('');
-    chat.ask(q, selected, page, props.links());
+    setShowPast(false);
+
+    const current = chat.state;
+    const last = current.turns.at(-1);
+    if (last?.answer && askQuestionKey(last.question) === askQuestionKey(q) && last.selected === selected) return;
+    // The same words can mean something different in the middle of a conversation.
+    if (!current.turns.length) {
+      lookingUp.current = true;
+      try {
+        const saved = await send({ type: 'findAskChat', url: page.url, question: q, selected }).catch(() => null);
+        if (chat.state.id !== current.id) return;
+        if (saved && await chat.open(saved.id, current.id)) return;
+      } finally {
+        lookingUp.current = false;
+      }
+    }
+    if (chat.state.id === current.id) chat.ask(q, selected, page, props.links());
   }
 
   /** Sends a question about the waiting selection, if there is one. */

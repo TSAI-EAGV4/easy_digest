@@ -23,7 +23,7 @@ Full design: [SPEC.md](SPEC.md) · TSAI EAG V4: Session 1, extended in Session 3
 
 It is one click in the **Debate** tab: pick one of the suggested questions.
 
-Open **Previous Digests**, **Previous Chats**, or **My Debates** from the matching tab or the EasyDigest toolbar icon’s right-click menu. Each lets you reopen or delete individual items stored in Chrome. Reopening history uses the saved result without another model call. Digest also reuses the saved summary when you revisit its page. Select **Regenerate** for a fresh summary.
+Open **Previous Digests**, **Previous Chats**, or **My Debates** from the matching tab or the EasyDigest toolbar icon’s right-click menu. Each lets you reopen or delete individual items stored in Chrome. Reopening history uses the saved result without another model call. Digest also reuses the saved summary when you revisit its page. Select **Regenerate** for a fresh summary. Repeating a standalone Ask question on the same page with the same selected text reopens its saved chat. Starting the same Debate question on its original page opens the saved debate.
 
 ## Contents
 

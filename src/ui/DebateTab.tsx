@@ -26,7 +26,7 @@ export function DebateTab(props: ChatProps) {
   const savedRequest = useRef(0);
   const starting = useRef(false);
   /** The start has two parts: questions for a new debate, and the saved ones. */
-  const [list, setList] = useState<'new' | 'saved'>(() => props.historyRequest === undefined ? 'new' : 'saved');
+  const [list, setList] = useState<'new' | 'saved' | null>(() => props.historyRequest === undefined ? null : 'saved');
   const lastHistoryRequest = useRef<number | undefined>(undefined);
   const openingHistory = props.historyRequest !== undefined && props.historyRequest !== lastHistoryRequest.current;
   const atHome = !state.turns.length && !state.debate;
@@ -73,6 +73,11 @@ export function DebateTab(props: ChatProps) {
     if (atHome) setList('saved');
     else home();
   }, [props.historyRequest]);
+  useEffect(() => {
+    if (props.visible && atHome && !list && !openingHistory && page && saved?.ok) {
+      setList(saved.data.some(here) ? 'saved' : 'new');
+    }
+  }, [props.visible, atHome, list, openingHistory, page, saved]);
   useEffect(() => {
     if (props.visible && atHome && list === 'new' && !openingHistory && !topics) loadTopics();
   }, [props.visible, atHome, list, openingHistory, page?.url]);
@@ -235,7 +240,7 @@ export function DebateTab(props: ChatProps) {
             )}
           </section>
           )}
-          {list === 'saved' && !saved && <p role="status">Loading your debates…</p>}
+          {(list === null || (list === 'saved' && !saved)) && saved?.ok !== false && <p role="status">Loading your debates…</p>}
           {list === 'saved' && saved?.ok && (
             <section data-testid="my-debates">
               <h3 tabIndex={-1} ref={savedHeading}>My Debates</h3>

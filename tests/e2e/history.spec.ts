@@ -2,7 +2,7 @@
 // of the Ask tab. Real model. SHOTS=<dir> also saves screenshots.
 
 import { expect, test, type Locator } from '@playwright/test';
-import { apiCalls, FIXTURES, launch, overlay, toggle } from './helpers';
+import { apiCalls, FIXTURES, launch, overlay, setSettings, toggle } from './helpers';
 
 const READY = 120_000;
 const top = (l: Locator) => l.evaluate((e) => e.scrollTop);
@@ -130,6 +130,112 @@ test('saved Ask chats open and delete individually without model calls', async (
     expect(await apiCalls(sw)).toBe(0);
   } finally {
     await context.close();
+  }
+});
+
+test('Ask and Debate reuse saved work after a Chromium restart', async ({}, testInfo) => {
+  const profile = testInfo.outputPath('chat-restart-profile');
+  const url = `${FIXTURES}/short.html`;
+  const question = 'Should the shop open earlier?';
+  const first = await launch(profile);
+  try {
+    await setSettings(first.sw, { model: 'gpt-6-luna', askModel: 'gpt-6-luna', apiKeyOverride: 'fixture-model-key' });
+    const page = await first.context.newPage();
+    await page.goto(url);
+    await first.sw.evaluate(async ({ url, question }) => {
+      const article = { title: 'Opening hours', url };
+      const chat = { id: 'saved', kind: 'ask', page: article, question: 'When does it open?', turns: 1, model: 'gpt-6-luna', usedAt: 1 };
+      const turn = {
+        question: chat.question, selected: '', steps: [], running: false,
+        answer: { title: 'Saved opening hours', sections: [], sources: [], from_page: true, follow_ups: [] },
+      };
+      const date = '2026-01-01T00:00:00.000Z';
+      const debate = {
+        id: 'D-1', question, page_title: article.title, page_url: url, page_side: 'yes',
+        page_position: 'Customers would have more time.', arguments: ['Customers arrive before work.'],
+        sources: [{
+          name: 'Local paper', title: 'Shop hours', url: 'https://example.org/hours', side: 'depends',
+          position: 'Staff scheduling also matters.',
+          replies: [{ argument: 1, stance: 'partly', reason: 'Morning hours add staffing costs.', quote: 'Early opening adds a staffing cost.' }],
+        }],
+        common_ground: 'Hours matter to customers.', still_disputed: 'Demand varies by day.',
+        left_out: 'Staffing takes time.', created: date, updated: date,
+      };
+      await chrome.storage.local.set({
+        chatIndex: [chat],
+        'chat:saved': { ...chat, effort: 'medium', turns: [turn], history: [] },
+        debateLibrary: { next_id: 2, debates: [debate] },
+      });
+    }, { url, question });
+    await toggle(first.sw, page);
+    await page.getByTestId('tab-ask').click();
+    await page.getByTestId('ask-previous').click();
+    await page.getByTestId('previous-chat').click();
+    await expect(page.getByTestId('ask-answer')).toContainText('Saved opening hours');
+  } finally {
+    await first.context.close();
+  }
+
+  const restarted = await launch(profile);
+  try {
+    await restarted.sw.evaluate(() => {
+      const original = globalThis.fetch.bind(globalThis);
+      globalThis.fetch = async (input, init) => {
+        const url = String(input);
+        if (!/^https:\/\/api\.(openai|anthropic)\.com\//.test(url)) return original(input, init);
+        if (init?.method === 'HEAD') return new Response(null, { status: 204 });
+        const { input: messages } = JSON.parse(String(init?.body));
+        const latest = messages.findLast((message: { role?: string }) => message.role === 'user');
+        if (JSON.parse(latest.content).selected_text !== 'Different selection') return new Response(null, { status: 400 });
+        const answer = {
+          title: 'Answer about the new selection', sections: [{ heading: 'Hours', body: 'The question uses a new selection.' }],
+          sources: [], from_page: true, follow_ups: ['Which day?', 'What changed?', 'What if it is a holiday?'],
+        };
+        const event = {
+          type: 'response.completed',
+          response: { output: [{ type: 'function_call', name: 'give_answer', call_id: 'fresh', arguments: JSON.stringify(answer) }] },
+        };
+        return new Response(`data: ${JSON.stringify(event)}\n\n`);
+      };
+    });
+    const page = await restarted.context.newPage();
+    await page.goto(url);
+    await toggle(restarted.sw, page);
+    await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
+
+    const openHistory = (kind: 'ask' | 'debate') => restarted.sw.evaluate(async (kind) => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await (globalThis as any).easyDigestMenuClick({ menuItemId: `history-${kind}` }, tab);
+    }, kind);
+    await openHistory('ask');
+    const askPanel = page.getByTestId('ask');
+    const ask = async (question: string) => {
+      await askPanel.getByTestId('ask-input').fill(question);
+      await askPanel.getByTestId('ask-send').click();
+    };
+    await ask('WHEN   DOES IT OPEN?');
+    await expect(askPanel.getByTestId('ask-answer')).toContainText('Saved opening hours');
+    await ask('When does it open?');
+    await expect(askPanel.getByTestId('ask-input')).toHaveValue('');
+    await expect(askPanel.getByTestId('ask-turn')).toHaveCount(1);
+
+    await openHistory('debate');
+    await page.getByTestId('saved-debate').filter({ hasText: question }).click();
+    await expect(page.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
+    expect(await apiCalls(restarted.sw)).toBe(0);
+
+    await openHistory('ask');
+    await askPanel.getByTestId('ask-new').click();
+    await restarted.sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await (globalThis as any).easyDigestMenuClick({ menuItemId: 'ask-selection', selectionText: 'Different selection' }, tab);
+    });
+    await expect(askPanel.getByTestId('ask-selection')).toContainText('Different selection');
+    await ask('When does it open?');
+    await expect(askPanel.getByTestId('ask-answer')).toContainText('Answer about the new selection');
+    expect(await apiCalls(restarted.sw)).toBe(1);
+  } finally {
+    await restarted.context.close();
   }
 });
 

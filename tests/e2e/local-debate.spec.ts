@@ -85,6 +85,7 @@ test('saves and opens a structured Debate while keeping the library outside the 
     await page.goto(articleUrl);
     await toggle(sw, page);
     await page.getByTestId('tab-debate').click();
+    await expect(page.getByTestId('topics-none')).toBeVisible();
     await page.getByTestId('ask-input').fill(question);
     await page.getByTestId('ask-send').click();
     const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('debateLibrary')).debateLibrary);
@@ -101,6 +102,30 @@ test('saves and opens a structured Debate while keeping the library outside the 
       const other = { ...debateLibrary.debates[0], id: 'D-2', question: otherQuestion };
       await chrome.storage.local.set({ debateLibrary: { next_id: 3, debates: [...debateLibrary.debates, other] } });
     }, unrelated);
+
+    await sw.evaluate(async () => {
+      const { cacheIndex } = await chrome.storage.local.get<{ cacheIndex?: Record<string, { kind: string }> }>('cacheIndex');
+      const topicKeys = Object.keys(cacheIndex ?? {}).filter((key) => cacheIndex?.[key].kind === 'topic');
+      await chrome.storage.local.remove(topicKeys);
+    });
+    const samePage = await context.newPage();
+    await samePage.goto(articleUrl);
+    await toggle(sw, samePage);
+    const callsBeforeRepeat = await apiCalls(sw);
+    await samePage.getByTestId('tab-debate').click();
+    await expect(samePage.getByTestId('list-saved')).toHaveAttribute('aria-pressed', 'true');
+    await expect(samePage.getByTestId('my-debates')).toBeVisible();
+    await samePage.getByTestId('ask-input').fill(question.toLowerCase().replace(/[?]$/, ''));
+    await samePage.getByTestId('ask-send').click();
+    await expect(samePage.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
+    expect(await apiCalls(sw)).toBe(callsBeforeRepeat);
+    expect(await sw.evaluate(() => (globalThis as any).testResearchRequests)).toEqual([{ name: 'read_url', args: { url: source } }]);
+
+    await samePage.getByTestId('all-debates').click();
+    await samePage.getByTestId('list-new').click();
+    await expect(samePage.getByTestId('topics-none')).toBeVisible();
+    expect(await apiCalls(sw)).toBe(callsBeforeRepeat + 1);
+    await samePage.close();
 
     const secondPage = await context.newPage();
     await secondPage.goto(`${FIXTURES}/short.html?reopen-local-library`);

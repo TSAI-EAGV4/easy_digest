@@ -4,7 +4,7 @@
 
 import type { AskState, SavedPage } from '../ui/chat';
 import type { ChatInfo, ChatKind } from '../shared/types';
-import { normalizeUrl } from '../shared/util';
+import { askQuestionKey, normalizeUrl } from '../shared/util';
 
 const INDEX = 'chatIndex';
 const BODY = 'chat:';
@@ -84,6 +84,22 @@ export const saveChat = (tabId: number, url: string, chat: AskState, shown = tru
 export const listChats = (kind: ChatKind, account?: string): Promise<ChatInfo[]> => locked(async () => (await index(account)).filter((c) => c.kind === kind));
 
 export const openChat = (id: string, account?: string): Promise<AskState | null> => locked(async () => (await local<AskState>(bodyKey(account, id))) ?? null);
+
+/** On a new question, reuse a successful first answer from the same page and selection. */
+export const findAskChat = (url: string, question: string, selected: string, account?: string): Promise<{ id: string } | null> =>
+  locked(async () => {
+    const page = normalizeUrl(url);
+    const query = askQuestionKey(question);
+    const matches = (await index(account)).filter((chat) =>
+      chat.kind === 'ask' && normalizeUrl(chat.page.url) === page && askQuestionKey(chat.question) === query);
+    if (!matches.length) return null;
+    const records = await chrome.storage.local.get<Record<string, AskState>>(matches.map(({ id }) => bodyKey(account, id)));
+    const match = matches.find(({ id }) => {
+      const turn = records[bodyKey(account, id)]?.turns?.[0];
+      return !!turn?.answer && turn.selected === selected;
+    });
+    return match ? { id: match.id } : null;
+  });
 
 export const deleteAskChat = (id: string, account?: string): Promise<boolean> =>
   locked(async () => {

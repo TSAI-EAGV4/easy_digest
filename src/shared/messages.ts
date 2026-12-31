@@ -66,6 +66,7 @@ export type Request =
   /** Past chats from every page. */
   | { type: 'listChats'; kind: ChatKind }
   | { type: 'openChat'; id: string }
+  | { type: 'findAskChat'; url: string; question: string; selected: string }
   | { type: 'deleteAskChat'; id: string }
   | { type: 'clearChats' }
   /** Questions the page takes a side on. */
@@ -113,6 +114,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   saveChat: { ok: true };
   listChats: ChatInfo[];
   openChat: AskState | null;
+  findAskChat: { id: string } | null;
   deleteAskChat: { ok: true; removed: boolean } | { ok: false; error: AppError };
   clearChats: { ok: true; removed: number };
   topics: Result<Topics>;

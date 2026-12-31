@@ -160,12 +160,12 @@ export class Chat {
   }
 
   /** Opens a past chat, from this page or another. False if it is gone. */
-  async open(id: string): Promise<boolean> {
+  async open(id: string, expectedChat?: string): Promise<boolean> {
     if (this.isDiscarded(id)) return false;
     if (id === this.state.id) return true;
     const chat = this.away.has(id) ? null : await this.deps.load(id);
     const live = this.away.get(id);
-    if (this.isDiscarded(id) || (!chat && !live)) return false;
+    if ((expectedChat && expectedChat !== this.state.id) || this.isDiscarded(id) || (!chat && !live)) return false;
     this.leave();
     if (live) {
       this.away.delete(id);
