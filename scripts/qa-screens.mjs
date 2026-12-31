@@ -91,14 +91,13 @@ await shot('f-point-plus1');
 }
 
 // --- Levels ---
-for (let i = 0; i < 3; i++) await page.getByTestId('zoom-out').click();
+for (let i = 0; i < 2; i++) await page.getByTestId('zoom-out').click();
 await page.mouse.move(bb.x + 40, bb.y + 200);
-await shot('g-level-3');
+await shot('g-level-2');
 await page.getByTestId('zoom-in').click();
-await shot('h-level-2');
+await shot('h-level-1');
 
 // --- Theme: setting and dark auto-detect ---
-await page.getByTestId('zoom-in').click();
 await page.getByTestId('zoom-in').click();
 await page.getByTestId('settings-btn').click();
 await page.getByTestId('theme-dark').click();

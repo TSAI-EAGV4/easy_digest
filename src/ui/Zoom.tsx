@@ -1,6 +1,6 @@
 import { LEVEL_NAMES, MAX_LEVEL, MIN_LEVEL, type Level } from '../shared/types';
 
-const LEVELS: Level[] = [-3, -2, -1, 0, 1, 2, 3];
+const LEVELS: Level[] = [MIN_LEVEL, -1, 0, 1, MAX_LEVEL];
 
 export function levelLabel(l: Level): string {
   return `${l > 0 ? '+' : ''}${l} · ${LEVEL_NAMES[l]}`;

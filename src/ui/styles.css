@@ -354,15 +354,6 @@
   color: var(--text);
 }
 
-.ed-takeaway {
-  margin: 28px 0 8px;
-  font-family: var(--serif);
-  font-size: 27px;
-  line-height: 1.4;
-  font-weight: 500;
-  color: var(--text);
-}
-
 .ed-bullets {
   list-style: none;
   margin: 8px 0 0;

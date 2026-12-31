@@ -18,7 +18,7 @@ choice point by point while reading.
 **Goals (v1)**
 - One click on the toolbar icon opens a digest of the current page in an overlay.
 - The default view has a fixed, skimmable format (see §4, level 0).
-- Seven depth levels, from −3 (one line) to +3 (section by section).
+- Five depth levels, from −2 (three bullets) to +2 (detailed).
 - Zoom the **whole digest** with the + / − buttons, or **a single point** with Ctrl/⌘ + scroll or a trackpad pinch over it.
 - Every point can jump to and highlight its source text on the page.
 - Minimal, calm, simple UI that uses a good share of the screen.
@@ -45,24 +45,22 @@ choice point by point while reading.
 
 | Level | Name | What the reader sees |
 |---|---|---|
-| −3 | Takeaway | One sentence: the single most important idea. |
 | −2 | Three bullets | Three short bullets, no overview. |
 | −1 | Outline | One-sentence overview, then the numbered points as `Heading: few words`. |
 | **0** | **Default** | **1–3 line overview → numbered list of `Heading: 1–2 lines` → 1–2 line conclusion.** |
 | +1 | Explained | Same points, each expanded to a short paragraph (3–5 sentences). |
 | +2 | Detailed | Each point gets sub-points, plus examples, numbers and short quotes from the page. |
-| +3 | Walkthrough | Section-by-section explanation, close to the original, still in plain English. |
 
 Rules:
-- **Points are stable across levels.** Point *n* at level 0 is the same point *n* at −1, +1, +2 and +3 (stable IDs `p1…pN`).
+- **Points are stable across levels.** Point *n* at level 0 is the same point *n* at −1, +1 and +2 (stable IDs `p1…pN`).
 - Number of points scales with page length: **4–9 points**.
 - Each view shows its **estimated reading time** (words ÷ 230 wpm, rounded, e.g. "~20 s read", "~2 min read").
 
 ### 4.1 Whole-digest zoom vs per-point zoom
 
-- **Global level** (−3…+3) is set with the + / − buttons and shown as a 7-dot indicator.
+- **Global level** (−2…+2) starts at 0 and can be changed with the + / − buttons or five-dot indicator.
 - **Per-point level** is set by Ctrl/⌘ + scroll or pinch while hovering a point. A point's own range is
-  −1 (heading + few words) to +3. Zooming out past −1 is ignored.
+  −1 (heading + few words) to +2.
 - A point with its own level shows a small level badge on its number; a "reset" affordance returns it to the global level.
 - **Showing what will zoom.** Hovering a point draws a box around it with a small − / level / + toolbar
   (plus reset and jump to source). Hovering anywhere else draws a dashed box around the whole digest,
@@ -72,7 +70,7 @@ Rules:
   and the header − / + are labelled "Whole article".
 - Changing the global level **clears all per-point overrides**.
 - Ctrl/⌘ + scroll **not over a point** (overview, conclusion, empty space) zooms the whole digest.
-- At global levels −3 and −2 the numbered points are not shown, so per-point zoom does not apply.
+- At global level −2 the numbered points are not shown, so per-point zoom does not apply.
 
 ## 5. Interaction details
 
@@ -135,7 +133,7 @@ Opened from the ⚙ icon (inside the overlay) and also available as the extensio
 | Model | GPT-6 Luna or Claude Haiku 5.5 | GPT-6 Luna (`gpt-6-luna`, configurable through `EASYDIGEST_MODEL`) |
 | Ask model | Switch in the Ask tab: GPT-6 Luna or Claude Haiku 5.5 (always medium reasoning) | GPT-6 Luna |
 | Reasoning effort | Low · medium · high | **low** |
-| Fast first view | Checkbox: write the default view with no reasoning and low verbosity; other levels and +2/+3 keep the effort above | on |
+| Fast first view | Checkbox: write the default view with no reasoning and low verbosity; other levels keep the effort above | on |
 | Priority processing | Checkbox: OpenAI `service_tier: "priority"` for every call, ~40% faster, billed at a higher rate | off |
 | Theme | Match page · Light · Dark | Match page |
 | API key override | Password field (optional). Overrides the key from `.env` | empty |
@@ -182,10 +180,10 @@ can think longer than that on a long page.
 | Call | When | Returns |
 |---|---|---|
 | `core` | Overlay opens (cache miss) or Regenerate | The default view: title, overview, points (heading, summary, source quote), conclusion. Streamed and drawn as it arrives |
-| `overview_levels` | At the same time as `core` (it needs only the page) | Levels −3, −2 and the −1 overview: takeaway, three bullets, short overview |
+| `overview_levels` | At the same time as `core` (it needs only the page) | Three bullets for −2 and the short overview for −1 |
 | `point_details` | As soon as `core` finishes | Each point's −1 gist and +1 detail |
-| `deepen_point` | A point is zoomed to +2 or +3 and that point/level is not cached | That point at the requested level |
-| `deepen_all` | Global zoom to +2 or +3, not cached | All points at the requested level, in one call |
+| `deepen_point` | A point is zoomed to +2 and has no cached detail | That point’s detailed view |
+| `deepen_all` | Global zoom to +2 with points missing cached detail | All remaining points in one call |
 
 ### 10.1 `core`, `overview_levels` and `point_details` schemas
 
@@ -205,7 +203,6 @@ It is now split, so the first view only waits for what it shows:
 
 // overview_levels — from the page alone, so it runs in parallel with core
 {
-  "takeaway": "string — level −3",
   "three_bullets": ["string", "string", "string"],
   "overview_short": "string — level −1"
 }
@@ -217,7 +214,7 @@ It is now split, so the first view only waits for what it shows:
 ```
 
 The streamed JSON is parsed as it arrives (`src/shared/partialJson.ts` closes open strings and brackets)
-and sent to the overlay over a port about every 120 ms. Until the level calls return, levels −3…−1 and +1 show a
+and sent to the overlay over a port about every 120 ms. Until the level calls return, levels −2, −1 and +1 show a
 "Preparing this level…" shimmer; if it fails, they show a Retry button. The page text comes first in
 every prompt so OpenAI's prompt caching can reuse it across the three kinds of call.
 
@@ -237,7 +234,7 @@ every prompt so OpenAI's prompt caching can reuse it across the three kinds of c
 }
 ```
 
-Level +2: 2–4 blocks per point, short. Level +3: 3–6 blocks per point, walking through the source section in order.
+Level +2 has 2–4 short blocks per point.
 The full page text is sent again so the model stays grounded in the original.
 
 ### 10.3 Prompt rules (both calls)
@@ -274,8 +271,8 @@ The full page text is sent again so the model stays grounded in the original.
 
 1. On a typical blog post, clicking the icon shows the overlay with a skeleton within 300 ms, and the level-0 digest when the model responds.
 2. Level 0 always has: an overview of 1–3 lines, a numbered list where every item is `Heading: 1–2 lines`, and a 1–2 line conclusion.
-3. All seven levels are reachable with + / −; the indicator and reading time update on every change.
-4. Switching between levels −3 … +1 makes **no** network request.
+3. All five levels are reachable with + / −. The indicator and reading time update on every change.
+4. Switching between levels −2 … +1 makes **no** network request.
 5. Ctrl/⌘ + scroll and pinch over a point change only that point's level, one level per gesture, and never trigger browser page zoom.
 6. Plain scrolling over the panel scrolls the digest and never the page; the page can be scrolled, clicked and typed in while the panel is open.
 7. Point *n* keeps the same ID and heading across all levels.
@@ -318,7 +315,7 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
   first text 0.7–1.7 s at low against 10–16 s at medium), and `levels` runs in the background at the chosen effort.
 - Real sites: first text in 1.0–2.4 s, full default view in 4.2–7.6 s, all levels ready in 10–18 s.
 
-**Speed, second pass**
+**Speed, second pass (historical)**
 - First view with **no reasoning** (`effort: "none"`) and `text.verbosity: "low"`: first text in 0.7–0.9 s
   every time (with `low`, the model sometimes still thought for up to 4.5 s). Models that reject either
   option are retried with `low` / without verbosity.
@@ -333,7 +330,7 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 - Most of the remaining time is the model writing ~500–800 output tokens; the API's speed varies by
   roughly ±30% from run to run.
 
-**Tests (all passing)**
+**Original build test results**
 - Unit (Vitest): 25 tests — URL/text helpers, level views, per-point overrides, deepen planning, schema shape,
   core/levels merging, partial JSON parsing.
 - End-to-end (Playwright, real `gpt-6-luna`, default settings): tests covering acceptance criteria 1–14 —

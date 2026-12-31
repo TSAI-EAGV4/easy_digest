@@ -137,7 +137,7 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
     post({ type: 'error', error: missingKey(settings.model).error });
     return;
   }
-  // Levels -3, -2 and the -1 overview need only the page, so they are written at
+  // Levels -2 and the -1 overview need only the page, so they are written at
   // the same time as the first view; each point's gist / detail follows it.
   const overview = runOverviewLevels(page, settings);
   const core = await runCore(page, settings, (digest) => post({ type: 'partial', digest }));
@@ -290,6 +290,7 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       return r;
     }
     case 'deepen': {
+      if (msg.level !== 2) return fail('unknown', 'Digest can show detail through level +2.');
       const settings = await getSettings();
       const r = await runDeepen(msg.page, msg.digest, msg.level, msg.ids, settings);
       if (r.ok) await putDeep(msg.page, settings.model, r.data);

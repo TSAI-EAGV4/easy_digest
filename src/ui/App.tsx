@@ -6,7 +6,6 @@ import {
   type AppError,
   type ChatKind,
   type DeepCache,
-  type DeepLevel,
   type Digest,
   type DigestResponse,
   type HistoryTab,
@@ -400,10 +399,11 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     };
   }, [busy]);
 
-  // ---------- Deepening (+2 / +3) ----------
+  // ---------- Deepening (+2) ----------
 
-  async function requestDeep(level: DeepLevel, ids: string[]) {
+  async function requestDeep(ids: string[]) {
     if (!data || !page) return;
+    const level = 2;
     const keys = ids.map((id) => `${level}:${id}`);
     setPending((p) => ({ ...p, ...Object.fromEntries(keys.map((k) => [k, true as const])) }));
     const runAtRequest = runId.current;
@@ -430,10 +430,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     const missing = missingDeep(data.digest, global, pointLevels, deep).filter(
       (m) => !pending[`${m.level}:${m.id}`] && !deepErrors[`${m.level}:${m.id}`],
     );
-    for (const level of [2, 3] as const) {
-      const ids = missing.filter((m) => m.level === level).map((m) => m.id);
-      if (ids.length) requestDeep(level, ids);
-    }
+    if (missing.length) requestDeep(missing.map(({ id }) => id));
   }, [status, data, global, pointLevels, deep, pending, deepErrors, digestHistory, view]);
 
   // ---------- Zoom ----------
@@ -446,6 +443,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
 
   function setGlobal(l: number) {
     const next = clampLevel(l, MIN_LEVEL, MAX_LEVEL) as Level;
+    if (l !== next && next === global) return;
     setGlobalLevel(next);
     setPointLevels({});
     pulse('article');
@@ -1152,13 +1150,11 @@ function SavedDigestBody({ entry, level, onLevel }: {
 }) {
   const { item, data: { digest, deep } } = entry;
   const savedLevels: Level[] = [];
-  if (digest.takeaway) savedLevels.push(-3);
   if (digest.three_bullets.length) savedLevels.push(-2);
   if (digest.overview_short) savedLevels.push(-1);
   savedLevels.push(0);
   if (digest.points.some((point) => point.detail)) savedLevels.push(1);
   if (digest.points.length && !missingDeep(digest, 2, {}, deep).length) savedLevels.push(2);
-  if (digest.points.length && !missingDeep(digest, 3, {}, deep).length) savedLevels.push(3);
   const noop = () => {};
   return (
     <article class="ed-article" data-testid="saved-digest-body">
@@ -1169,7 +1165,11 @@ function SavedDigestBody({ entry, level, onLevel }: {
       {savedLevels.length > 1 && (
         <label class="ed-history-level">
           Reading level{' '}
-          <select class="ed-input" value={level} onChange={(event) => onLevel(Number(event.currentTarget.value) as Level)}>
+          <select class="ed-input" value={level} onChange={(event) => {
+            const next = Number(event.currentTarget.value);
+            const available = savedLevels.find((candidate) => candidate === next);
+            if (available !== undefined) onLevel(available);
+          }}>
             {savedLevels.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
           </select>
         </label>
@@ -1227,14 +1227,6 @@ function DigestBody(props: {
       </div>
     );
 
-  if (global === -3) {
-    return (
-      <div class="ed-anim" key="l-3" data-testid="takeaway">
-        {digest.takeaway ? <p class="ed-takeaway">{digest.takeaway}</p> : waitingForLevels(2)}
-        <Coverage note={digest.coverage_note} />
-      </div>
-    );
-  }
   if (global === -2) {
     return (
       <div class="ed-anim" key="l-2">

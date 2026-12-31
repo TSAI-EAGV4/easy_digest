@@ -6,7 +6,7 @@ export interface PointProps {
   index: number;
   level: Level;
   deep?: DeepPoint;
-  /** +2/+3 content is being generated. */
+  /** Level +2 content is being generated. */
   loading: boolean;
   error?: AppError;
   /** Levels -1/+1 for all points are still being generated in the background. */
@@ -92,7 +92,7 @@ function Body(props: PointProps) {
       </>
     );
   }
-  // Levels +2 / +3
+  // Level +2
   return (
     <>
       <div class="ed-point-title">{point.heading}</div>
@@ -125,7 +125,7 @@ function Body(props: PointProps) {
       ) : (
         <>
           <p class="ed-point-text">{point.detail || point.summary}</p>
-          {loading && <Shimmer lines={level === 3 ? 4 : 3} />}
+          {loading && <Shimmer lines={3} />}
           {error && !loading && (
             <div class="ed-inline-error" role="alert">
               <span>{error.message}</span>

@@ -110,13 +110,11 @@ and a **conclusion**. Text streams in as the model writes.
 
 | Level | View |
 |---|---|
-| −3 | One-line takeaway |
 | −2 | Three bullets |
 | −1 | Outline |
 | **0** | **Default** (overview → points → conclusion) |
 | +1 | Each point explained in a short paragraph |
 | +2 | Sub-points, key figures and quotes |
-| +3 | Section-by-section walkthrough |
 
 ### Controls
 
@@ -247,16 +245,16 @@ Several calls instead of one, so you can start reading early:
 
 ```mermaid
 flowchart LR
-  m3["−3 Takeaway"] --- m2["−2 Three bullets"] --- m1["−1 Outline"] --- z0["0 Default"] --- p1["+1 Expanded"] --- p2["+2 Detailed"] --- p3["+3 Walkthrough"]
-  ov[["overview levels<br/>parallel with core"]] -.-> m3 & m2 & m1
+  m2["−2 Three bullets"] --- m1["−1 Outline"] --- z0["0 Default"] --- p1["+1 Expanded"] --- p2["+2 Detailed"]
+  ov[["overview levels<br/>parallel with core"]] -.-> m2 & m1
   core[["core<br/>streamed first"]] -.-> z0
   pd[["point details<br/>right after core"]] -.-> m1 & p1
-  dp[["deepen<br/>on demand"]] -.-> p2 & p3
+  dp[["deepen<br/>on demand"]] -.-> p2
 ```
 
 - **Core** is the default view. It streams in as it is written.
 - **Overview levels** are written at the same time, **point details** right after.
-- **Deepen** runs only for the points you zoom to +2 or +3.
+- **Deepen** runs only for the points you zoom to +2.
 
 <details>
 <summary>Full sequence diagram</summary>
@@ -290,7 +288,7 @@ sequenceDiagram
       BG->>C: Save level 0
       BG-->>CS: core: level 0 ready, zoom enabled
     and Zoomed-out levels
-      BG->>AI: overview levels (-3, -2, -1 overview)
+      BG->>AI: overview levels (-2, -1 overview)
     end
     BG->>AI: point details (-1 gist, +1 detail)
     AI-->>BG: overview levels
@@ -300,9 +298,9 @@ sequenceDiagram
   end
 
   U->>CS: Pinch or Ctrl/⌘ + scroll, or − / +
-  alt Level −3 … +1
+  alt Level −2 … +1
     CS->>CS: Switch view, no request
-  else Level +2 / +3, not cached
+  else Level +2, not cached
     CS->>BG: deepen (only those points)
     BG->>AI: deepen
     AI-->>BG: blocks, figures, quotes

@@ -17,8 +17,7 @@ export function effectiveLevel(id: string, global: Level, pointLevels: PointLeve
 }
 
 export function deepFor(deep: DeepCache, level: Level, id: string): DeepPoint | undefined {
-  if (level !== 2 && level !== 3) return undefined;
-  return deep[level]?.[id];
+  return level === 2 ? deep[2]?.[id] : undefined;
 }
 
 function pointMarkdown(p: DigestPoint, n: number, level: Level, deep: DeepCache): string {
@@ -44,9 +43,7 @@ export function toMarkdown(
   deep: DeepCache,
 ): string {
   const out: string[] = [`# ${digest.title}`, ''];
-  if (global === -3) {
-    out.push(digest.takeaway);
-  } else if (global === -2) {
+  if (global === -2) {
     for (const b of digest.three_bullets) out.push(`- ${b}`);
   } else {
     out.push(global === -1 ? digest.overview_short : digest.overview, '');
@@ -89,12 +86,12 @@ export function missingDeep(
   global: Level,
   pointLevels: PointLevels,
   deep: DeepCache,
-): Array<{ id: string; level: 2 | 3 }> {
+): Array<{ id: string; level: 2 }> {
   if (!showsPoints(global)) return [];
-  const out: Array<{ id: string; level: 2 | 3 }> = [];
+  const out: Array<{ id: string; level: 2 }> = [];
   for (const p of digest.points) {
     const lvl = effectiveLevel(p.id, global, pointLevels);
-    if ((lvl === 2 || lvl === 3) && !deep[lvl]?.[p.id]) out.push({ id: p.id, level: lvl });
+    if (lvl === 2 && !deep[2]?.[p.id]) out.push({ id: p.id, level: lvl });
   }
   return out;
 }

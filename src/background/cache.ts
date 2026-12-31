@@ -23,7 +23,7 @@ export interface CacheEntry {
   model: string;
   digest: Digest;
   deep: DeepCache;
-  /** False until levels -3..-1 and +1 have been generated. Older entries omit this. */
+  /** False until levels -2 to -1 and +1 have been generated. Older entries omit this. */
   levelsReady?: boolean;
   createdAt: number;
 }

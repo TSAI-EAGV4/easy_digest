@@ -3,20 +3,18 @@
 
 import type { Exchange } from './exchange';
 
-export type Level = -3 | -2 | -1 | 0 | 1 | 2 | 3;
-export const MIN_LEVEL: Level = -3;
-export const MAX_LEVEL: Level = 3;
+export type Level = -2 | -1 | 0 | 1 | 2;
+export const MIN_LEVEL: Level = -2;
+export const MAX_LEVEL: Level = 2;
 /** A single point can be zoomed between these levels (SPEC §4.1). */
 export const POINT_MIN_LEVEL: Level = -1;
 
 export const LEVEL_NAMES: Record<Level, string> = {
-  [-3]: 'Takeaway',
   [-2]: 'Three bullets',
   [-1]: 'Outline',
   [0]: 'Default',
   [1]: 'Explained',
   [2]: 'Detailed',
-  [3]: 'Walkthrough',
 };
 
 export interface DigestPoint {
@@ -30,6 +28,7 @@ export interface DigestPoint {
 
 export interface Digest {
   title: string;
+  /** Retained in the digest schema so older saved entries remain readable. */
   takeaway: string;
   three_bullets: string[];
   overview_short: string;
@@ -53,10 +52,8 @@ export interface DigestCore {
   conclusion: string;
 }
 
-/** Second call, run in the background: levels -3, -2, -1 and +1 for the same points. */
-/** Levels -3, -2 and the -1 overview: written from the page alone, alongside the first view. */
+/** Levels −2 and the −1 overview, written alongside the first view. */
 export interface OverviewLevels {
-  takeaway: string;
   three_bullets: string[];
   overview_short: string;
 }
@@ -80,6 +77,7 @@ export interface DeepPoint {
   quotes: string[];
 }
 
+/** The stored/request format still accepts the former +3 detail level. */
 export type DeepLevel = 2 | 3;
 
 export interface DeepResult {
@@ -131,7 +129,7 @@ export interface Settings {
   theme: ThemeChoice;
   /**
    * Write the first (default) view without reasoning and with low verbosity: it starts
-   * in under a second. Background levels and +2/+3 still use `effort`.
+   * in under a second. Background levels and +2 still use `effort`.
    */
   fastFirstView: boolean;
   /** OpenAI priority processing: about 40% faster replies, billed at a higher rate. */
@@ -200,7 +198,7 @@ export interface DigestResponse {
   cached: boolean;
   model: string;
   cacheKey?: string;
-  /** False until the background call for levels -3..-1 and +1 has finished. */
+  /** False until the background call for levels −2, −1 and +1 has finished. */
   levelsReady: boolean;
 }
 

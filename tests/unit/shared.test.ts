@@ -5,7 +5,7 @@ import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../fixtures/sample-digest';
 import { deepenPrompt } from '../../src/background/prompts';
 import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema, pointRange } from '../../src/background/schema';
 import { coreToDigest, mergeLevels } from '../../src/background/digest';
-import type { PageInput } from '../../src/shared/types';
+import { MAX_LEVEL, MIN_LEVEL, POINT_MIN_LEVEL, type PageInput } from '../../src/shared/types';
 
 describe('normalizeUrl', () => {
   it('drops hash and tracking params, keeps real ones sorted', () => {
@@ -42,14 +42,14 @@ describe('text helpers', () => {
     expect(normalizeForMatch('It’s  “Great” — really…')).toBe(`it's "great" - really...`);
   });
   it('clamps levels', () => {
-    expect(clampLevel(5, -3, 3)).toBe(3);
-    expect(clampLevel(-9, -1, 3)).toBe(-1);
+    expect(clampLevel(5, MIN_LEVEL, MAX_LEVEL)).toBe(2);
+    expect(clampLevel(-5, MIN_LEVEL, MAX_LEVEL)).toBe(-2);
+    expect(clampLevel(-5, POINT_MIN_LEVEL, MAX_LEVEL)).toBe(-1);
   });
 });
 
 describe('view', () => {
   it('shows points only from level -1', () => {
-    expect(showsPoints(-3)).toBe(false);
     expect(showsPoints(-2)).toBe(false);
     expect(showsPoints(-1)).toBe(true);
   });
@@ -60,7 +60,7 @@ describe('view', () => {
     expect(md).toContain(`**In short:** ${SAMPLE_DIGEST.conclusion}`);
   });
   it('word count grows with level', () => {
-    const words = ([-3, -2, -1, 0, 1] as const).map((l) => viewWords(SAMPLE_DIGEST, l, {}, {}));
+    const words = ([-2, -1, 0, 1] as const).map((l) => viewWords(SAMPLE_DIGEST, l, {}, {}));
     for (let i = 1; i < words.length; i++) expect(words[i]).toBeGreaterThan(words[i - 1]);
   });
   it('per-point overrides change only that point', () => {
@@ -70,9 +70,9 @@ describe('view', () => {
   });
   it('lists points that still need a deepen call', () => {
     expect(missingDeep(SAMPLE_DIGEST, 0, {}, {})).toEqual([]);
-    expect(missingDeep(SAMPLE_DIGEST, 0, { p2: 2, p3: 3 }, SAMPLE_DEEP)).toEqual([{ id: 'p3', level: 3 }]);
+    expect(missingDeep(SAMPLE_DIGEST, 0, { p2: 2, p3: 2 }, SAMPLE_DEEP)).toEqual([{ id: 'p3', level: 2 }]);
     expect(missingDeep(SAMPLE_DIGEST, 2, {}, SAMPLE_DEEP)).toHaveLength(SAMPLE_DIGEST.points.length - 1);
-    expect(missingDeep(SAMPLE_DIGEST, -2, { p1: 3 }, {})).toEqual([]);
+    expect(missingDeep(SAMPLE_DIGEST, -2, { p1: 2 }, {})).toEqual([]);
   });
 });
 
@@ -97,8 +97,8 @@ describe('schemas', () => {
   });
   it('every deepen call of a page starts with the same text, so the prompt cache matches', () => {
     const page: PageInput = { url: 'https://ex.com', title: 'T', siteName: '', text: 'Body', wordCount: 100, coveragePct: 100 };
-    const a = deepenPrompt(page, SAMPLE_DIGEST, 2, ['p1']);
-    const b = deepenPrompt(page, SAMPLE_DIGEST, 3, ['p2', 'p3']);
+    const a = deepenPrompt(page, SAMPLE_DIGEST, ['p1']);
+    const b = deepenPrompt(page, SAMPLE_DIGEST, ['p2', 'p3']);
     expect(a.shared).toBe(b.shared);
     expect(a.shared).toContain('Body');
     expect(b.user).toContain('p2, p3');
@@ -135,13 +135,13 @@ describe('coreToDigest / mergeLevels', () => {
     expect(d.title).toBe('');
   });
   it('merges levels by id and falls back for missing points', () => {
-    const d = mergeLevels(coreToDigest(core, page), {
-      takeaway: ' Big idea. ',
+    const previous = { ...coreToDigest(core, page), takeaway: 'Big idea.' };
+    const d = mergeLevels(previous, {
       three_bullets: ['a', 'b', 'c', 'd'],
       overview_short: 'Short.',
       points: [{ id: 'p2', gist: 'Two gist', detail: 'Two detail' }],
     });
-    expect(d.takeaway).toBe('Big idea.');
+    expect(d.takeaway).toBe(previous.takeaway);
     expect(d.three_bullets).toEqual(['a', 'b', 'c']);
     expect(d.points[1]).toMatchObject({ gist: 'Two gist', detail: 'Two detail', summary: 'Two.' });
     expect(d.points[0]).toMatchObject({ gist: 'First', detail: 'One.' });

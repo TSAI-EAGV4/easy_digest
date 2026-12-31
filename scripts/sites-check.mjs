@@ -86,11 +86,11 @@ async function check(url, i) {
       (await page.getByTestId('conclusion').count()) === 1;
     row.readingTime = await page.getByTestId('reading-time').innerText();
     await page.screenshot({ path: `${outDir}/${name}-level0.png` });
-    // Zoom all the way out: how soon is the one-line takeaway (-3) there?
-    for (let k = 0; k < 3; k++) await page.getByTestId('zoom-out').click();
-    await page.locator('.ed-takeaway').waitFor({ timeout: 200_000 });
-    row.takeawayS = +((Date.now() - t0) / 1000).toFixed(1);
-    for (let k = 0; k < 3; k++) await page.getByTestId('zoom-in').click();
+    // Zoom all the way out: how soon are the three bullets (-2) ready?
+    for (let k = 0; k < 2; k++) await page.getByTestId('zoom-out').click();
+    await page.getByTestId('bullets').waitFor({ timeout: 200_000 });
+    row.bulletsS = +((Date.now() - t0) / 1000).toFixed(1);
+    for (let k = 0; k < 2; k++) await page.getByTestId('zoom-in').click();
     await page.getByTestId('levels-pending').waitFor({ state: 'detached', timeout: 200_000 });
     row.allLevelsS = +((Date.now() - t0) / 1000).toFixed(1);
     return row;

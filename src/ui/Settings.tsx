@@ -221,7 +221,7 @@ export function Settings(props: {
             />
             <span>
               <b>Fast first view</b> — write the default view without reasoning so it starts appearing in about a
-              second. The other levels and +2 / +3 still use the effort above.
+              second. The other levels still use the effort above.
             </span>
           </label>
           <label class="ed-check">

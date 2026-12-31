@@ -9,10 +9,14 @@ test('reopens previous digests and revisits the same URL without a provider call
     const otherKey = 'cache:00000002';
     await sw.evaluate(async ({ key, otherKey, url }) => {
       const digest = {
-        title: 'Saved sourdough digest', takeaway: '', three_bullets: [], overview_short: '',
-        overview: 'A previously generated summary.', points: [], conclusion: '', coverage_note: '',
+        title: 'Saved sourdough digest', takeaway: 'An older one-line summary.',
+        three_bullets: ['Flour', 'Water', 'Time'], overview_short: 'An outline.',
+        overview: 'A previously generated summary.', conclusion: '', coverage_note: '',
+        points: [{ id: 'p1', heading: 'Time', gist: 'Use time.', summary: 'Fermentation takes time.', detail: 'Fermentation takes time.', source_quote: 'A sourdough starter' }],
       };
-      const entry = { url, model: 'gpt-6-luna', deep: {}, createdAt: 2, levelsReady: false, digest };
+      const point = { id: 'p1', blocks: [{ heading: 'Fermentation', text: 'Allow time for fermentation.' }], figures: [], quotes: [] };
+      const deep = { 2: { p1: point }, 3: { p1: point } };
+      const entry = { url, model: 'gpt-6-luna', deep, createdAt: 2, levelsReady: false, digest };
       await chrome.storage.local.set({
         cacheIndex: { [key]: 2, [otherKey]: 1 },
         [key]: entry,
@@ -25,6 +29,23 @@ test('reopens previous digests and revisits the same URL without a provider call
     await toggle(sw, revisit);
     await expect(revisit.getByTestId('overview')).toHaveText('A previously generated summary.');
     await expect(revisit.getByTestId('model-meta')).toContainText('from cache');
+    const zoom = revisit.getByRole('group', { name: 'Digest depth' });
+    const levels = zoom.locator('.ed-dot');
+    await expect(levels).toHaveCount(5);
+    await expect(levels.nth(2)).toHaveAttribute('aria-current', 'true');
+
+    const zoomOut = zoom.getByTestId('zoom-out');
+    await zoomOut.click();
+    await zoomOut.click();
+    await expect(overlay(revisit)).toHaveAttribute('data-level', '-2');
+    await expect(zoomOut).toBeDisabled();
+
+    await levels.nth(2).click();
+    const zoomIn = zoom.getByTestId('zoom-in');
+    await zoomIn.click();
+    await zoomIn.click();
+    await expect(overlay(revisit)).toHaveAttribute('data-level', '2');
+    await expect(zoomIn).toBeDisabled();
 
     const fresh = await context.newPage();
     await fresh.goto(`${FIXTURES}/short.html?unseen`);
@@ -36,6 +57,8 @@ test('reopens previous digests and revisits the same URL without a provider call
     await expect(overlay(fresh)).toHaveAttribute('data-status', 'idle');
     await fresh.getByTestId('saved-digest').filter({ hasText: 'Saved sourdough digest' }).click();
     await expect(fresh.getByTestId('saved-digest-body').getByTestId('overview')).toHaveText('A previously generated summary.');
+    const options = fresh.getByTestId('saved-digest-body').getByRole('combobox').getByRole('option');
+    await expect(options).toHaveText(['-2 · Three bullets', '-1 · Outline', '0 · Default', '+1 · Explained', '+2 · Detailed']);
 
     await fresh.getByTestId('back-to-digest-history').click();
     const row = fresh.getByRole('listitem').filter({ hasText: 'Saved sourdough digest' });
@@ -82,7 +105,7 @@ test('reuses a generated Digest after Chromium restarts on the same profile', as
             };
             break;
           case 'easydigest_overview_levels':
-            output = { takeaway: overview, three_bullets: ['Flour', 'Water', 'Time'], overview_short: overview };
+            output = { three_bullets: ['Flour', 'Water', 'Time'], overview_short: overview };
             break;
           case 'easydigest_point_details':
             output = { points: schema.properties.points.items.properties.id.enum.map((id: string) => ({

@@ -47,14 +47,13 @@ export function coreSchema(words: number) {
   };
 }
 
-/** Runs alongside call 1: levels -3, -2 and the -1 overview, from the page alone. */
+/** Runs alongside call 1: levels -2 and the -1 overview, from the page alone. */
 export function overviewLevelsSchema() {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['takeaway', 'three_bullets', 'overview_short'],
+    required: ['three_bullets', 'overview_short'],
     properties: {
-      takeaway: str('Level -3: the single most important idea, one sentence, under 30 words.'),
       three_bullets: {
         type: 'array',
         minItems: 3,
@@ -94,7 +93,7 @@ export function pointDetailsSchema(ids: string[]) {
 }
 
 /**
- * Levels +2 / +3, on demand. The same for all points and levels: a different schema would miss the
+ * Level +2, on demand. The same for all point requests: a different schema would miss the
  * prompt cache. The ids are checked after the reply (checkIds).
  */
 export function deepenSchema() {

@@ -1,6 +1,6 @@
 // Prompt text for the digest and deepen calls (SPEC §10.3).
 
-import type { DeepLevel, Digest, PageInput } from '../shared/types';
+import type { Digest, PageInput } from '../shared/types';
 import { pointRange } from './schema';
 
 const RULES = `You are EasyDigest, a reading assistant that helps busy people understand long web pages.
@@ -48,7 +48,6 @@ export function overviewLevelsPrompt(page: PageInput): { system: string; user: s
     user: `${pageBlock(page)}
 
 Write the shortest views of this page:
-- takeaway (level -3): the one idea to remember.
 - three_bullets (level -2): the three most important points, in the page's order.
 - overview_short (level -1): a one-sentence overview.`,
   };
@@ -70,16 +69,10 @@ For each of these points, keeping the same ids, write:
   };
 }
 
-const DEPTH: Record<DeepLevel, string> = {
-  2: `Level +2 (Detailed): for each point give 2 to 4 blocks. Each block has a short sub-heading and 1 to 3 sentences with the specifics: how, why, examples, numbers. Add up to 4 figures (concrete numbers, examples or facts stated on the page) and up to 2 exact quotes. Use empty arrays when the page has none.`,
-  3: `Level +3 (Walkthrough): for each point walk through the part of the page it covers, in the page's order, in 3 to 6 blocks. Each block has a short sub-heading and 2 to 4 sentences, close to the original but in plain English. Add up to 6 figures and up to 3 exact quotes. Use empty arrays when the page has none.`,
-};
-
-/** `shared` is the same for every point and level of a page, so only the first zoom pays for it in full. */
+/** The shared article and outline are reused across requests to expand different points. */
 export function deepenPrompt(
   page: PageInput,
   digest: Digest,
-  level: DeepLevel,
   ids: string[],
 ): { system: string; shared: string; user: string } {
   return {
@@ -91,7 +84,7 @@ ${outline(digest)}`,
     user: `
 
 Expand ONLY ${ids.length === 1 ? 'this point' : `these ${ids.length} points`}: ${ids.join(', ')}. Go deeper into the page than the summary does. Stay within what each point covers; do not repeat other points.
-${DEPTH[level]}
+For each point give 2 to 4 blocks. Each block has a short sub-heading and 1 to 3 sentences with the specifics: how, why, examples, numbers. Add up to 4 figures (concrete numbers, examples or facts stated on the page) and up to 2 exact quotes. Use empty arrays when the page has none.
 Return exactly one entry per expanded point, using the same id.`,
   };
 }

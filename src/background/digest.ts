@@ -1,15 +1,14 @@
 // The model calls (SPEC §10):
 //   core   — level 0 only, streamed so the overlay fills in as the model writes
-//   overview levels — -3, -2 and the -1 overview, from the page alone, run alongside core
+//   overview levels — -2 and the -1 overview, from the page alone, run alongside core
 //   point details   — each point's -1 gist and +1 detail, run once core has its points
-//   deepen — +2 / +3, only for the points someone zooms into
+//   deepen — +2, only for the points someone zooms into
 //
 // Splitting the old single call this way cut time-to-first-view by more than half:
 // the first call writes ~3x fewer tokens. Prompt caches only match requests with the
 // same schema, so the page is cached for the deepen calls, which repeat it with each zoom.
 
 import type {
-  DeepLevel,
   DeepResult,
   Digest,
   DigestCore,
@@ -67,11 +66,10 @@ export function coreToDigest(core: Partial<DigestCore>, page: PageInput, partial
   };
 }
 
-/** Merge levels -3, -2 and the -1 overview into the digest. */
+/** Merge levels -2 and the -1 overview into the digest. */
 export function mergeOverviewLevels(digest: Digest, levels: OverviewLevels): Digest {
   return {
     ...digest,
-    takeaway: t(levels.takeaway),
     three_bullets: (levels.three_bullets ?? []).map(t).filter(Boolean).slice(0, 3),
     overview_short: t(levels.overview_short),
   };
@@ -176,14 +174,14 @@ export async function runLevels(page: PageInput, digest: Digest, settings: Setti
 export async function runDeepen(
   page: PageInput,
   digest: Digest,
-  level: DeepLevel,
+  level: 2,
   ids: string[],
   settings: Settings,
   report?: CallReport,
 ): Promise<Result<DeepResult>> {
   const valid = ids.filter((id) => digest.points.some((p) => p.id === id));
   if (!valid.length) return { ok: false, error: { code: 'unknown', message: 'Nothing to expand.' } };
-  const { system, shared, user } = deepenPrompt(page, digest, level, valid);
+  const { system, shared, user } = deepenPrompt(page, digest, valid);
   const r = await callStructured<{ points: DeepResult['points'] }>({
     apiKey: await apiKeyFor(settings),
     model: settings.model,
