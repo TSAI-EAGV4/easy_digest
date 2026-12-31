@@ -3,7 +3,7 @@ import { apiCalls, FIXTURES, launch, setSettings, toggle } from './helpers';
 
 test.skip(!!process.env.EASYDIGEST_AUTH_EMULATOR_URL, 'Uses the local MCP connection in the unconfigured development build.');
 
-test('automatically saves Debate in Chrome despite a retired library setting', async () => {
+test('saves and opens a structured Debate while keeping the library outside the model', async () => {
   const { context, sw } = await launch();
   try {
     await setSettings(sw, { apiKeyOverride: 'local-model-fixture' });
@@ -14,10 +14,8 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
     const question = 'Should bakers ferment sourdough overnight?';
     const source = 'https://baking.example.org/fermentation';
     const quote = 'Cool fermentation gives the dough more time to develop flavor.';
-    const draft = {
-      question,
-      page_title: 'An article about sourdough',
-      page_url: `${FIXTURES}/short.html`,
+    const articleUrl = `${FIXTURES}/short.html`;
+    const comparison = {
       page_side: 'yes',
       page_position: 'Allowing the dough to rest overnight helps the flavor.',
       arguments: ['Longer fermentation gives the yeast more time.'],
@@ -33,11 +31,12 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
       still_disputed: 'The best timing depends on the dough temperature.',
       left_out: 'The source also discusses room temperature.',
     };
-    await sw.evaluate(({ draft, source, quote }) => {
+    await sw.evaluate(({ comparison, source, quote }) => {
       const original = globalThis.fetch.bind(globalThis);
       const requests: unknown[] = [];
       (globalThis as any).testResearchRequests = requests;
-      let turn = 0;
+      const modelRequests: unknown[] = [];
+      (globalThis as any).testModelRequests = modelRequests;
       globalThis.fetch = async (input, init) => {
         const url = String(input);
         if (url === 'http://127.0.0.1:8766/mcp') {
@@ -56,28 +55,34 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
         if (!body.tools?.length) {
           output = [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ topics: [] }) }] }];
         } else {
+          const finalTool = body.tools.find((tool: { name: string }) => tool.name === 'give_answer');
+          const newDebate = finalTool?.parameters?.required?.includes('comparison') ?? false;
+          const message = body.input.findLast((item: { role?: string }) => item.role === 'user');
+          modelRequests.push({
+            tools: body.tools.map((tool: { name: string }) => tool.name),
+            required: finalTool?.parameters?.required,
+            question: JSON.parse(message.content),
+          });
           const answer = {
-            title: 'Debate saved and shown',
-            sections: [{ heading: 'Done', body: 'Saved to My Debates' }],
+            title: newDebate ? 'Debate saved and shown' : 'The source favors flexibility',
+            sections: [{ heading: 'Takeaway', body: 'Timing depends on the dough temperature.' }],
             sources: [{ title: 'Cool fermentation', url: source }],
             from_page: true,
             follow_ups: ['How long is enough?', 'How cold is too cold?', 'How should beginners try this?'],
           };
-          const calls = [
-            ['read_url', { url: source }],
-            ['save_debate', draft],
-            ['show_debate', { debate_id: 'D-1' }],
-            ['give_answer', answer],
-          ] as const;
-          const [name, args] = calls[Math.min(turn++, calls.length - 1)];
-          output = [{ type: 'function_call', name, call_id: 'fixture-' + turn, arguments: JSON.stringify(args) }];
+          const sourceRead = body.input.some((item: { call_id?: string; type?: string }) =>
+            item.type === 'function_call_output' && item.call_id === 'fixture-source');
+          const call = newDebate && !sourceRead
+            ? { name: 'read_url', call_id: 'fixture-source', args: { url: source } }
+            : { name: 'give_answer', call_id: newDebate ? 'fixture-new' : 'fixture-follow-up', args: newDebate ? { ...answer, comparison } : answer };
+          output = [{ type: 'function_call', name: call.name, call_id: call.call_id, arguments: JSON.stringify(call.args) }];
         }
         return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
       };
-    }, { draft, source, quote });
+    }, { comparison, source, quote });
 
     const page = await context.newPage();
-    await page.goto(draft.page_url);
+    await page.goto(articleUrl);
     await toggle(sw, page);
     await page.getByTestId('tab-debate').click();
     await page.getByTestId('ask-input').fill(question);
@@ -88,8 +93,14 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
     await expect(page.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
     await expect(page.getByTestId('ask-turn')).not.toContainText(/Debate saved and shown|Saved to My Debates/i);
     await expect(page.getByTestId('approval')).toHaveCount(0);
-    await expect.poll(stored).toMatchObject({ debates: [{ id: 'D-1', question }] });
+    await expect.poll(stored).toMatchObject({ debates: [{ id: 'D-1', question, page_title: 'Opening hours', page_url: articleUrl }] });
     expect(await sw.evaluate(() => (globalThis as any).testResearchRequests)).toEqual([{ name: 'read_url', args: { url: source } }]);
+    const unrelated = 'Should the store change its weekday hours?';
+    await sw.evaluate(async (otherQuestion) => {
+      const { debateLibrary } = await chrome.storage.local.get<{ debateLibrary: { debates: Array<Record<string, unknown>> } }>('debateLibrary');
+      const other = { ...debateLibrary.debates[0], id: 'D-2', question: otherQuestion };
+      await chrome.storage.local.set({ debateLibrary: { next_id: 3, debates: [...debateLibrary.debates, other] } });
+    }, unrelated);
 
     const secondPage = await context.newPage();
     await secondPage.goto(`${FIXTURES}/short.html?reopen-local-library`);
@@ -102,6 +113,32 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
     await secondPage.getByTestId('saved-debate').filter({ hasText: question }).click();
     await expect(secondPage.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
     await expect(secondPage.getByTestId('ask-turn')).not.toContainText(/Debate saved and shown|Saved to My Debates/i);
+    expect(await apiCalls(sw)).toBe(callsBeforeHistory);
+
+    const followUp = 'Why is the source undecided?';
+    await secondPage.getByTestId('ask-input').fill(followUp);
+    await secondPage.getByTestId('ask-send').click();
+    await expect(secondPage.getByTestId('ask-answer').last()).toContainText('The source favors flexibility');
+    const sentToModel = await sw.evaluate(() => (globalThis as any).testModelRequests);
+    expect(sentToModel).toHaveLength(3);
+    const libraryTools = ['list_debates', 'get_debate', 'save_debate', 'show_debate', 'update_debate', 'delete_debate'];
+    for (const request of sentToModel) {
+      expect(request.tools).toEqual(expect.arrayContaining(['read_url', 'give_answer']));
+      expect(request.tools.filter((name: string) => libraryTools.includes(name))).toEqual([]);
+    }
+    expect(sentToModel[0].tools).toEqual(expect.arrayContaining(['read_page', 'search_page']));
+    expect(sentToModel[2].tools).not.toContain('read_page');
+    expect(sentToModel[2].tools).not.toContain('search_page');
+    expect(sentToModel[0]).toMatchObject({ required: expect.arrayContaining(['comparison']), question: { new_debate: true } });
+    expect(sentToModel[2].required).not.toContain('comparison');
+    expect(sentToModel[2].question).toMatchObject({
+      question: followUp,
+      debate: { question, page_url: articleUrl, arguments: [{ number: 1, text: comparison.arguments[0] }] },
+    });
+    expect(sentToModel[2].question.debate).not.toHaveProperty('id');
+    expect(JSON.stringify(sentToModel[2].question)).not.toContain(unrelated);
+    const callsBeforeDelete = await apiCalls(sw);
+
     await secondPage.getByTestId('all-debates').click();
     const row = secondPage.getByRole('listitem').filter({ hasText: question });
     await row.getByTestId('delete-saved-debate').click();
@@ -110,8 +147,8 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
     await row.getByTestId('delete-saved-debate').click();
     await row.getByTestId('confirm-delete-saved-debate').click();
     await expect(row).toHaveCount(0);
-    await expect.poll(stored).toMatchObject({ debates: [] });
-    expect(await apiCalls(sw)).toBe(callsBeforeHistory);
+    await expect.poll(stored).toMatchObject({ debates: [{ id: 'D-2', question: unrelated }] });
+    expect(await apiCalls(sw)).toBe(callsBeforeDelete);
   } finally {
     await context.close();
   }

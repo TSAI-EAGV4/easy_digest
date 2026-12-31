@@ -29,7 +29,6 @@ import {
 import { clampLevel, locatePart } from '../shared/util';
 import { send } from '../shared/messages';
 import type { Api } from './api';
-import { pendingApproval } from './Approval';
 import { Ask, type Incoming } from './Ask';
 import type { PageChats } from './chat';
 import type { ChatProps } from './ChatView';
@@ -826,7 +825,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               >
                 Digest
               </button>
-              {([['ask', 'Ask', askState], ['debate', 'Debate', debateState]] as const).map(([kind, name, state]) => (
+              {([['ask', 'Ask'], ['debate', 'Debate']] as const).map(([kind, name]) => (
                 <button
                   key={kind}
                   role="tab"
@@ -839,7 +838,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                   }}
                 >
                   {name}
-                  {view !== kind && [state, ...chats[kind].others].some((c) => c.turns.some((t) => t.running && pendingApproval(t.steps))) && <span class="ed-tab-dot" title="Waiting for your approval" />}
                 </button>
               ))}
             </div>

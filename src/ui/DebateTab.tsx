@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
 import type { DebateRef, Result, SavedDebate, Topics } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
-import { SIDES } from './Approval';
 import { ChatView, isElsewhere, type ChatProps } from './ChatView';
 import { debatePrompt, questionIn } from './debatePrompt';
 import { HistoryItem } from './HistoryItem';
 
 const LOST: Result<never> = { ok: false, error: { code: 'unknown', message: 'EasyDigest was updated or reloaded. Refresh this page and try again.' } };
-const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const SIDES: Record<string, string> = { yes: 'yes', no: 'no', depends: 'it depends', for: 'yes', against: 'no', mixed: 'it depends' };
+const plain = (s: string) => s.toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ').replace(/[^\p{L}\p{N}]/gu, '');
 const site = (url: string) => (URL.canParse(url) && new URL(url).hostname.replace(/^www\./, '')) || 'local file';
 const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
@@ -24,6 +24,7 @@ export function DebateTab(props: ChatProps) {
   const [deleteNotice, setDeleteNotice] = useState('');
   const savedHeading = useRef<HTMLHeadingElement>(null);
   const savedRequest = useRef(0);
+  const starting = useRef(false);
   /** The start has two parts: questions for a new debate, and the saved ones. */
   const [list, setList] = useState<'new' | 'saved'>(() => props.historyRequest === undefined ? 'new' : 'saved');
   const lastHistoryRequest = useRef<number | undefined>(undefined);
@@ -37,6 +38,7 @@ export function DebateTab(props: ChatProps) {
     const request = ++savedRequest.current;
     const result = await send({ type: 'listDebates' }).catch(() => LOST);
     if (request === savedRequest.current) setSaved(result);
+    return result;
   }
 
   async function deleteSaved(id: string): Promise<boolean> {
@@ -75,10 +77,20 @@ export function DebateTab(props: ChatProps) {
     if (props.visible && atHome && list === 'new' && !openingHistory && !topics) loadTopics();
   }, [props.visible, atHome, list, openingHistory, page?.url]);
 
-  function start(question: string) {
-    if (!page || running) return;
-    setDraft('');
-    chat.ask(debatePrompt(question, count), '', page, props.links(), question);
+  async function start(question: string) {
+    if (!page || chat.running || starting.current) return;
+    starting.current = true;
+    const chatId = chat.state.id;
+    try {
+      const latest = await loadSaved();
+      if (!latest.ok || chat.state.id !== chatId || chat.running) return;
+      const existing = latest.data.find((d) => here(d) && plain(d.question) === plain(question));
+      setDraft('');
+      if (existing) await open(existing);
+      else chat.ask(debatePrompt(question, count), '', page, props.links(), question);
+    } finally {
+      starting.current = false;
+    }
   }
 
   function ask(question: string) {
@@ -125,7 +137,7 @@ export function DebateTab(props: ChatProps) {
       label="Debate"
       draft={draft}
       setDraft={setDraft}
-      placeholder={atHome ? 'Or type your own question to debate…' : 'Ask about this debate, or change it…'}
+      placeholder={atHome ? 'Or type your own question to debate…' : 'Ask about this debate…'}
       submitLabel={atHome ? 'Debate' : 'Ask'}
       onSubmit={atHome ? start : ask}
       onAsk={ask}
@@ -211,7 +223,7 @@ export function DebateTab(props: ChatProps) {
                       <button data-testid="topic" disabled={!ready} onClick={() => (going ? chat.open(going.id) : before ? open(before) : start(t.question))}>
                         <b>{t.question}</b>
                         <span>
-                          This page says <em class={`is-${t.side}`}>{SIDES[t.side].toLowerCase()}</em>. {t.why}
+                          This page says <em class={`is-${t.side}`}>{SIDES[t.side]}</em>. {t.why}
                         </span>
                         {(going || before) && <span class="ed-side">{going ? 'Being researched, click to open' : 'Saved, click to open'}</span>}
                       </button>

@@ -9,17 +9,18 @@
 // JSON object, tool arguments and results are JSON, and the answer is the JSON
 // argument of give_answer, validated against its schema.
 //
-// Three tools read the page. Ask may also use web search and page reads. Debate gets all
-// its library tools in Chrome. Starting a debate authorizes saving it after source validation.
-// Edits and deletions still require a separate approval.
+// Both tabs can research the page and the web. For a new Debate, the answer also
+// contains a source comparison, which the extension verifies and saves locally.
 
-import { ASK_EFFORT, type AppError, type AskAnswer, type AskEffort, type AskStep, type ChatKind, type DebateRef, type PageInput, type Result } from '../shared/types';
+import { ASK_EFFORT, type AppError, type AskAnswer, type AskEffort, type AskStep, type ChatKind, type DebateRef, type PageInput, type Result, type SavedDebate } from '../shared/types';
+import type { DebateDetail } from '../shared/debateView';
 import { normalizeUrl } from '../shared/util';
 import { shortenHidden, type Exchange } from '../shared/exchange';
 import { validate, type Schema } from '../shared/validate';
 import { classify, fail, missingKey, relaxOptions, sendTurn, TIMEOUT_MS } from './llm/harness';
 import { addUsage, noUsage, type Msg, type Options, type ToolResult, type TurnRequest, type ToolSpec, type Usage } from './llm/types';
-import type { NoServer, ResearchClient, AgentTool } from './mcp';
+import { DEBATE_COMPARISON_SCHEMA } from './debateLibrary';
+import type { NoServer, ResearchClient } from './mcp';
 import { PAGE_TOOLS, runTool, type ToolContext, type ToolOutput } from './tools';
 
 export const MAX_STEPS = 12;
@@ -78,6 +79,22 @@ const GIVE_ANSWER: ToolSpec = {
   schema: ANSWER_SCHEMA,
 };
 
+const GIVE_COMPARISON: ToolSpec = {
+  ...GIVE_ANSWER,
+  description: 'Return the final answer and, for a supported new debate, the finished comparison of the sources.',
+  schema: {
+    ...ANSWER_SCHEMA,
+    required: [...ANSWER_SCHEMA.required!, 'comparison'],
+    properties: {
+      ...ANSWER_SCHEMA.properties,
+      comparison: {
+        description: 'The finished comparison, or null if the question cannot be debated or there is too little verified evidence.',
+        anyOf: [DEBATE_COMPARISON_SCHEMA, { type: 'null' }],
+      },
+    },
+  },
+};
+
 const ANSWER_RULES = `Keep it short and readable: lead with the direct answer, plain words, no filler. List the web pages you used in sources. Never invent facts or URLs: if you couldn't find something, say so. Always include at least 3 follow_ups, whatever the question: they are buttons the user clicks to explore further.`;
 
 const WEB_TOOL_NAMES = new Set(['web_search', 'read_url']);
@@ -111,40 +128,23 @@ ${END}`,
 
   debate: `You run the Debate tab of EasyDigest, a browser extension that digests web pages. A debate sets the page the user is reading against other sources on one yes-or-no question, so the user sees more than one point of view.
 
-Every user message is a JSON object: {"question", "page": {"title", "url", "site", "words", "type" (only for a PDF or video)}, "debate" (the saved debate that is open, or null), "server"}.
+Each message includes the user's question and the current page. A new_debate flag means the user started a new debate. A debate object contains the comparison they have open.
 
-"server" describes the connection for web search and source reads. Saved debates and their viewer stay in this Chrome profile. If research isn't connected, work with the page and saved debates and explain which outside sources you couldn't check. If a library tool is unavailable, explain that the library is off.
+For a new debate:
+1. Read the article first and check that the question takes a side people can disagree on. For fact, summary and explanation requests, return comparison: null and suggest a question the article actually takes a side on.
+2. Identify the article's main arguments about the exact question. Search the web for opposing views and independent evidence. Read promising sources using read_url. Choose distinct sources that genuinely address the question.
+3. Write the comparison using the article and what you read. Each side answers the exact question. Copy short source quotes word for word from read_url. Use plain language and reply only to arguments the source speaks to. If the sources mostly agree, say so. If you found fewer reliable sources than requested, use those and explain the limit.
+4. Return the comparison with give_answer. If the quotes fail validation, correct them using the source text or omit that reply. If there is too little evidence for a comparison, return null and give a short answer from what you could verify.
 
-When no debate is open, the question is what the user wants debated. First check that it can be: people must really answer it differently. If it asks for a fact, a summary or an explanation, don't search, save or show anything, even if the message says to save it. Call read_page, then say in one or two sentences that this can't be debated and that the Ask tab answers such questions, and offer yes-or-no questions this page takes a side on as follow_ups.
+For a follow-up, answer from the attached debate and research if necessary. If the debate is about a different page, use the debate's own sources. To open or delete an existing debate, tell the user to use My Debates. To start a new debate, tell them to use New debate.
 
-A new debate:
-1. In the first round, call read_page and list_debates with the page's URL. A page can have several debates, each on its own question. If one of them already asks this question, don't make a second one: add the new sources with update_debate.
-2. Debate the question the user gives, and use it word for word when you save. Find the page's 2-4 main arguments about it. In one round, run 2-3 different web searches: at least one for the opposite view and one for independent evidence. Use specific search words, not the question itself.
-3. Read the most promising pages with read_url, in one round. Choose pages by different authors and organizations that really discuss the question, not copies of one story. If a page can't be read, take another.
-4. Every side is the answer to the exact question: read it again before you write yes or no. Check what you are unsure of first, then save the finished new debate with one save_debate call. Judge each source only by its own text. Copy quotes word for word from what read_url returned. Write everything else for someone new to the topic: short sentences, everyday words, no jargon, one idea each. Say the point itself ("Stepping in too often slows the team down"), not that the source discusses it. Reply only to arguments the source speaks to.
-5. Then call show_debate with the id. Give a topic-specific title and one short section about the most important difference. Leave out confirmation text about saving or showing the debate.
-- Never invent or exaggerate a disagreement. If the sources mostly agree with the page, say exactly that.
-- If you find fewer good sources than asked, use those and say so.
-- If the debate cannot be saved, still give the short answer from what you read.
-
-When a debate is open, the question is about that debate:
-- Start with get_debate. To answer a question, use what it says, and read_url on its sources when you need more. Change nothing and don't show it again.
-- If "about_this_page" is false, the debate is about another article: read_page and the other page tools read the wrong page, so use read_url with the debate's own page_url instead.
-- To change it, call update_debate, then show_debate so the user sees the new version.
-
-Library:
-- Save, change or delete only when the question asks for it. For a new debate, pass the exact requested question and current page URL to save_debate. The extension saves it after validating its sources and asks for approval before editing or deleting a saved debate. If the user declines a change, accept their choice and report the outcome.
-- Never say something was saved, changed, deleted or shown unless its tool result says so.
-
-End every reply with give_answer, called exactly once. ${ANSWER_RULES}
+End every reply with give_answer, called exactly once. Leave out confirmation text about opening or saving a debate. ${ANSWER_RULES}
 
 ${END}`,
 };
 
 export interface AskInput {
   kind: ChatKind;
-  /** The saved debate that is open. */
-  debate?: DebateRef;
   newDebateQuestion?: string;
   question: string;
   selected: string;
@@ -160,58 +160,97 @@ export interface AskOutput {
   answer: AskAnswer;
   history: Msg[];
   usage: Usage;
+  debate?: DebateRef;
 }
 
 export interface AgentContext extends ToolContext {
-  /** Local Debate tools. The standalone benchmark may supply its scratch-file adapter. */
-  library?: {
-    tools: AgentTool[];
-    call(name: string, args: unknown, signal?: AbortSignal): Promise<ToolOutput>;
-    preview(name: string, args: unknown): Promise<ToolOutput>;
-  };
+  debateContext?: DebateDetail;
+  saveComparison?: (comparison: unknown) => Promise<Result<SavedDebate>>;
   webResearch?: ResearchClient | NoServer;
   /** Used by the standalone benchmark to compare provider threads. */
   useProviderThread?: boolean;
-  /** Waits until the user approves or declines a tool call. */
-  approve(id: string): Promise<boolean>;
   /** Aborted when the user stops the question or leaves the page. */
   signal?: AbortSignal;
 }
 
 /** The question as the JSON object the model receives. */
-export function questionJson(input: Pick<AskInput, 'kind' | 'debate' | 'question' | 'selected' | 'page'>, server?: ResearchClient | NoServer): string {
-  const { page, kind, debate } = input;
+function questionJson(input: AskInput, server?: ResearchClient | NoServer, debate?: DebateDetail): string {
+  const { page, kind } = input;
+  const comparison = debate && {
+    question: debate.question,
+    page_title: debate.page_title,
+    page_url: debate.page_url,
+    page_side: debate.page_side,
+    page_position: debate.page_position,
+    arguments: debate.arguments,
+    sources: debate.sources,
+    common_ground: debate.common_ground,
+    still_disputed: debate.still_disputed,
+    left_out: debate.left_out,
+  };
+  const about = debate && normalizeUrl(debate.page_url) !== normalizeUrl(page.url)
+    ? { title: debate.page_title, url: debate.page_url }
+    : { title: page.title, url: page.url, site: page.siteName, words: page.wordCount, ...(page.source ? { type: page.source.label } : {}) };
   return JSON.stringify({
     question: input.question.trim(),
     ...(kind === 'ask' ? { selected_text: input.selected.trim().slice(0, 2000) } : {}),
-    page: { title: page.title, url: page.url, site: page.siteName, words: page.wordCount, ...(page.source ? { type: page.source.label } : {}) },
-    ...(kind === 'debate' ? { debate: debate ? { id: debate.id, question: debate.question, about_this_page: normalizeUrl(debate.page_url) === normalizeUrl(page.url) } : null } : {}),
+    page: about,
+    ...(kind === 'debate' && input.newDebateQuestion ? { new_debate: true } : {}),
+    ...(comparison ? { debate: comparison } : {}),
     ...(server ? { server: 'problem' in server ? `not connected: ${server.problem}` : 'connected' } : {}),
   });
 }
 
 const json = (v: unknown) => JSON.stringify(v);
-
 const STOPPED = fail('unknown', 'Stopped.');
-const DECLINED: ToolOutput = { ok: false, error: 'The user declined this change. Nothing was changed.', hint: 'Do not try it again. Finish the rest, and say in the answer that this was not done.' };
 
-function matchesNewDebate(input: AskInput, args: unknown): boolean {
-  if (input.kind !== 'debate' || !input.newDebateQuestion || !args || typeof args !== 'object') return false;
-  const draft = args as { question?: unknown; page_url?: unknown };
-  return draft.question === input.newDebateQuestion && typeof draft.page_url === 'string'
-    && normalizeUrl(draft.page_url) === normalizeUrl(input.page.url);
+const FORMER_LIBRARY_TOOLS = new Set(['list_debates', 'get_debate', 'save_debate', 'update_debate', 'delete_debate', 'show_debate']);
+
+/** Preserve conversation history while passing the selected comparison only once. */
+function debateHistory(history: Msg[]): Msg[] {
+  return history.flatMap((message): Msg[] => {
+    if (message.role === 'assistant') {
+      const calls = message.calls.filter(({ name }) => !FORMER_LIBRARY_TOOLS.has(name)).map((call) => {
+        if (call.name !== 'give_answer' || !call.args || !Object.hasOwn(call.args, 'comparison')) return call;
+        const { comparison: _, ...args } = call.args;
+        return { ...call, args };
+      });
+      if (calls.length === message.calls.length && calls.every((call, i) => call === message.calls[i])) return [message];
+      return calls.length || message.text ? [{ role: 'assistant', text: message.text, calls }] : [];
+    }
+    if (message.role === 'tool') {
+      const results = message.results.filter(({ name }) => !FORMER_LIBRARY_TOOLS.has(name));
+      return results.length ? [{ role: 'tool', results }] : [];
+    }
+    try {
+      const value = JSON.parse(message.content);
+      if (value && typeof value.question === 'string' && Object.hasOwn(value, 'debate')) {
+        const { debate: _, ...content } = value;
+        return [{ ...message, content: json(content) }];
+      }
+    } catch {
+      // Earlier conversations may have used a plain text question.
+    }
+    return [message];
+  });
 }
 
 export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: AskStep) => void): Promise<Result<AskOutput>> {
   if (!input.apiKey) return missingKey(input.model);
   const connection = ctx.webResearch;
   const server = connection && !('problem' in connection) ? connection : null;
-  const library = input.kind === 'debate' ? ctx.library : undefined;
-  const libraryTools = library?.tools.filter((tool) => tool.name !== 'save_debate' || input.newDebateQuestion) ?? [];
+  const inDebate = input.kind === 'debate';
+  const newDebate = inDebate && !!input.newDebateQuestion && !!ctx.saveComparison;
+  const debate = inDebate && !newDebate ? ctx.debateContext : undefined;
   const researchTools = server?.tools.filter((tool) => tool.readOnly && WEB_TOOL_NAMES.has(tool.name)) ?? [];
   if (connection) onStep({ type: 'server', tools: researchTools.length, ...('problem' in connection ? { problem: connection.problem } : {}) });
-  const messages: Msg[] = [...input.history, { role: 'user', content: questionJson(input, connection) }];
-  const tools = [...PAGE_TOOLS, ...libraryTools, ...researchTools, GIVE_ANSWER];
+  const history = inDebate ? debateHistory(input.history) : input.history;
+  const messages: Msg[] = [...history, { role: 'user', content: questionJson(input, connection, debate) }];
+  const pageTools = !inDebate ? PAGE_TOOLS
+    : debate && normalizeUrl(debate.page_url) !== normalizeUrl(input.page.url) ? []
+    : PAGE_TOOLS.filter(({ name }) => name !== 'list_page_links');
+  const finalAnswer = newDebate ? GIVE_COMPARISON : GIVE_ANSWER;
+  const tools = [...pageTools, ...researchTools, finalAnswer];
   const opt: Options = { effort: input.effort ?? ASK_EFFORT, verbosity: null, priority: false };
   // The two highest levels can think for minutes.
   const timeoutMs = opt.effort === 'xhigh' || opt.effort === 'max' ? 2 * TIMEOUT_MS : TIMEOUT_MS;
@@ -279,50 +318,44 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
     // Run every tool call of this turn; each gets a result, as both APIs require.
     const results: ToolResult[] = [];
     let answer: AskAnswer | null = null;
+    let saved: DebateRef | undefined;
     for (const call of reply.calls) {
       if (ctx.signal?.aborted) return STOPPED;
-      let t0 = Date.now();
+      const t0 = Date.now();
       let out: ToolOutput;
-      let approved: boolean | undefined;
-      const libraryTool = libraryTools.find((t) => t.name === call.name);
       const researchTool = researchTools.find((t) => t.name === call.name);
       if (call.name === 'give_answer') {
-        const errors = validate(call.args, ANSWER_SCHEMA, { nonEmpty: true });
-        out = errors.length
-          ? { ok: false as const, error: `The answer doesn't match the schema: ${errors.join('; ')}`, hint: 'Call give_answer again with every field filled in.' }
-          : { ok: true as const, data: { shown_to_user: true } };
-        if (!errors.length) answer = call.args as AskAnswer;
-      } else if (call.name === 'save_debate' && !matchesNewDebate(input, call.args)) {
-        out = { ok: false, error: 'This save does not match the requested new debate.', hint: 'Only save the question and page the user selected to start this debate.' };
-      } else if (library && libraryTool) {
-        const needsApproval = !libraryTool.readOnly && call.name !== 'save_debate';
-        const check = needsApproval ? await library.preview(call.name, call.args) : null;
-        if (ctx.signal?.aborted) return STOPPED;
-        if (check && !check.ok) {
-          out = check;
+        const errors = validate(call.args, finalAnswer.schema, { nonEmpty: true });
+        if (answer) {
+          out = { ok: false, error: 'An answer was already accepted.', hint: 'Call give_answer once.' };
+        } else if (errors.length) {
+          out = { ok: false, error: `The answer does not match the schema: ${errors.join('; ')}`, hint: 'Call give_answer again with its required fields.' };
         } else {
-          if (check) {
-            const { before } = check.data as { before?: unknown };
-            onStep({ type: 'approval', step, id: call.id, name: call.name, args: call.args, ...(before ? { before } : {}) });
-            approved = await ctx.approve(call.id);
-            if (ctx.signal?.aborted) return STOPPED;
-            t0 = Date.now();
-          }
-          if (approved === false) out = DECLINED;
-          else out = await library.call(call.name, call.args, ctx.signal);
+          const { comparison, ...reply } = call.args as AskAnswer & { comparison?: unknown };
+          const result = newDebate && comparison !== null ? await ctx.saveComparison!(comparison) : undefined;
           if (ctx.signal?.aborted) return STOPPED;
+          if (result && !result.ok) {
+            out = { ok: false, error: result.error.message, hint: 'Fix the comparison if possible, or return comparison: null with a short explanation.' };
+          } else {
+            if (result?.ok) {
+              const { id, question, page_title, page_url } = result.data;
+              saved = { id, question, page_title, page_url };
+            }
+            answer = reply;
+            out = { ok: true, data: { shown_to_user: true } };
+          }
         }
       } else if (server && researchTool) {
         out = await server.call(call.name, call.args);
       } else {
-        out = await runTool(call.name, call.args, ctx);
+        out = await runTool(call.name, call.args, ctx, pageTools);
       }
       if (!out.ok) lastError = { code: 'unknown', message: out.error };
-      onStep({ type: 'tool', step, id: call.id, name: call.name, args: call.args, result: out, ms: Date.now() - t0, via: researchTool ? 'mcp' : 'extension', ...(approved === undefined ? {} : { approved }) });
+      onStep({ type: 'tool', step, id: call.id, name: call.name, args: call.args, result: out, ms: Date.now() - t0, via: researchTool ? 'mcp' : 'extension' });
       results.push({ callId: call.id, name: call.name, output: json(out), isError: !out.ok });
     }
     messages.push({ role: 'tool', results });
-    if (answer) return { ok: true, data: { answer, history: messages, usage } };
+    if (answer) return { ok: true, data: { answer, history: messages, usage, ...(saved ? { debate: saved } : {}) } };
   }
   return fail('unknown', `No answer after ${MAX_STEPS} steps${lastError ? ` (last tool error: ${lastError.message})` : ''}. Try a more specific question.`);
 }

@@ -1,5 +1,5 @@
 // Runs the Ask agent from the command line on a few example questions and saves the
-// full LLM logs (every exact request and response, every tool call and result, the answer) to logs/.
+// full LLM logs (requests, responses, tool calls, and answers) to dist-bench/agent-logs/.
 //
 //   npm run agent                              # all examples, gpt-6-luna and claude-haiku-5-5
 //   npm run agent -- --models gpt-6-luna       # one model
@@ -13,15 +13,14 @@
 import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
-import { runAgent } from '../src/background/agent';
+import { runAgent, type AgentContext } from '../src/background/agent';
 import { localDebateLibrary } from '../src/background/debateLibrary';
 import { researchClient } from '../src/background/mcp';
 import { cachedResearch } from '../src/background/research';
 import type { Msg } from '../src/background/llm/types';
-import { debateAfter } from '../src/ui/chat';
 import { debatePrompt } from '../src/ui/debatePrompt';
 import { readRequest, readResponse, type Entry } from '../src/shared/exchange';
-import { isClaude, type AskStep, type ChatKind, type DebateRef, type PageInput, type PageLink } from '../src/shared/types';
+import { isClaude, type AskAnswer, type AskStep, type ChatKind, type DebateRef, type PageInput, type PageLink } from '../src/shared/types';
 
 interface Example {
   /** The tab it is asked in. */
@@ -30,8 +29,6 @@ interface Example {
   selected: string;
   question: string;
   newDebateQuestion?: string;
-  /** What the user answers when a change needs approval. */
-  approve?: boolean;
 }
 
 const founderQuestion = 'Should founders stay hands-on as their company grows?';
@@ -62,30 +59,16 @@ const EXAMPLES: Example[] = [
     question: 'Is this supported in all major browsers today?',
   },
   {
-    // What a click on a suggested question sends: web research, the local library and the Debate viewer (create).
+    // What a click on a suggested question sends. The worker saves the comparison after validating quotes.
     tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
     question: debatePrompt(founderQuestion, 3),
     newDebateQuestion: founderQuestion,
   },
-  {
-    // Read and update the debate that is open.
-    tab: 'debate',
-    url: 'https://paulgraham.com/foundermode.html',
-    selected: '',
-    question: 'Add one more source to this debate, from someone who studies management.',
-    approve: true,
-  },
-  {
-    // Delete, declined by the user.
-    tab: 'debate',
-    url: 'https://paulgraham.com/foundermode.html',
-    selected: '',
-    question: 'Delete this debate from my library.',
-    approve: false,
-  },
 ];
+
+const LOGS_DIR = 'dist-bench/agent-logs';
 
 /** USD per 1M tokens (Dec 2026). Exa: $7 per 1k searches with text, $1 per 1k pages read. */
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
@@ -147,7 +130,7 @@ const short = (v: unknown, n = 160) => {
 const details = (title: string, entries: Entry[]) =>
   ['', `<details><summary>${title}</summary>`, '', '```json', ...entries.map((e) => short(JSON.stringify({ type: e.kind, name: e.name, content: e.body }, null, 2), 1500)), '```', '', '</details>', ''].join('\n');
 
-function markdown(model: string, ex: Example, steps: AskStep[], answer: any, error: string | null, ms: number, cost: number): string {
+function markdown(model: string, ex: Example, steps: AskStep[], answer: AskAnswer | null, saved: DebateRef | null, error: string | null, ms: number, cost: number): string {
   const lines = [
     `# ${model} · ${new URL(ex.url).hostname}`,
     '',
@@ -156,9 +139,9 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
     `- Selected text: ${ex.selected ? `"${ex.selected}"` : '(none)'}`,
     `- Question: ${ex.question}`,
     `- Time: ${(ms / 1000).toFixed(1)} s · model cost: $${cost.toFixed(4)}`,
-    `- Tools used: ${[...new Set(steps.filter((s) => s.type === 'tool').map((s) => (s as any).name))].join(', ')}`,
+    `- Tools used: ${[...new Set(steps.filter((s) => s.type === 'tool').map((s) => s.name))].join(', ')}`,
     '',
-    '## Reasoning chain',
+    '## Request and tool timeline',
     '',
     'The first request carries the system prompt, the tools and the question. Later ones send only what is new: the provider',
     'keeps the conversation (OpenAI `previous_response_id`, Anthropic message threads) and the model reads all of it.',
@@ -172,30 +155,32 @@ function markdown(model: string, ex: Example, steps: AskStep[], answer: any, err
       const kept = req.continues ? ` · continues from ${req.continues.slice(0, 12)}…` : '';
       lines.push(details(`Request: ${sent}${kept} · ${s.usage.input} tokens read`, req.entries));
       lines.push(details(`Response · ${s.usage.output} tokens out`, readResponse(s.exchange.response)));
-    } else if (s.type === 'approval') {
-      lines.push(`- **Waits for approval:** \`${s.name}\``);
     } else if (s.type === 'tool') {
       const by = s.via === 'mcp' ? 'MCP server' : 'extension';
-      lines.push(`- \`${s.name}\` (${by}${s.approved === undefined ? '' : s.approved ? ', approved by the user' : ', declined by the user'}) ${short(s.args, 200)}`);
+      lines.push(`- \`${s.name}\` (${by}) ${short(s.args, 200)}`);
       lines.push(`  → ${s.result.ok ? 'ok' : 'error'}: ${short(s.result.ok ? s.result.data : { error: s.result.error, hint: s.result.hint }, 300)}`);
     }
   }
   lines.push('', '## Answer', '');
-  if (error) lines.push(`Error: ${error}`);
+  if (!answer) lines.push(`Error: ${error ?? 'The run returned no answer.'}`);
   else {
     lines.push(`### ${answer.title}`, '');
     for (const sec of answer.sections) lines.push(`**${sec.heading}**`, '', sec.body, '');
-    if (answer.sources.length) lines.push('Sources:', ...answer.sources.map((x: any) => `- [${x.title}](${x.url})`), '');
+    if (answer.sources.length) lines.push('Sources:', ...answer.sources.map((source) => `- [${source.title}](${source.url})`), '');
     if (answer.follow_ups.length) lines.push('Follow-ups:', ...answer.follow_ups.map((f: string) => `- ${f}`), '');
+    if (saved) lines.push(`Saved locally as ${saved.id}. ${saved.question}`, '');
   }
   return lines.join('\n') + '\n';
 }
 
 async function main() {
+  if (ONLY.some((n) => !Number.isInteger(n) || n < 1 || n > EXAMPLES.length)) {
+    throw new Error(`Choose an example from 1 to ${EXAMPLES.length}.`);
+  }
   const examples = ONLY.map((n) => ({ n, ex: EXAMPLES[n - 1] }));
   console.log(`Reading ${examples.length} page(s)…`);
   const pages = await readPages([...new Set(examples.map((e) => e.ex.url))]);
-  fs.mkdirSync('logs', { recursive: true });
+  fs.mkdirSync(LOGS_DIR, { recursive: true });
   const tokens = JSON.parse(fs.readFileSync('server/data/tokens.json', 'utf8'));
 
   // Reuse the Chrome library implementation without touching any saved user debates.
@@ -206,36 +191,41 @@ async function main() {
   } } } });
 
   for (const model of MODELS) {
-    /** The debate that is open, as in the Debate tab. */
-    let debate: DebateRef | undefined;
     const apiKey = envKey(isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY');
     const research = cachedResearch(researchClient(tokens.read));
+    const savedDebates = localDebateLibrary(research.readSource, model);
     for (const { n, ex } of examples) {
       const { page, links } = pages.get(ex.url)!;
-      const ctx = {
+      const ctx: AgentContext = {
         page,
         links,
-        library: ex.tab === 'debate' ? localDebateLibrary(research.readSource, model) : undefined,
         webResearch: research.client,
         useProviderThread: true,
-        approve: async () => ex.approve === true,
       };
+      const question = ex.newDebateQuestion;
+      if (question) {
+        ctx.saveComparison = (comparison) => savedDebates.save({
+          ...(comparison as Record<string, unknown>),
+          question,
+          page_title: page.title,
+          page_url: page.url,
+        });
+      }
       const steps: AskStep[] = [];
       console.log(`\n[${model}] example ${n}: ${ex.question}`);
       const t0 = Date.now();
-      const r = await runAgent({ kind: ex.tab, debate: ex.tab === 'debate' ? debate : undefined, newDebateQuestion: ex.newDebateQuestion, question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
+      const r = await runAgent({ kind: ex.tab, newDebateQuestion: question, question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
         if (s.type === 'thinking') return;
         steps.push(s);
-        debate = debateAfter(steps, debate);
         if (s.type === 'tool') console.log(`  ${s.result.ok ? '✓' : '✗'} ${s.name} ${short(s.args, 100)}`);
       });
       const ms = Date.now() - t0;
-      const usage = r.ok ? r.data.usage : { input: 0, cached: 0, output: 0 };
+      const usage = r.ok ? r.data.usage : { input: 0, cached: 0, written: 0, output: 0 };
       const p = PRICES[model];
       const cost = p ? ((usage.input - usage.cached + 0.25 * usage.written) * p.input + usage.cached * p.cached + usage.output * p.output) / 1e6 : NaN;
       console.log(r.ok ? `  → "${r.data.answer.title}" in ${(ms / 1000).toFixed(1)} s, $${cost.toFixed(4)}` : `  → error: ${r.error.message}`);
 
-      const base = `logs/example-${n}-${model}`;
+      const base = `${LOGS_DIR}/example-${n}-${model}`;
       const log = {
         model,
         example: ex,
@@ -245,11 +235,12 @@ async function main() {
         cost_usd: cost,
         steps,
         answer: r.ok ? r.data.answer : null,
+        debate: r.ok ? r.data.debate ?? null : null,
         error: r.ok ? null : r.error,
         conversation: r.ok ? readable(r.data.history) : null,
       };
       fs.writeFileSync(`${base}.json`, JSON.stringify(log, null, 2) + '\n');
-      fs.writeFileSync(`${base}.md`, markdown(model, ex, steps, log.answer, r.ok ? null : r.error.message, ms, cost));
+      fs.writeFileSync(`${base}.md`, markdown(model, ex, steps, log.answer, log.debate, r.ok ? null : r.error.message, ms, cost));
     }
   }
 }

@@ -1,17 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runAgent, type AgentContext } from '../../src/background/agent';
 import { hostedAnalyticsPreference, MCP_URL, recordHostedUsage, researchClient } from '../../src/background/mcp';
-import type { AskStep, DebateRef, PageInput } from '../../src/shared/types';
+import type { Msg } from '../../src/background/llm/types';
+import type { DebateDetail } from '../../src/shared/debateView';
+import type { AskStep, PageInput, Result, SavedDebate } from '../../src/shared/types';
 
 const page: PageInput = { url: 'https://x.org/a', title: 'T', siteName: 'x.org', text: 'Some text.', wordCount: 2, coveragePct: 100 };
 const answer = { title: 'Done', sections: [{ heading: 'A', body: 'B' }], sources: [], from_page: true, follow_ups: ['a?', 'b?', 'c?'] };
-const LIBRARY_TOOLS = [
-  { name: 'list_debates', description: 'List', schema: { type: 'object', properties: {} }, readOnly: true },
-  { name: 'get_debate', description: 'Get', schema: { type: 'object', properties: {} }, readOnly: true },
-  { name: 'save_debate', description: 'Save', schema: { type: 'object', properties: {} }, readOnly: false },
-  { name: 'update_debate', description: 'Edit', schema: { type: 'object', properties: {} }, readOnly: false },
-  { name: 'delete_debate', description: 'Delete', schema: { type: 'object', properties: {} }, readOnly: false },
-];
 const rpcReply = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
 const text = (v: unknown, more = {}) => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v) }], ...more });
 
@@ -94,123 +89,121 @@ describe('extension research client', () => {
   });
 });
 
-describe('approval', () => {
-  /** Runs the agent; the model makes these calls, one per turn. */
-  async function run(calls: Array<[string, unknown]>, { kind = 'debate', debate, newDebateQuestion, ...over }: Partial<AgentContext> & { kind?: 'ask' | 'debate'; debate?: DebateRef; newDebateQuestion?: string } = {}) {
-    const ran: string[] = [];
-    const library: NonNullable<AgentContext['library']> = {
-      tools: LIBRARY_TOOLS,
-      async call(name) {
-        ran.push(name);
-        return { ok: true, data: { done: true } };
-      },
-      async preview(_name, args) {
-        ran.push('preview');
-        if ((args as { debate_id?: string }).debate_id === 'D-9') {
-          return { ok: false, error: 'There is no debate D-9.', hint: 'Open a saved debate.' };
-        }
-        return { ok: true, data: { before: { question: 'Old question' } } };
-      },
-    };
+describe('agent tool selection', () => {
+  const question = 'Should founders stay hands-on?';
+  const comparison = {
+    page_side: 'yes', page_position: 'Founders can offer a useful perspective.',
+    arguments: ['Founders understand the product.'],
+    sources: [{
+      name: 'An author', title: 'Founder leadership', url: 'https://other.org/leadership', side: 'depends',
+      position: 'It helps to delegate some decisions.',
+      replies: [{ argument: 1, stance: 'partly', reason: 'Closeness helps establish priorities.', quote: 'Knowledge of the product is useful.' }],
+    }],
+    common_ground: 'Founders understand the product.',
+    still_disputed: 'The best level of involvement.',
+    left_out: 'The role of senior staff.',
+  };
+  const saved: Result<SavedDebate> = {
+    ok: true,
+    data: {
+      id: 'D-1', question, page_title: page.title, page_url: page.url, page_side: 'yes',
+      sources: [], updated: '2026-01-01',
+    },
+  };
+  const toolNames = (body: { tools: Array<{ name: string }> }) => body.tools.map(({ name }) => name);
+
+  async function run(calls: Array<[string, unknown]>, {
+    kind = 'debate', newDebateQuestion, history = [], ...over
+  }: Partial<AgentContext> & {
+    kind?: 'ask' | 'debate'; newDebateQuestion?: string; history?: Msg[];
+  } = {}) {
     const bodies: any[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
-      bodies.push(JSON.parse(init.body));
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
       const [name, args] = calls.shift() ?? ['give_answer', answer];
       const output = [{ type: 'function_call', call_id: `c${bodies.length}`, name, arguments: JSON.stringify(args) }];
       return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
     }));
     const steps: AskStep[] = [];
-    const ctx: AgentContext = { page, links: [], library, approve: vi.fn(async () => true), ...over };
-    const r = await runAgent({ kind, debate, newDebateQuestion, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
-    const tool = (name: string) => steps.find((s) => s.type === 'tool' && s.name === name) as any;
-    return { r, ran, steps, ctx, bodies, tool };
+    const ctx: AgentContext = { page, links: [], ...over };
+    const r = await runAgent({ kind, newDebateQuestion, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history }, ctx, (s) => steps.push(s));
+    return { r, steps, bodies };
   }
 
-  it('runs reading tools at once and asks before editing or deleting a saved debate', async () => {
-    const { r, ran, steps, ctx, tool } = await run([
-      ['list_debates', {}], ['update_debate', { debate_id: 'D-1' }], ['delete_debate', { debate_id: 'D-1' }],
-    ]);
-    expect(r.ok).toBe(true);
-    expect(ctx.approve).toHaveBeenCalledTimes(2);
-    expect(steps.filter((s) => s.type === 'approval')).toMatchObject([
-      { name: 'update_debate', before: { question: 'Old question' } },
-      { name: 'delete_debate', before: { question: 'Old question' } },
-    ]);
-    expect(ran).toEqual(['list_debates', 'preview', 'update_debate', 'preview', 'delete_debate']);
-    expect(tool('delete_debate')).toMatchObject({ approved: true, via: 'extension', result: { ok: true } });
-    expect(tool('list_debates')).not.toHaveProperty('approved');
-  });
-
-  it('saves new debates directly through the local library', async () => {
-    const question = 'Should founders stay hands-on?';
-    const { r, ran, steps, ctx, tool } = await run([['save_debate', { question, page_url: page.url }]], { newDebateQuestion: question });
-    expect(r.ok).toBe(true);
-    expect(ctx.approve).not.toHaveBeenCalled();
-    expect(steps.some((s) => s.type === 'approval')).toBe(false);
-    expect(ran).toEqual(['save_debate']);
-    expect(tool('save_debate')).toMatchObject({ via: 'extension', result: { ok: true } });
-  });
-
-  it('only saves the new debate explicitly started on the current page', async () => {
-    const question = 'Should founders stay hands-on?';
-    const draft = { question, page_url: page.url };
-    const unrequested = await run([['save_debate', draft]]);
-    expect(unrequested.ran).toEqual([]);
-    const mismatched = await run([
-      ['save_debate', { ...draft, question: 'A different question' }],
-      ['save_debate', { ...draft, page_url: 'https://elsewhere.example' }],
-    ], { newDebateQuestion: question });
-    expect(mismatched.ran).toEqual([]);
-  });
-
-  it('a declined change never reaches the library, and the model is told', async () => {
-    const { ran, tool, bodies } = await run([['delete_debate', { debate_id: 'D-1' }]], { approve: async () => false });
-    expect(ran).toEqual(['preview']);
-    expect(tool('delete_debate')).toMatchObject({ approved: false, result: { ok: false } });
-    expect(bodies[1].input.at(-1).output).toContain('The user declined this change');
-  });
-
-  it('does not ask about a change that would fail', async () => {
-    const { ctx, tool, ran } = await run([['delete_debate', { debate_id: 'D-9' }]]);
-    expect(ctx.approve).not.toHaveBeenCalled();
-    expect(ran).toEqual(['preview']);
-    expect(tool('delete_debate').result.error).toContain('no debate D-9');
-  });
-
-  it('Stop while a change waits: nothing runs, and the model is not called again', async () => {
-    const stop = new AbortController();
-    const { r, ran, bodies } = await run([['delete_debate', { debate_id: 'D-1' }]], { signal: stop.signal, approve: async () => (stop.abort(), true) });
-    expect(r.ok).toBe(false);
-    expect(ran).toEqual(['preview']);
-    expect(bodies).toHaveLength(1);
-  });
-
-  it('without a server it still answers, and the model knows what the user can do', async () => {
-    const { r, steps, bodies } = await run([], { library: undefined, webResearch: { problem: 'Start it with "npm run server".' } });
-    expect(r.ok).toBe(true);
-    expect(steps[0]).toEqual({ type: 'server', tools: 0, problem: 'Start it with "npm run server".' });
-    expect(bodies[0].tools.map((t: any) => t.name)).toEqual(['read_page', 'search_page', 'list_page_links', 'give_answer']);
-    expect(JSON.parse(bodies[0].input[1].content).server).toContain('npm run server');
-  });
-
-  it.each(['ask', 'debate'] as const)('routes %s web search to MCP', async (kind) => {
+  it('saves a new verified comparison through Chrome using just the research and answer tools', async () => {
+    const saveComparison = vi.fn(async () => saved);
     const webResearch = researchClient('local-read-token');
-    const webCall = vi.spyOn(webResearch, 'call').mockResolvedValue({ ok: true, data: { results: [] } });
-    const { ran, tool } = await run([['web_search', { query: 'public topic', num_results: 4 }]], { kind, webResearch });
-    expect(webCall).toHaveBeenCalledWith('web_search', { query: 'public topic', num_results: 4 });
-    expect(tool('web_search')).toMatchObject({ via: 'mcp', result: { ok: true } });
-    expect(ran).toEqual([]);
+    const { r, bodies } = await run([['give_answer', { ...answer, comparison }]], { newDebateQuestion: question, saveComparison, webResearch });
+    expect(toolNames(bodies[0])).toEqual(['read_page', 'search_page', 'web_search', 'read_url', 'give_answer']);
+    expect(bodies[0].tools.at(-1).parameters.required).toContain('comparison');
+    expect(saveComparison).toHaveBeenCalledExactlyOnceWith(comparison);
+    expect(r).toMatchObject({ ok: true, data: { answer, debate: { id: 'D-1', question } } });
+    if (r.ok) expect(r.data.answer).not.toHaveProperty('comparison');
   });
 
-  it('Ask cannot use the Debate library; Debate is told which debate is open', async () => {
-    const names = (body: any) => body.tools.map((t: any) => t.name);
-    const debate = { id: 'D-4', question: 'Q?', page_title: 'T', page_url: 'https://elsewhere.org/' };
-    const inDebate = await run([], { debate });
-    expect(names(inDebate.bodies[0])).toEqual(expect.arrayContaining(['list_debates', 'delete_debate']));
-    expect(JSON.stringify(inDebate.bodies[0].input)).toContain('about_this_page');
-    const inAsk = await run([['delete_debate', { debate_id: 'D-1' }]], { kind: 'ask' });
-    expect(names(inAsk.bodies[0]).some((n: string) => n.includes('debate'))).toBe(false);
-    expect(inAsk.ran).toEqual([]); // even if the model calls it anyway
-    expect(inAsk.tool('delete_debate').result.ok).toBe(false);
+  it('rejects a bad comparison and can still answer without saving', async () => {
+    const saveComparison = vi.fn(async (): Promise<Result<SavedDebate>> => ({
+      ok: false, error: { code: 'unknown', message: 'Quotes could not be confirmed.' },
+    }));
+    const { r, bodies } = await run([
+      ['give_answer', { ...answer, comparison: { sources: 'invalid' } }],
+      ['give_answer', { ...answer, comparison }],
+      ['give_answer', { ...answer, comparison: null }],
+    ], { newDebateQuestion: question, saveComparison });
+    expect(saveComparison).toHaveBeenCalledExactlyOnceWith(comparison);
+    expect(bodies[1].input.at(-1).output).toContain('does not match the schema');
+    expect(bodies[2].input.at(-1).output).toContain('Quotes could not be confirmed');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.debate).toBeUndefined();
+  });
+
+  it('routes web search to MCP in Ask and Debate', async () => {
+    for (const kind of ['ask', 'debate'] as const) {
+      const webResearch = researchClient('local-read-token');
+      const webCall = vi.spyOn(webResearch, 'call').mockResolvedValue({ ok: true, data: { results: [] } });
+      const { steps } = await run([['web_search', { query: 'public topic', num_results: 4 }]], { kind, webResearch });
+      expect(webCall).toHaveBeenCalledWith('web_search', { query: 'public topic', num_results: 4 });
+      expect(steps).toContainEqual(expect.objectContaining({ name: 'web_search', via: 'mcp', result: { ok: true, data: { results: [] } } }));
+    }
+  });
+
+  it('gives a follow-up only the selected debate, with no legacy library traffic or unrelated page tools', async () => {
+    const debateContext: DebateDetail = {
+      ...comparison, id: 'D-4', question, page_title: 'A saved article', page_url: 'https://elsewhere.org/',
+      arguments: [{ number: 1, text: 'Founders understand the product.' }], updated: '2026-01-01',
+    };
+    const history: Msg[] = [
+      { role: 'user', content: JSON.stringify({ question: 'A previous question', debate: { id: 'D-9' } }) },
+      { role: 'assistant', text: '', calls: [{ id: 'old', name: 'list_debates', args: {} }] },
+      { role: 'tool', results: [{ callId: 'old', name: 'list_debates', output: 'Another private debate', isError: false }] },
+    ];
+    const saveComparison = vi.fn(async () => saved);
+    const { r, bodies } = await run([], { debateContext, history, saveComparison });
+    const request = bodies[0];
+    const contents = JSON.stringify(request.input);
+    expect(toolNames(request)).toEqual(['give_answer']);
+    expect(contents).not.toMatch(/list_debates|Another private debate|D-4|D-9|https:\/\/x\.org/);
+    expect(JSON.parse(request.input.at(-1).content).debate).toMatchObject({
+      question, arguments: [{ number: 1, text: 'Founders understand the product.' }],
+    });
+    expect(saveComparison).not.toHaveBeenCalled();
+    expect(r.ok).toBe(true);
+  });
+
+  it('keeps Ask page links and refuses library actions even if the model asks for them', async () => {
+    const saveComparison = vi.fn(async () => saved);
+    const { r, steps, bodies } = await run([['delete_debate', { debate_id: 'D-1' }]], { kind: 'ask', saveComparison });
+    expect(r.ok).toBe(true);
+    expect(toolNames(bodies[0])).toEqual(['read_page', 'search_page', 'list_page_links', 'give_answer']);
+    expect(steps).toContainEqual(expect.objectContaining({ name: 'delete_debate', result: expect.objectContaining({ ok: false }) }));
+    expect(saveComparison).not.toHaveBeenCalled();
+  });
+
+  it('answers with the tools available when MCP is disconnected', async () => {
+    const { r, steps, bodies } = await run([], { webResearch: { problem: 'Start it with npm run server.' } });
+    expect(r.ok).toBe(true);
+    expect(steps[0]).toEqual({ type: 'server', tools: 0, problem: 'Start it with npm run server.' });
+    expect(toolNames(bodies[0])).toEqual(['read_page', 'search_page', 'give_answer']);
+    expect(JSON.parse(bodies[0].input[1].content).server).toContain('npm run server');
   });
 });

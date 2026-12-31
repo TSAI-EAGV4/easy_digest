@@ -24,6 +24,8 @@ export interface Turn {
   selected: string;
   steps: AskStep[];
   answer?: AskAnswer;
+  /** A debate written to the local library when this answer was returned. */
+  createdDebate?: DebateRef;
   error?: AppError;
   running: boolean;
   /** Seconds the whole run took. */
@@ -69,22 +71,6 @@ const cutOff = (s: AskState, why: string): AskState => ({
   ...s,
   turns: s.turns.map((t) => (t.running ? { ...t, running: false, error: interrupted(why) } : t)),
 });
-
-/** Which saved debate is open after the last of these steps. */
-export function debateAfter(steps: AskStep[], open?: DebateRef): DebateRef | undefined {
-  const s = steps[steps.length - 1];
-  if (s?.type !== 'tool' || !s.result.ok) return open;
-  const data = s.result.data as any;
-  const ref = (d: any): DebateRef => ({ id: d.id, question: d.question, page_title: d.page_title, page_url: d.page_url });
-  if (s.name === 'save_debate') return ref(data.saved);
-  if (s.name === 'update_debate') return ref(data.updated);
-  const id = (s.args as { debate_id?: string } | null)?.debate_id;
-  if (s.name !== 'show_debate' || !id || id === open?.id) return open;
-  // One that was saved before: an earlier step has looked it up.
-  const seen = steps.flatMap((x) => (x.type === 'tool' && x.result.ok ? [x.result.data as any, ...((x.result.data as any)?.debates ?? [])] : []));
-  const found = seen.find((d) => d?.id === id && d.page_url);
-  return found ? ref(found) : open;
-}
 
 export class Chat {
   state: AskState;
@@ -154,16 +140,6 @@ export class Chat {
   cancel() {
     this.runs.get(this.state.id)?.stop();
     this.set(cutOff(this.state, 'Stopped'));
-  }
-
-  /** The user's answer to a tool call that waits for approval. */
-  decide(id: string, approved: boolean) {
-    const turns = this.state.turns.map((t) => ({
-      ...t,
-      steps: t.steps.map((s) => (s.type === 'approval' && s.id === id && s.approved === undefined ? { ...s, approved } : s)),
-    }));
-    this.set({ ...this.state, turns }, false);
-    this.runs.get(this.state.id)?.decide(id, approved);
   }
 
   /** Reasoning for the next questions. */
@@ -259,10 +235,12 @@ export class Chat {
           const chat = now();
           if (!chat) return;
           const steps = [...chat.turns[chat.turns.length - 1].steps, step];
-          const open = debateAfter(steps, chat.debate);
-          update({ steps }, open ? { debate: open } : {}, false);
+          update({ steps }, {}, false);
         },
-        onAnswer: (answer, history) => update({ answer, ...finished() }, { history }),
+        onAnswer: (answer, history, _usage, createdDebate) => update(
+          { answer, ...finished(), ...(createdDebate ? { createdDebate } : {}) },
+          { history, ...(createdDebate ? { debate: createdDebate } : {}) },
+        ),
         onError: (error) => update({ error, ...finished() }),
       },
     );

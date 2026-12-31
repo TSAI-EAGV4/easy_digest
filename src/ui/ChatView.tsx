@@ -1,11 +1,10 @@
 // What the Ask and Debate tabs share: a chat with the agent. The first view shows only what the
-// user needs: the answer, the debate and changes to approve. "Behind the scenes" shows every step.
+// user needs: the answer and, when available, the debate. "Behind the scenes" shows every step.
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ASK_EFFORTS, MODELS, type AskAnswer, type AskStep, type PageInput, type PageLink } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
-import { Approval, pendingApproval } from './Approval';
 import type { AskState, Chat, Turn } from './chat';
 import { Debate } from './Debate';
 import { questionIn } from './debatePrompt';
@@ -37,12 +36,6 @@ const DOING: Record<string, string> = {
   list_page_links: "Looking at this page's links",
   web_search: 'Searching the web',
   read_url: 'Reading other sources',
-  save_debate: 'Checking the quotes',
-  list_debates: 'Looking in your library',
-  get_debate: 'Looking in your library',
-  update_debate: 'Checking the change',
-  delete_debate: 'Checking the change',
-  show_debate: 'Opening the debate',
   give_answer: 'Writing the answer',
 };
 
@@ -120,26 +113,28 @@ function Progress({ steps }: { steps: AskStep[] }) {
 
 /** The debate a turn put on screen: its id, null for the list of all, undefined for none. */
 function shownDebate(t: Turn): string | null | undefined {
+  if (t.createdDebate) return t.createdDebate.id;
+  // Older chats tracked their displayed debate with tool steps.
   const s = t.steps.findLast((s) => s.type === 'tool' && s.name === 'show_debate' && s.result.ok);
-  return s?.type === 'tool' ? ((s.args as { debate_id?: string }).debate_id ?? null) : undefined;
+  if (s?.type === 'tool') return (s.args as { debate_id?: string } | null)?.debate_id ?? null;
+  return t.steps.map(legacySavedId).findLast((id) => id !== undefined);
 }
 
-function autoSavedId(step: AskStep): string | undefined {
-  if (step.type !== 'tool' || step.name !== 'save_debate' || step.via !== 'extension' || step.approved !== undefined || !step.result.ok) return;
+function legacySavedId(step: AskStep): string | undefined {
+  if (step.type !== 'tool' || step.name !== 'save_debate' || !step.result.ok) return;
   return (step.result.data as { saved?: { id: string } } | null)?.saved?.id;
 }
 
 /** A chat that went on while another one was opened. */
 function Away({ chat, onOpen }: { chat: AskState; onOpen: () => void }) {
   const t = chat.turns[chat.turns.length - 1];
-  const waiting = t.running && pendingApproval(t.steps);
   return (
-    <div class={`ed-away${waiting ? ' is-waiting' : ''}`} role="status" data-testid="away">
-      {t.running && !waiting && <span class="ed-spinner" />}
-      <b>{waiting ? 'Needs your approval' : t.running ? 'Still working' : t.error ? 'Stopped' : 'Ready'}</b>
+    <div class="ed-away" role="status" data-testid="away">
+      {t.running && <span class="ed-spinner" />}
+      <b>{t.running ? 'Still working' : t.error ? 'Stopped' : 'Ready'}</b>
       <span class="ed-away-title">{chat.debate?.question ?? questionIn(t.question)}</span>
       <button class="ed-btn is-small" data-testid="away-open" onClick={onOpen}>
-        {t.running && !waiting ? 'Go back' : 'Open'}
+        {t.running ? 'Go back' : 'Open'}
       </button>
     </div>
   );
@@ -228,13 +223,9 @@ export function ChatView(
   const running = state.turns.some((t) => t.running);
   const effortAt = ASK_EFFORTS.findIndex((e) => e.id === state.effort);
   const atHome = !state.turns.length && !state.debate;
-  /** Counts the changes made, so the debate on screen is drawn again after each. */
-  const changes = state.turns.flatMap((t) => t.steps).filter((s) =>
-    s.type === 'tool' && s.result.ok && (s.approved || autoSavedId(s))
-  ).length;
-  /** Only the newest debate is drawn; the one before it may show an older state. */
-  const debateTurn = state.turns.findLastIndex((t) => shownDebate(t) !== undefined);
-  const debate = (id: string | null) => <Debate key={`${id}-${changes}`} id={id} theme={props.theme} onShow={props.onShowDebate} />;
+  /** Show only the latest debate opened in the conversation. */
+  const debateTurn = state.kind === 'debate' ? state.turns.findLastIndex((t) => shownDebate(t) !== undefined) : -1;
+  const debate = (id: string | null) => <Debate key={id ?? 'all'} id={id} theme={props.theme} onShow={props.onShowDebate} />;
 
   // Follow new steps and answers, unless the user has scrolled up to read.
   const following = useRef(true);
@@ -296,7 +287,7 @@ export function ChatView(
       reasoning: state.effort,
       page: state.page ?? null,
       ...(state.debate ? { debate: state.debate } : {}),
-      turns: state.turns.map(({ question, selected, steps, answer, error, seconds }) => ({ question, selected, seconds, steps, answer, error })),
+      turns: state.turns.map(({ question, selected, steps, answer, createdDebate, error, seconds }) => ({ question, selected, seconds, steps, answer, createdDebate, error })),
       // The conversation in our own format; each step's `exchange` has the exact request and response.
       conversation: state.history.map((m) => (m.role === 'assistant' ? { role: m.role, text: m.text, calls: m.calls } : m)),
     };
@@ -408,24 +399,25 @@ export function ChatView(
           </div>
         )}
         {state.turns.map((t, i) => {
-          const waiting = t.running && pendingApproval(t.steps);
-          const id = shownDebate(t);
-          const newlySaved = typeof id === 'string' && t.steps.some((step) => autoSavedId(step) === id);
+          const id = state.kind === 'debate' ? shownDebate(t) : undefined;
+          const newlySaved = !!t.createdDebate || (typeof id === 'string' && t.steps.some((step) =>
+            step.type === 'tool' && step.via === 'extension' && step.approved === undefined && legacySavedId(step) === id
+          ));
+          const debateView = i === debateTurn && id !== undefined ? debate(id) : null;
           return (
             <div class="ed-turn" key={`${state.id}-${i}`} data-testid="ask-turn">
               <div class="ed-question">
                 {t.selected && <blockquote>{t.selected}</blockquote>}
                 {t.question}
               </div>
-              {waiting && <Approval key={waiting.id} step={waiting} onDecide={(ok) => props.chat.decide(waiting.id, ok)} />}
               {behind
                 ? inspect(t.steps, { earlier: state.turns.slice(0, i).flatMap((x) => x.steps), running: t.running, answerTitle: t.answer?.title })
-                : t.running && !waiting && <Progress steps={t.steps} />}
-              {t.answer && (
+                : t.running && <Progress steps={t.steps} />}
+              {(t.answer || debateView) && (
                 <div hidden={behind}>
-                  <Answer answer={t.answer} onAsk={props.onAsk} showSummary={!newlySaved}>
-                    {i === debateTurn && id !== undefined && debate(id)}
-                  </Answer>
+                  {t.answer
+                    ? <Answer answer={t.answer} onAsk={props.onAsk} showSummary={!newlySaved}>{debateView}</Answer>
+                    : debateView}
                 </div>
               )}
               {t.error && (

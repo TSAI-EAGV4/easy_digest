@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearChats, deleteAskChat, forgetTab, KEEP, listChats, loadPage, openChat, saveChat, saveView } from '../../src/background/chats';
 import type { AskStep } from '../../src/shared/types';
 import type { AskStream } from '../../src/ui/api';
-import { Chat, debateAfter, type AskState } from '../../src/ui/chat';
+import { Chat, type AskState } from '../../src/ui/chat';
 
 const old = (over: Partial<AskState> = {}): AskState => ({ id: 'old', kind: 'ask', usedAt: 1, effort: 'medium', model: 'gpt-6-luna', page: { title: 'T', url: 'https://x.org/a' }, history: [], turns: [{ question: 'q', selected: '', steps: [], running: false }], ...over });
 const page: any = { url: 'https://x.org/a', title: 'T', text: 'text', wordCount: 1 };
@@ -14,10 +14,9 @@ function setup(saved?: AskState, kept: AskState[] = []) {
   const streams: AskStream[] = [];
   const stop = vi.fn();
   const save = vi.fn();
-  const decide = vi.fn();
-  const api: any = { ask: vi.fn((_req, s) => ((stream = s), streams.push(s), { stop, decide })) };
+  const api: any = { ask: vi.fn((_req, s) => ((stream = s), streams.push(s), { stop })) };
   const chat = new Chat(saved?.kind ?? 'ask', { api, save, load: async (id) => kept.find((c) => c.id === id) ?? null }, saved);
-  return { chat, api, save, stop, decide, stream: () => stream, streams };
+  return { chat, api, save, stop, stream: () => stream, streams };
 }
 
 describe('Chat', () => {
@@ -57,13 +56,20 @@ describe('Chat', () => {
     expect(api.ask).toHaveBeenCalledTimes(2);
   });
 
-  it('passes on a decision once and remembers it', () => {
-    const { chat, decide, stream } = setup();
-    chat.ask('q', '', page, []);
-    stream().onStep({ type: 'approval', step: 1, id: 'c1', name: 'delete_debate', args: {} });
-    chat.decide('c1', false);
-    expect(decide).toHaveBeenCalledWith('c1', false);
-    expect(chat.state.turns[0].steps[0]).toMatchObject({ approved: false });
+  it('stores the extension-created debate with its answer and keeps it for follow-ups', () => {
+    const { chat, api, save, stream } = setup(old({ kind: 'debate', turns: [] }));
+    const debate = { id: 'D-1', question: 'Q?', page_title: 'T', page_url: page.url };
+    const usage = { input: 1, cached: 0, written: 0, output: 1 };
+    chat.ask('Debate this question: "Q?" Find 3 other sources.', '', page, [], debate.question);
+    stream().onAnswer(answer, [], usage, debate);
+    expect(save.mock.lastCall).toMatchObject([{ debate, turns: [{ createdDebate: debate, answer, running: false }] }, true]);
+
+    chat.ask('What about the second source?', '', page, []);
+    expect(api.ask.mock.lastCall[0]).toMatchObject({ debate });
+    expect(api.ask.mock.lastCall[0].newDebateQuestion).toBeUndefined();
+    stream().onAnswer(answer, [], usage);
+    expect(chat.state.debate).toEqual(debate);
+    expect(chat.state.turns[1].createdDebate).toBeUndefined();
   });
 
   it('New chat starts empty; a past one can be opened and continued', async () => {
@@ -82,14 +88,14 @@ describe('Chat', () => {
   });
 
   it('a question goes on while other chats are open, and can be gone back to', async () => {
-    const { chat, save, decide, streams } = setup(undefined, [old({ id: 'first' })]);
+    const { chat, save, streams } = setup(undefined, [old({ id: 'first' })]);
     chat.ask('one', '', page, []);
     const one = chat.state.id;
     await chat.open('first');
     const seen = vi.fn();
     chat.subscribe(seen);
-    streams[0].onStep({ type: 'approval', step: 1, id: 'c1', name: 'delete_debate', args: {} });
-    expect(seen).toHaveBeenCalled(); // so the panel can say it waits
+    streams[0].onStep(model);
+    expect(seen).toHaveBeenCalled(); // the panel can display background progress
     expect(chat.state).toMatchObject({ id: 'first', turns: [{ question: 'q', steps: [] }] });
     expect(chat.others.map((c) => [c.id, c.turns[0].steps.length])).toEqual([[one, 1]]);
     // Two at once: each reply goes to its own chat.
@@ -97,8 +103,6 @@ describe('Chat', () => {
     chat.ask('two', '', page, []);
     const two = chat.state.id;
     expect(await chat.open(one)).toBe(true);
-    chat.decide('c1', true);
-    expect(decide).toHaveBeenCalledWith('c1', true);
     streams[1].onAnswer({ ...answer, title: 'Two' }, [], { input: 1, cached: 0, written: 0, output: 1 });
     expect(save.mock.lastCall).toMatchObject([{ id: two, turns: [{ running: false }] }, false]); // kept, but not on screen
     streams[0].onAnswer({ ...answer, title: 'One' }, [], { input: 1, cached: 0, written: 0, output: 1 });
@@ -141,13 +145,17 @@ describe('Chat', () => {
     expect(chat.empty).toBe(true);
   });
 
-  it('knows which saved debate is open', () => {
-    const d = (id: string) => ({ id, question: `Q ${id}`, page_title: 'T', page_url: 'https://x.org/a' });
-    const step = (name: string, args: object, data: object, ok = true): AskStep => ({ type: 'tool', step: 1, id: 'c', name, args, result: ok ? { ok, data } : { ok, error: 'e', hint: 'h' }, ms: 1, via: 'mcp' });
-    expect(debateAfter([step('save_debate', {}, { saved: { ...d('D-1'), sources: [] } })])).toEqual(d('D-1'));
-    expect(debateAfter([step('save_debate', {}, {}, false)])).toBeUndefined();
-    expect(debateAfter([step('list_debates', {}, { debates: [d('D-1'), d('D-2')] }), step('show_debate', { debate_id: 'D-2' }, {})])).toEqual(d('D-2'));
-    expect(debateAfter([step('show_debate', {}, {})], d('D-3'))).toEqual(d('D-3')); // the list of all
+  it('preserves older debate transcripts with their original tool steps', async () => {
+    const debate = { id: 'D-1', question: 'Q?', page_title: 'T', page_url: page.url };
+    const args = { debate_id: debate.id };
+    const steps: AskStep[] = [
+      { type: 'tool', step: 1, id: 'saved', name: 'save_debate', args: {}, result: { ok: true, data: { saved: debate } }, ms: 1, via: 'extension' },
+      { type: 'tool', step: 1, id: 'shown', name: 'show_debate', args, result: { ok: true, data: {} }, ms: 1, via: 'extension' },
+    ];
+    const archived = old({ kind: 'debate', debate, turns: [{ question: debate.question, selected: '', running: false, steps, answer }] });
+    const { chat } = setup(old({ id: 'new', kind: 'debate', turns: [] }), [archived]);
+    expect(await chat.open(archived.id)).toBe(true);
+    expect(chat.state).toEqual(archived);
   });
 });
 

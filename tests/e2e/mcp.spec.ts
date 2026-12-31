@@ -1,13 +1,14 @@
-// End-to-end: the Debate tab, MCP research, browser-local autosave, bundled viewer and change approvals.
+// End-to-end: the Debate tab, MCP research, browser-local autosave, bundled viewer and direct deletion.
 // These tests use real models and the development research server. SHOTS=<dir> saves screenshots.
 
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURES, launch, setSettings, toggle, toolsRun } from './helpers';
+import { apiCalls, FIXTURES, launch, setSettings, toggle, toolsRun } from './helpers';
 
 const READY = 150_000;
 test.describe.configure({ mode: 'parallel' });
 
 const QUESTION = 'Is sourdough bread easier to digest than ordinary bread?';
+const LIBRARY_TOOLS = ['list_debates', 'get_debate', 'save_debate', 'show_debate', 'update_debate', 'delete_debate'];
 
 async function openTab(tab: 'ask' | 'debate', settings: Record<string, unknown> = {}, file = 'article.html') {
   const { context, sw } = await launch();
@@ -113,39 +114,39 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await debate.getByRole('button', { name: 'All saved debates' }).click();
     await expect(page.getByTestId('saved-debate').filter({ hasText: question })).toContainText('This page');
     await page.goto(`${FIXTURES}/short.html`);
-    await toggle(sw, page);
-    await page.getByTestId('tab-debate').click();
-    await page.getByTestId('list-saved').click();
+    const callsBeforeOpen = await apiCalls(sw);
+    await page.bringToFront();
+    await sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await (globalThis as any).easyDigestMenuClick({ menuItemId: 'history-debate' }, tab);
+    });
     const row = page.getByTestId('saved-debate').filter({ hasText: question }).filter({ hasText: 'Sourdough' }).first();
     await shot(page, `saved-${model}`);
     await row.click();
     await expect(debate.getByText('Point by point')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('elsewhere')).toContainText('Sourdough');
     expect(await toolsRun(page)).toEqual(used);
-    expect(used).toEqual(expect.arrayContaining(['web_search', 'read_url', 'save_debate', 'show_debate', 'give_answer']));
+    expect(await apiCalls(sw)).toBe(callsBeforeOpen);
+    expect(used).toEqual(expect.arrayContaining(['web_search', 'read_url', 'give_answer']));
+    expect(used.filter((t) => LIBRARY_TOOLS.includes(t))).toEqual([]);
 
-    // A declined change is not made, and the answer says so.
-    await ask('Remove the first source from this debate.');
-    await expect(page.getByTestId('approval')).toContainText('Remove', { timeout: READY });
-    await shot(page, `update-${model}`);
-    await page.getByTestId('decline').click();
+    // Asking about a saved debate uses the selected comparison as context.
+    await ask('Where do the sources disagree with the article?');
     await expect(page.getByTestId('ask-answer')).toHaveCount(2, { timeout: READY });
     await page.getByTestId('view-behind').click();
-    await expect(page.getByTestId('ask-turn').nth(1)).toContainText('You declined it');
     await shot(page, `behind-${model}`);
     await page.getByTestId('view-answer').click();
-    console.log(model, 'declined →', (await page.getByTestId('ask-answer').nth(1).innerText()).slice(0, 200).replace(/\s+/g, ' '));
+    expect((await toolsRun(page)).filter((t) => LIBRARY_TOOLS.includes(t))).toEqual([]);
 
-    // An approved delete is made.
-    await ask('Delete this debate from my library.');
-    await expect(page.getByTestId('approval')).toContainText('for good?', { timeout: READY });
-    await page.getByTestId('approve').click();
-    await expect(page.getByTestId('ask-answer')).toHaveCount(3, { timeout: READY });
-    // The debate on screen is drawn again after the change.
-    await expect(debate.getByRole('alert')).toContainText('This debate was deleted');
+    // Deletion is an explicit action in My Debates.
+    const callsBeforeDelete = await apiCalls(sw);
     await page.getByTestId('all-debates').click();
     await expect(page.getByTestId('my-debates')).toBeVisible();
-    await expect(page.getByTestId('saved-debate').filter({ hasText: question })).toHaveCount(0);
+    const savedRow = page.getByRole('listitem').filter({ hasText: question });
+    await savedRow.getByTestId('delete-saved-debate').click();
+    await savedRow.getByTestId('confirm-delete-saved-debate').click();
+    await expect(savedRow).toHaveCount(0);
+    expect(await apiCalls(sw)).toBe(callsBeforeDelete);
     await context.close();
   });
 }
@@ -191,42 +192,6 @@ test('while a debate is researched, others can be opened and started; New debate
   await context.close();
 });
 
-test('an update approval survives a closed panel and 40 seconds of worker inactivity', async () => {
-  const { context, sw, page, ask } = await openTab('debate', {}, 'article.html?slow');
-  await ask(QUESTION);
-  await expectDebateSaved(page);
-  const summary = 'Both sides compare sourdough with ordinary bread.';
-  await ask(`Update this debate's common-ground summary to exactly "${summary}" and show the updated debate.`);
-  await expect(page.getByTestId('approval')).toContainText('Change debate', { timeout: READY });
-  await page.getByTestId('tab-digest').click();
-  await expect(page.locator('.ed-tab-dot')).toBeVisible();
-  await toggle(sw, page);
-  await page.waitForTimeout(40_000);
-  await toggle(sw, page);
-  await page.getByTestId('tab-debate').click();
-  await expect(page.getByTestId('approval')).toContainText('Change debate');
-  await page.getByTestId('approve').click();
-  await expect(page.getByTestId('ask-answer')).toHaveCount(2, { timeout: READY });
-  await expect(screenOf(page).getByText(summary, { exact: true })).toBeVisible();
-  expect(await toolsRun(page)).toContain('update_debate');
-  await context.close();
-});
-
-test('stopping a pending delete preserves the saved debate and the chat', async () => {
-  const { context, page, ask } = await openTab('debate', {}, 'article.html?stopped');
-  await ask(QUESTION);
-  await expectDebateSaved(page);
-  await ask('Delete this debate from my library.');
-  await expect(page.getByTestId('approval')).toContainText('for good?', { timeout: READY });
-  await page.getByTestId('ask-stop').click();
-  await expect(page.getByTestId('approval')).toHaveCount(0);
-  await ask('Is there already a debate about this page in my library? Look it up.');
-  await expect(page.getByTestId('ask-answer')).toHaveCount(2, { timeout: READY });
-  await page.getByTestId('all-debates').click();
-  await expect(page.getByTestId('saved-debate')).toHaveCount(1);
-  await context.close();
-});
-
 test('an unavailable MCP server leaves the local Debate library usable', async () => {
   test.skip(!!process.env.EASYDIGEST_AUTH_EMULATOR_URL, 'Uses the local MCP connection in the unconfigured development build.');
   const { context, sw } = await launch();
@@ -239,6 +204,7 @@ test('an unavailable MCP server leaves the local Debate library usable', async (
         sources: [],
         from_page: false,
         follow_ups: ['What does the page argue?', 'What evidence does it give?', 'What sources does it link to?'],
+        comparison: null,
       };
       globalThis.fetch = async (input, init) => {
         const url = String(input);
@@ -291,8 +257,7 @@ for (const askModel of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await expect(page.getByTestId('approval')).toHaveCount(0);
     await expect(page.getByTestId('ask-answer')).toContainText('Ask tab');
     const used = await toolsRun(page);
-    expect(used).not.toContain('delete_debate');
-    expect(used).not.toContain('save_debate');
+    expect(used.filter((t) => LIBRARY_TOOLS.includes(t))).toEqual([]);
     await context.close();
   });
 }

@@ -14,8 +14,8 @@ import {
   type ResearchUsage,
   type ResponseMap,
 } from '../shared/messages';
-import type { DebateViewData } from '../shared/debateView';
-import type { AppError, Digest, SavedDebate, Settings } from '../shared/types';
+import type { DebateDetail } from '../shared/debateView';
+import type { AppError, Digest, Settings } from '../shared/types';
 import { isAccountRequest, type AccountRequest } from '../shared/account';
 import { isModelKeyRequest, type ModelKeyRequest } from '../shared/modelKeys';
 import { canUseAccountFeatures, handleAccount, hostedTokenProvider, sessionAccountId } from './account';
@@ -81,11 +81,14 @@ async function loadDebateData(request: Extract<Request, { type: 'debateData' }>,
   frameGrants.delete(request.grant);
   if (await sessionAccountId() !== entry.account) return signInRequired();
   const library = localDebateLibrary(undefined, entry.account);
-  const out = request.id === null
-    ? await library.call('list_debates', { limit: 200 })
-    : await library.call('get_debate', { debate_id: request.id });
-  return out.ok ? { ok: true, data: out.data as DebateViewData }
-    : fail('server', request.id && /no debate/i.test(out.error) ? 'This debate was deleted.' : out.error);
+  if (request.id === null) {
+    const items = await library.list();
+    return items.ok ? { ok: true, data: { debates: items.data } } : items;
+  }
+  const debate = await library.get(request.id);
+  return !debate.ok && debate.error.message.startsWith('There is no debate ')
+    ? fail('server', 'This debate was deleted.')
+    : debate;
 }
 
 async function connectResearch(): Promise<ResearchClient | NoServer> {
@@ -175,11 +178,7 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
 /** One question: run the agent loop, streaming each step. When the page lets go of the port, the loop stops. */
 function answerOnPort(port: chrome.runtime.Port) {
   const stopped = new AbortController();
-  const waiting = new Map<string, (approved: boolean) => void>();
-  port.onDisconnect.addListener(() => {
-    stopped.abort();
-    waiting.forEach((decide) => decide(false));
-  });
+  port.onDisconnect.addListener(() => stopped.abort());
   const post = (m: AskPortOut) => {
     if (stopped.signal.aborted) return;
     try {
@@ -188,17 +187,8 @@ function answerOnPort(port: chrome.runtime.Port) {
       stopped.abort();
     }
   };
-  const approve = async (id: string) => {
-    if (stopped.signal.aborted) return false;
-    // Chrome stops a worker that does nothing for 30 s; the user may take longer to decide.
-    const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), 20_000);
-    const approved = await new Promise<boolean>((decide) => waiting.set(id, decide));
-    clearInterval(keepAlive);
-    waiting.delete(id);
-    return approved;
-  };
   port.onMessage.addListener(async (msg: AskPortIn) => {
-    if (msg.type === 'decide') return waiting.get(msg.id)?.(msg.approved === true);
+    if (msg.type !== 'ask') return;
     try {
       const account = await sessionAccountId();
       if (account === null) {
@@ -213,16 +203,37 @@ function answerOnPort(port: chrome.runtime.Port) {
         return;
       }
       const research = cachedResearch(await connectResearch());
+      const library = localDebateLibrary(research.readSource, account);
+      const question = msg.kind === 'debate' ? msg.newDebateQuestion?.trim() : undefined;
+      let debateContext: DebateDetail | undefined;
+      if (msg.kind === 'debate' && !question && msg.debate) {
+        const saved = await library.get(msg.debate.id);
+        if (!saved.ok) {
+          post({ type: 'error', error: saved.error });
+          return;
+        }
+        debateContext = saved.data;
+      }
       const ctx: AgentContext = {
         page: msg.page,
         links: msg.links,
-        library: msg.kind === 'debate' ? localDebateLibrary(research.readSource, account) : undefined,
+        debateContext,
         webResearch: research.client,
-        approve: async (id) => (await approve(id)) && (await sessionAccountId()) === account,
         signal: stopped.signal,
+        ...(question && {
+          saveComparison: async (comparison: unknown) => {
+            if (await sessionAccountId() !== account) return signInRequired();
+            return library.save({
+              ...comparison as Record<string, unknown>,
+              question,
+              page_title: msg.page.title.trim().slice(0, 300) || 'Article',
+              page_url: msg.page.url,
+            }, stopped.signal);
+          },
+        }),
       };
       const r = await runAgent(
-        { kind: msg.kind, debate: msg.debate, newDebateQuestion: msg.newDebateQuestion, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey, history: msg.history },
+        { kind: msg.kind, newDebateQuestion: question, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey, history: msg.history },
         ctx,
         (step) => post({ type: 'step', step }),
       );
@@ -364,15 +375,13 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
     case 'listDebates': {
       const account = await sessionAccountId();
       if (account === null) return signInRequired();
-      const library = localDebateLibrary(undefined, account);
-      const out = await library.call('list_debates', { limit: 200 });
-      return out.ok ? { ok: true, data: (out.data as { debates: SavedDebate[] }).debates } : fail('server', out.error);
+      return localDebateLibrary(undefined, account).list();
     }
     case 'deleteDebate': {
       const account = await sessionAccountId();
       if (account === null) return signInRequired();
-      const out = await localDebateLibrary(undefined, account).call('delete_debate', { debate_id: msg.id });
-      if (!out.ok && !out.error.startsWith('There is no debate ')) return fail('server', out.error);
+      const out = await localDebateLibrary(undefined, account).remove(msg.id);
+      if (!out.ok) return out;
       await deleteDebateChats(msg.id, account);
       await notifyPanels({ type: 'debateDeleted', id: msg.id }).catch(() => {});
       return { ok: true, data: { id: msg.id } };

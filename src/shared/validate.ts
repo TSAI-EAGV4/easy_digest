@@ -13,6 +13,7 @@
 
 export interface Schema {
   type?: string;
+  anyOf?: Schema[];
   properties?: Record<string, Schema>;
   required?: string[];
   additionalProperties?: boolean;
@@ -41,12 +42,22 @@ function check(value: unknown, schema: Schema, path: string, errors: string[], o
   if (errors.length >= MAX_ERRORS) return;
   const at = path || '(root)';
 
+  if (schema.anyOf) {
+    if (!schema.anyOf.some((option) => validate(value, option, opt).length === 0)) {
+      errors.push(`${at}: does not match an allowed shape`);
+    }
+    return;
+  }
+
   if (schema.enum && !schema.enum.includes(value)) {
     errors.push(`${at}: must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}`);
     return;
   }
 
   switch (schema.type) {
+    case 'null':
+      if (value !== null) errors.push(`${at}: expected null`);
+      return;
     case 'object': {
       if (typeOf(value) !== 'object') {
         errors.push(`${at}: expected an object, got ${typeOf(value)}`);

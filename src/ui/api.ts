@@ -47,17 +47,15 @@ export interface AskRequest {
 
 export interface AskStream {
   onStep(step: AskStep): void;
-  onAnswer(answer: AskAnswer, history: Msg[], usage: Usage): void;
+  onAnswer(answer: AskAnswer, history: Msg[], usage: Usage, debate?: DebateRef): void;
   onError(error: AppError): void;
 }
 
 export interface AskRun {
   stop(): void;
-  /** Approve or decline a tool call that waits for the user. */
-  decide(id: string, approved: boolean): void;
 }
 
-const NO_RUN: AskRun = { stop() {}, decide() {} };
+const NO_RUN: AskRun = { stop() {} };
 
 export interface Api {
   /** Asks the agent a question. */
@@ -156,7 +154,7 @@ export const backgroundApi: Api = {
       if (m.type === 'step') s.onStep(m.step);
       else if (m.type === 'answer') {
         finish();
-        s.onAnswer(m.answer, m.history, m.usage);
+        s.onAnswer(m.answer, m.history, m.usage, m.debate);
       } else {
         finish();
         // After an update, Chrome runs the old worker with this new panel until the extension is
@@ -177,9 +175,6 @@ export const backgroundApi: Api = {
     return {
       stop: () => {
         if (!done) finish();
-      },
-      decide: (id, approved) => {
-        if (!done) port.postMessage({ type: 'decide', id, approved } satisfies AskPortIn);
       },
     };
   },

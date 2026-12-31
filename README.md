@@ -19,7 +19,7 @@ Full design: [SPEC.md](SPEC.md) · TSAI EAG V4: Session 1, extended in Session 3
 **A prompt that searches the web, saves a debate in Chrome, and opens it in the panel:**
 
 > Debate this question: "Should founders stay hands-on as their company grows?" Find 3 other sources,
-> including ones that disagree with this page. Save the debate to my library and show it to me.
+> including ones that disagree with this page.
 
 It is one click in the **Debate** tab: pick one of the suggested questions.
 
@@ -191,7 +191,7 @@ Ask and Debate each have their own. Switch from **Answer** (or **Debate**) to **
 | Card | What it shows |
 |---|---|
 | **LLM call** (blue) | The request and the response, as readable text or as the exact JSON |
-| **MCP server** or **Page tool** (amber) | What the model asked for, who ran it, whether you approved it, and the result |
+| **MCP server** or **Page tool** (amber) | What the model asked for, who ran it, and the result |
 | **Final answer** (green) | The accepted answer that ended the run |
 
 The line on top counts calls, tokens and how many of them came from the cache. API keys never appear here. Neither
@@ -211,14 +211,11 @@ An article gives one point of view. The **Debate** tab shows what others say.
 sentence when the browser finds it there (not in PDFs). Every quote is checked against its source's page before saving, so
 an invented quote can't get in. If the sources mostly agree with the article, the agent says so.
 
-**Go on with it.** Ask about the open debate, or change it: *"add a source from an economist"*, *"remove the second source"*,
-*"delete this debate"*. EasyDigest asks for approval before updating or deleting a saved debate. A page can have several debates, one per question.
+**Ask a follow-up.** Open a saved debate and ask about its evidence or arguments. The model uses the selected debate as context for a read-only answer. A page can have several debates, one per question.
 
-**Start another one any time.** **New debate** brings new questions, different from the ones suggested before. You don't have to
-wait: while one debate is being researched, open your saved ones or start the next. A bar at the top shows how it is going, and
-when it needs your approval.
+**Start another one any time.** **New debate** brings new questions, different from the ones suggested before. While one debate is being researched, open your saved ones or start the next. The progress bar shows what the agent is doing.
 
-**My debates** lists every debate you saved, from any page. Open one wherever you are, together with its conversation.
+**My Debates** lists your saved debates from any page. Open a debate with its conversation, or use its **Delete** action to remove it from Chrome.
 
 A question that can't be debated, such as "summarize this page", is not saved: the tab points to **Ask** and suggests questions
 that can.
@@ -349,20 +346,24 @@ sequenceDiagram
 sequenceDiagram
   participant U as Debate tab
   participant W as Extension worker
+  participant M as Model provider
   participant S as MCP research server
   participant L as Chrome storage
   U->>W: Pick a debate question
-  W->>L: Look for existing local debates
+  W->>M: Research the question using the page and web tools
+  M-->>W: Request page passages and web research
   W->>S: Search and read external sources
   S-->>W: Return sources and extracts
+  W->>M: Supply research results
+  M-->>W: Return a final answer and structured comparison
   W->>W: Verify quotes against the source extracts
   opt Validation passes
     W->>L: Save the finished debate locally
-    W-->>U: Confirm the save and open the bundled viewer
+    W-->>U: Open the saved comparison
   end
 ```
 
-For updates and deletes, EasyDigest validates the proposed change before asking for approval. It checks the local record again before applying the approved change, in case another tab has changed it. You can open another debate while research or approval is pending.
+Open and delete saved debates from **My Debates**. When you ask a follow-up, the worker supplies the open debate as context.
 
 ## Conversations and caching
 
@@ -374,7 +375,7 @@ Ask and Debate keep chat history in Chrome and send the context needed for each 
 
 ## Tools
 
-**Ask** and **Debate** share three local page tools and two MCP research tools. **Debate** also has tools for the browser-local library.
+**Ask** and **Debate** can read and search the open page and use the two MCP research tools. Ask can also list the page's links.
 
 | Tool | Runs in | Kind | What it does |
 |---|---|---|---|
@@ -383,19 +384,8 @@ Ask and Debate keep chat history in Chrome and send the context needed for each 
 | `list_page_links` | Extension | Page | Lists the page's links |
 | `web_search` | MCP server | **Internet** | Searches the web: title, URL, date and an extract |
 | `read_url` | MCP server | **Internet** | Reads the main text of a web page |
-| `save_debate` | Extension | **Chrome storage**: create | Automatically saves the article's arguments and the sources' replies after validating the quotes |
-| `list_debates` | Extension | **Chrome storage**: read | Lists saved debates, by words or by article |
-| `get_debate` | Extension | **Chrome storage**: read | Reads one debate in full, with all quotes |
-| `update_debate` | Extension | **Chrome storage**: update | Adds, removes or replaces sources, and rewrites the summary. *Needs approval* |
-| `delete_debate` | Extension | **Chrome storage**: delete | Deletes one debate. *Needs approval* |
-| `show_debate` | Extension | **Bundled viewer** | Shows one debate, or all of them, as an interactive screen in the panel |
 
-The extension previews updates and deletes before asking the user to approve them.
-
-`give_answer` ends the loop with the final answer. It must fit a schema; if not, the model gets the errors and tries again.
-
-**Errors tell the model what to do next.** For example, deleting an unknown ID answers "There is no debate D-9" and
-says to call `list_debates`. An invented quote comes back with the source it isn't on.
+`give_answer` ends the loop with a schema-validated answer. For a new debate it can include a structured comparison. The extension verifies its quotes, saves it to the local library, and opens it in the bundled viewer.
 
 ## The MCP server
 
@@ -405,8 +395,7 @@ The development and hosted modes use the same server. It runs locally with a loo
 
 ## Example runs and logs
 
-The archived runs cover eight examples on real pages with both models. Every log in [`logs/`](logs/) has the exact requests and
-responses, tool calls, approvals, results, tokens and cost: `md` is a readable transcript, `json` is the full data.
+The December 2026 assignment runs cover eight examples on real pages with both models. They record the original model-managed library and approval flow. Every log in [`logs/`](logs/) has the exact requests and responses, tool calls, approvals, results, tokens and cost. The Markdown file is a readable transcript, and the JSON file has the full data.
 The original assignment’s test output is archived in [logs/contract-tests.txt](logs/contract-tests.txt).
 
 | # | Page · question | Model | Tools used | Time | Model cost | Log |
@@ -428,8 +417,7 @@ The original assignment’s test output is archived in [logs/contract-tests.txt]
 | 8 | **Historical permission refusal.** The same request with the old read-only token | GPT-6 Luna | get_debate, delete_debate, give_answer | 6.8 s | $0.0002 | [md](logs/example-8-gpt-6-luna.md) · [json](logs/example-8-gpt-6-luna.json) |
 |  |  | Claude Haiku 5.5 | delete_debate, give_answer | 3.0 s | $0.0004 | [md](logs/example-8-claude-haiku-5-5.md) · [json](logs/example-8-claude-haiku-5-5.json) |
 
-Web search and page reads are billed by Exa on top: about $0.007 per search and $0.001 per page read. To rerun examples 1–7,
-run `npm run server` in one terminal and `npm run agent` in another. The example runner uses a scratch Debate library in memory.
+At the recorded rates, Exa charged about $0.007 per search and $0.001 per page read. To run the current four Ask examples and one Debate example, run `npm run server` in one terminal and `npm run agent` in another. The runner uses an in-memory Debate library and writes new logs to `dist-bench/agent-logs/`.
 
 ## Settings
 
@@ -456,7 +444,6 @@ Open ⚙ in the panel, or right-click the toolbar icon → **Options**. Ask and 
 | "…does not accept this extension's token" | Run `npm run build`, reload the extension and refresh the page |
 | "Port 8765 is already in use" | The server already runs in another terminal. Use that one, or stop it first |
 | The debate doesn't appear | Check that you are signed in with the account that saved it in this Chrome profile, then reopen My debates |
-| "This page already has a debate on this question" | Open it under **My debates**, and add sources or delete it there |
 | No suggested questions | The page takes no side on anything. Type your own question |
 | A red **!** on the toolbar icon | Chrome doesn't allow extensions here (`chrome://` pages, the Web Store), or local file access is off |
 | Old entries on the extension's **Errors** page | Click **Clear all**. Chrome keeps them until you do |
@@ -486,7 +473,7 @@ Open ⚙ in the panel, or right-click the toolbar icon → **Options**. Ask and 
 | `npm test` | Unit tests | None |
 | `npm run server:test` | Contract tests for the hosted and standalone MCP servers, with simulated provider and data calls | None |
 | `npm run test:e2e` | Drives the real extension in Chromium, with a research server on a separate port and a temporary Chrome profile | A few cents |
-| `npm run agent` | Runs the example questions and rewrites `logs/` | A few cents |
+| `npm run agent` | Runs the current examples and writes logs to `dist-bench/agent-logs/` | A few cents |
 | `npm run baseline` | Runs the benchmark below and rewrites [RESULTS.md](RESULTS.md) | A few cents |
 
 Before the first browser test, run:

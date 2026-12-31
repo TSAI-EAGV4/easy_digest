@@ -397,7 +397,7 @@ replies are replayed only to that provider) and is saved as `askModel`.
 - Each step is sent to the UI as it happens (`model` step with its calls and timing, `tool` step with
   arguments, result and timing).
 
-**Tools** (`src/background/tools.ts` for the page, `src/background/web.ts` for the web). They all run in the extension: Ask never uses the MCP server (section 19). Results are `{"ok": true, "data"}` or `{"ok": false, "error", "hint"}`.
+**Tools.** The worker reads the selected page using `src/background/tools.ts`. It connects through `src/background/mcp.ts` for web searches and source reads (section 19). Tool results contain either data or an error and a hint.
 
 | Tool | Arguments | Result |
 |---|---|---|
@@ -419,11 +419,9 @@ message to refresh. The next toolbar or menu click injects a new copy of the con
 
 **UI.** Ask turns into Stop while a question runs. Model switch, reasoning slider, Previous chats (from every page; opening one from this page continues it, one from another page is read-only), Download log (JSON: steps with their exact requests and responses, answers) and New chat at the top; the chat in the middle; a text box at the bottom (Enter sends,
 Shift+Enter new line). The Answer view shows only what the user needs: one progress line while the agent
-works, changes to approve, and a card with the sections, source chips and follow-up chips. The steps are in Behind the scenes. Chats are kept (below).
+works and a card with the sections, source chips and follow-up chips. The steps are in Behind the scenes. Chats are kept (below).
 
-**Logs.** `npm run agent` (`scripts/agent.ts`) runs four example questions on real pages with both models and
-writes `logs/example-N-MODEL.{json,md}`. All 8 runs answered; times 4–27 s, model cost $0.0002–$0.0020 per
-question, plus Exa ($0.007 per search, $0.001 per page read).
+**Logs.** `npm run agent` (`scripts/agent.ts`) runs four Ask examples and one Debate example with both models and writes to `dist-bench/agent-logs/`. The original December 2026 assignment runs and costs are recorded in [the README](README.md#example-runs-and-logs).
 
 **Tests.** Unit: tools (ranking, every failure has an error and a hint, Exa mapping), the loop on OpenAI
 (only new messages, full resend when the conversation is lost, reasoning replay, invalid answer retried, nudge,
@@ -482,10 +480,13 @@ scanned and locked files). YouTube depends on the live site, so it is in `script
 
 Digest works with a model key. The Store build also requires a Firebase account for Ask and Debate. The two tabs use the same agent loop and turn to MCP for web searches and public source reads.
 
-### Reading content and approvals
+### Saved debates and follow-ups
 
-The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. The worker validates source quotes against the fetched text and automatically saves new debates locally. It previews edits and deletions to saved debates and waits for the user's approval. The bundled viewer reads saved debates through the worker and renders source links and quotes in the panel.
+The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile.
 
+For a new debate, the model can return a structured comparison with its final answer. The worker adds the question and original article metadata, verifies the source quotes against the fetched text, and saves a valid comparison locally. The bundled viewer uses the saved record to render the arguments, source links and quotes.
+
+**My Debates** opens or deletes saved records through the worker. For a read-only follow-up the worker includes the selected saved debate in the model context. The model can use the research tools and has access to the page tools when the original article is open.
 
 ### The research service
 

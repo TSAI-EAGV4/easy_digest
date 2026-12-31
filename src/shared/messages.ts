@@ -140,15 +140,15 @@ export type DigestPortOut =
 
 export const ASK_PORT = 'ask';
 
-/** UI → worker: a question, with the chat so far; then a decision for each step that needs approval. */
-export type AskPortIn = { type: 'decide'; id: string; approved: boolean } | AskQuestion;
+/** UI → worker: a question with the chat so far. */
+export type AskPortIn = AskQuestion;
 
 export type AskQuestion = { type: 'ask'; kind: ChatKind; /** The saved debate that is open. */ debate?: DebateRef; newDebateQuestion?: string; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
 
 /** Worker → UI: reasoning steps as they happen, then the answer or an error. */
 export type AskPortOut =
   | { type: 'step'; step: AskStep }
-  | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: Usage }
+  | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: Usage; debate?: DebateRef }
   | { type: 'error'; error: AppError };
 
 /** Message sent from the background worker to the page. */

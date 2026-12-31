@@ -19,7 +19,6 @@ const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
     { text: 'Home', url: 'https://example.com/' },
   ],
   useProviderThread: true,
-  approve: async () => true,
   ...over,
 });
 
