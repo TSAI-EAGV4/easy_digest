@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { send, type ResponseMap } from '../shared/messages';
-import { DEFAULT_SETTINGS, isClaude, MODELS, type Effort, type LibraryAccess, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
+import { DEFAULT_SETTINGS, isClaude, MODELS, type Effort, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
 
 const EFFORTS: Effort[] = ['low', 'medium', 'high'];
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'auto', label: 'Match page' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
-];
-
-const ACCESS: Array<{ value: LibraryAccess; label: string }> = [
-  { value: 'full', label: 'Full' },
-  { value: 'read', label: 'Read only' },
-  { value: 'off', label: 'Off' },
 ];
 
 const LOST = 'EasyDigest was updated or reloaded. Refresh this page and try again.';
@@ -128,20 +122,6 @@ export function Settings(props: {
     const r = await send({ type: 'clearChats' });
     if (r.ok !== true) throw new Error('Past chats could not be cleared');
     setStatus(`Deleted ${r.removed} past chat${r.removed === 1 ? '' : 's'}. Saved debates stay in your library.`);
-  });
-
-  const importLibrary = (file: File) => run(async () => {
-    if (file.size > 8 * 1024 * 1024) {
-      setError('Choose a library JSON file under 8 MB.');
-      return;
-    }
-    const result = await send({ type: 'importDebates', json: await file.text() });
-    if (!result.ok) {
-      setError(result.error.message);
-      return;
-    }
-    const { imported, skipped } = result.data;
-    setStatus(`Imported ${imported} debate${imported === 1 ? '' : 's'} into this Chrome profile. ${skipped ? `Skipped ${skipped} already saved.` : ''}`.trim());
   });
 
   const feedback = (
@@ -278,42 +258,7 @@ export function Settings(props: {
           <p class="ed-field-help">"Match page" picks light or dark from the page you're reading.</p>
         </div>
 
-        <div class="ed-field">
-          <label>Library access</label>
-          <div class="ed-segment" role="group" aria-label="Library access">
-            {ACCESS.map((a) => (
-              <button key={a.value} aria-pressed={settings.library === a.value} data-testid={`library-${a.value}`} onClick={() => update({ library: a.value })}>
-                {a.label}
-              </button>
-            ))}
-          </div>
-          <p class="ed-field-help">
-            Saved debates, past chats, and cached digests stay in this Chrome profile. They are available on this device only.
-            Full asks you to approve debate library changes. Read only lets you view saved debates. Off turns Debate off.
-          </p>
-        </div>
-
       </>}
-
-      {extensionPage && !onboarding && (
-        <div class="ed-field">
-          <label for="ed-import-debates">Import a local Debate library</label>
-          <input
-            id="ed-import-debates"
-            class="ed-input"
-            type="file"
-            accept=".json,application/json"
-            disabled={busy}
-            onChange={(event) => {
-              const input = event.currentTarget;
-              const file = input.files?.[0];
-              input.value = '';
-              if (file) void importLibrary(file);
-            }}
-          />
-          <p class="ed-field-help">Choose an existing EasyDigest library JSON file to add its debates to this Chrome profile.</p>
-        </div>
-      )}
 
       <div class="ed-settings-actions">
         <button

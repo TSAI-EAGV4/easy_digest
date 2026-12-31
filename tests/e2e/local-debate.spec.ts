@@ -3,10 +3,14 @@ import { FIXTURES, launch, setSettings, toggle } from './helpers';
 
 test.skip(!!process.env.EASYDIGEST_AUTH_EMULATOR_URL, 'Uses the local MCP connection in the unconfigured development build.');
 
-test('approves and saves Debate in Chrome, sending only source reads to MCP', async () => {
+test('approves and saves Debate in Chrome despite a retired library setting', async () => {
   const { context, sw } = await launch();
   try {
     await setSettings(sw, { apiKeyOverride: 'local-model-fixture' });
+    await sw.evaluate(async () => {
+      const { settings } = await chrome.storage.local.get<{ settings: Record<string, unknown> }>('settings');
+      await chrome.storage.local.set({ settings: { ...settings, library: 'off' } });
+    });
     const question = 'Should bakers ferment sourdough overnight?';
     const source = 'https://baking.example.org/fermentation';
     const quote = 'Cool fermentation gives the dough more time to develop flavor.';
@@ -93,13 +97,6 @@ test('approves and saves Debate in Chrome, sending only source reads to MCP', as
     await secondPage.getByTestId('list-saved').click();
     await secondPage.getByTestId('saved-debate').filter({ hasText: question }).click();
     await expect(secondPage.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
-
-    const options = await context.newPage();
-    await options.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
-    await options.getByLabel('Import a local Debate library').setInputFiles({
-      name: 'library.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(await stored())),
-    });
-    await expect(options.getByText('Skipped 1 already saved.', { exact: false })).toBeVisible();
   } finally {
     await context.close();
   }

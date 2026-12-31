@@ -157,41 +157,6 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
   });
 }
 
-for (const askModel of ['gpt-6-luna', 'claude-haiku-5-5']) {
-  test(`read-only access: the refusal is on the debate page, and can be saved after a change of settings (${askModel})`, async () => {
-    const { context, page, ask } = await openTab('debate', { library: 'read', askModel }, `article.html?read-${askModel}`);
-    await ask(QUESTION);
-    await expect(page.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
-    await expect(page.getByTestId('approval')).toHaveCount(0);
-    const refused = page.getByTestId('refused');
-    await expect(refused).toContainText('Permission denied');
-    await expect(refused).toContainText('was not saved');
-    await refused.scrollIntoViewIfNeeded();
-    await shot(page, `refused-${askModel}`);
-    await page.getByTestId('view-behind').click();
-    await expect(page.getByTestId('inspector')).toContainText('Permission denied');
-    await page.getByTestId('view-answer').click();
-
-    // Settings, Full, and back on the same page: it can be saved without a new search.
-    await page.getByTestId('refused-settings').click();
-    await page.getByTestId('library-full').click();
-    await page.getByTestId('save-settings').click();
-    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-    await page.getByTestId('settings-done').click();
-    await shot(page, `refused-full-${askModel}`);
-    await page.getByTestId('refused-retry').click();
-    await expect(page.getByTestId('approval')).toBeVisible({ timeout: READY });
-    await approveUntilAnswer(page, 2);
-    await expect(screenOf(page).getByText('Point by point')).toBeVisible();
-    await expect(refused).toHaveCount(0);
-    await page.getByTestId('view-behind').click();
-    const second = page.getByTestId('ask-turn').nth(1);
-    await expect(second).toContainText('save_debate');
-    await expect(second.getByTestId('tool-call').filter({ hasText: 'web_search' })).toHaveCount(0);
-    await context.close();
-  });
-}
-
 test('while a debate is researched, others can be opened and started; New debate brings new questions', async () => {
   const { context, page } = await openTab('debate', {}, 'article.html?two');
   const topics = page.getByTestId('topic');
@@ -261,29 +226,51 @@ test('Stop while a change waits: nothing is saved, and the chat goes on', async 
   await context.close();
 });
 
-test('turned off: Debate says why and how to go on; Ask still searches the web without it', async () => {
-  const { context, page } = await openTab('debate', { library: 'off' });
-  await expect(page.getByTestId('debate-problem')).toContainText('turned off');
-  // Settings come back to the tab they were opened from.
-  for (const close of ['settings-btn', 'settings-done']) {
-    await page.getByTestId('settings-btn').click();
-    await expect(page.getByTestId('save-settings')).toBeVisible();
-    await expect(page.getByTestId('tab-debate')).toHaveAttribute('aria-selected', 'true');
-    await page.getByTestId(close).click();
-    await expect(page.getByTestId('debate-problem')).toBeVisible();
+test('an unavailable MCP server leaves the local Debate library usable', async () => {
+  test.skip(!!process.env.EASYDIGEST_AUTH_EMULATOR_URL, 'Uses the local MCP connection in the unconfigured development build.');
+  const { context, sw } = await launch();
+  try {
+    await setSettings(sw, { apiKeyOverride: 'local-model-fixture', askModel: 'gpt-6-luna' });
+    await sw.evaluate(() => {
+      const answer = {
+        title: 'Web research unavailable',
+        sections: [{ heading: 'Sources', body: 'I could not check external sources for this debate.' }],
+        sources: [],
+        from_page: false,
+        follow_ups: ['What does the page argue?', 'What evidence does it give?', 'What sources does it link to?'],
+      };
+      globalThis.fetch = async (input, init) => {
+        const url = String(input);
+        if (url === 'http://127.0.0.1:8766/mcp') throw new TypeError('MCP server offline');
+        if (url !== 'https://api.openai.com/v1/responses') throw new TypeError('Unexpected browser fixture request');
+        const { tools, input: messages } = JSON.parse(String(init?.body));
+        const completedSearch = messages.some((item: { call_id?: string; type?: string }) =>
+          item.type === 'function_call_output' && item.call_id === 'offline-search');
+        const output = tools?.length
+          ? [completedSearch
+            ? { type: 'function_call', call_id: 'offline-answer', name: 'give_answer', arguments: JSON.stringify(answer) }
+            : { type: 'function_call', call_id: 'offline-search', name: 'web_search', arguments: JSON.stringify({ query: 'sourdough debate', num_results: 4 }) }]
+          : [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ topics: [] }) }] }];
+        return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
+      };
+    });
+    const page = await context.newPage();
+    await page.goto(`${FIXTURES}/short.html`);
+    await toggle(sw, page);
+    await page.getByTestId('tab-debate').click();
+    await page.getByTestId('ask-input').fill(QUESTION);
+    await page.getByTestId('ask-send').click();
+    await expect(page.getByTestId('ask-answer')).toContainText('Web research unavailable');
+    await expect(page.getByTestId('approval')).toHaveCount(0);
+    await page.getByTestId('view-behind').click();
+    await expect(page.getByTestId('tool-call').filter({ hasText: 'web_search' })).toContainText('The EasyDigest server is not running');
+    await page.getByTestId('view-answer').click();
+    await page.getByTestId('all-debates').click();
+    await expect(page.getByTestId('my-debates')).toContainText('Nothing saved yet');
+    await expect(page.getByTestId('debate-problem')).toHaveCount(0);
+  } finally {
+    await context.close();
   }
-  await expect(page.getByTestId('topic').first()).toBeDisabled({ timeout: READY });
-  await shot(page, 'off');
-  await page.getByTestId('tab-ask').click();
-  const tab = page.getByTestId('ask');
-  await tab.getByTestId('ask-input').fill('Search the web: which bacteria are most common in sourdough starters?');
-  await tab.getByTestId('ask-send').click();
-  await expect(tab.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
-  await tab.getByTestId('view-behind').click();
-  await expect(tab.getByTestId('tool-call').filter({ hasText: 'web_search' }).first()).toContainText('MCP server');
-  await expect(tab.getByTestId('inspector-sum')).toContainText('MCP server');
-  await expect(tab.getByTestId('server-problem')).toHaveCount(0);
-  await context.close();
 });
 
 test('Ask has no debate tools and points to the Debate tab', async () => {

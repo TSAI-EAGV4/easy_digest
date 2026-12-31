@@ -5,7 +5,7 @@ import { readModelKey, saveModelKey } from './modelKeyVault';
 
 const KEY = 'settings';
 
-type Stored = Partial<Settings> & { envModel?: string };
+type Stored = Partial<Settings> & { envModel?: string; library?: unknown };
 let migration: Promise<void> | undefined;
 
 function migratePlaintextKey() {
@@ -33,13 +33,13 @@ export async function getSettings(): Promise<Settings> {
   // Only the two offered models; anything older falls back to the default.
   if (stored.model && !isKnownModel(stored.model)) delete stored.model;
   if (stored.askModel && !isKnownModel(stored.askModel)) delete stored.askModel;
-  if (stored.library && !['full', 'read', 'off'].includes(stored.library)) delete stored.library;
+  delete stored.library;
   return { ...DEFAULT_SETTINGS, ...stored };
 }
 
 export async function saveSettings(s: Settings): Promise<void> {
   await migratePlaintextKey();
-  const { apiKeyOverride, ...settings } = s;
+  const { apiKeyOverride, library: _legacyLibrary, ...settings } = s as Settings & Stored;
   await chrome.storage.local.set({ [KEY]: { ...settings, ...(__TEST_BUILD__ ? { apiKeyOverride } : {}), envModel: __DEFAULT_MODEL__ } });
 }
 

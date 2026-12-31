@@ -32,7 +32,7 @@ import { runAgent, type AgentContext } from './agent';
 import { clearChats, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
 import { createMenu, onMenuClick } from './menu';
 import { fail, missingKey, stats } from './llm/harness';
-import { importDebateLibrary, localDebateLibrary } from './debateLibrary';
+import { localDebateLibrary } from './debateLibrary';
 import { hostedAnalyticsPreference, researchClient, type NoServer, type ResearchClient } from './mcp';
 import { cachedResearch } from './research';
 import { handleModelKey } from './modelKeySettings';
@@ -78,9 +78,8 @@ async function loadDebateData(request: Extract<Request, { type: 'debateData' }>,
   const entry = frameGrants.get(request.grant);
   if (!entry || entry.tabId !== sender.tab?.id || entry.until <= Date.now()) return grantFailure();
   frameGrants.delete(request.grant);
-  const access = (await getSettings()).library;
   if (await sessionAccountId() !== entry.account) return signInRequired();
-  const library = localDebateLibrary(access, undefined, entry.account);
+  const library = localDebateLibrary(undefined, entry.account);
   const out = request.id === null
     ? await library.call('list_debates', { limit: 200 })
     : await library.call('get_debate', { debate_id: request.id });
@@ -227,9 +226,8 @@ function answerOnPort(port: chrome.runtime.Port) {
       const ctx: AgentContext = {
         page: msg.page,
         links: msg.links,
-        library: msg.kind === 'debate' ? localDebateLibrary(settings.library, research.readSource, account) : undefined,
+        library: msg.kind === 'debate' ? localDebateLibrary(research.readSource, account) : undefined,
         webResearch: research.client,
-        askFirst: settings.library === 'full',
         approve: async (id) => (await approve(id)) && (await sessionAccountId()) === account,
         signal: stopped.signal,
       };
@@ -273,7 +271,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' | 'importDebates' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
@@ -355,7 +353,7 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
     case 'listDebates': {
       const account = await sessionAccountId();
       if (account === null) return signInRequired();
-      const library = localDebateLibrary((await getSettings()).library, undefined, account);
+      const library = localDebateLibrary(undefined, account);
       const out = await library.call('list_debates', { limit: 200 });
       return out.ok ? { ok: true, data: (out.data as { debates: SavedDebate[] }).debates } : fail('server', out.error);
     }
@@ -387,19 +385,6 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
   if (msg.type === 'debateFrameGrant' || msg.type === 'debateData') {
     const result = msg.type === 'debateFrameGrant' ? grantDebateFrame(sender) : loadDebateData(msg, sender);
     result.then(sendResponse, () => sendResponse(grantFailure()));
-    return true;
-  }
-  if (msg.type === 'importDebates') {
-    if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('options.html')) {
-      sendResponse(fail('unknown', 'Import a library from EasyDigest Settings.'));
-      return;
-    }
-    const json = msg.json;
-    sessionAccountId().then(async (account) => {
-      if (account === null) return signInRequired();
-      if ((await getSettings()).library !== 'full') return fail('unknown', 'Set Library access to Full before importing debates.');
-      return importDebateLibrary(json, account);
-    }).then(sendResponse, () => sendResponse(fail('unknown', 'Could not import the local library.')));
     return true;
   }
   if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg)) {

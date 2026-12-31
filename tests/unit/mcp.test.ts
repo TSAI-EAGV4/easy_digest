@@ -118,7 +118,7 @@ describe('approval', () => {
       return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
     }));
     const steps: AskStep[] = [];
-    const ctx: AgentContext = { page, links: [], library, askFirst: true, approve: vi.fn(async () => true), ...over };
+    const ctx: AgentContext = { page, links: [], library, approve: vi.fn(async () => true), ...over };
     const r = await runAgent({ kind, debate, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
     const tool = (name: string) => steps.find((s) => s.type === 'tool' && s.name === name) as any;
     return { r, ran, steps, ctx, bodies, tool };
@@ -146,12 +146,6 @@ describe('approval', () => {
     expect(ctx.approve).not.toHaveBeenCalled();
     expect(ran).toEqual(['preview']);
     expect(tool('delete_debate').result.error).toContain('no debate D-9');
-  });
-
-  it('read-only access leaves the refusal to the library', async () => {
-    const { ctx, ran } = await run([['delete_debate', { debate_id: 'D-1' }]], { askFirst: false });
-    expect(ctx.approve).not.toHaveBeenCalled();
-    expect(ran).toEqual(['delete_debate']);
   });
 
   it('Stop while a change waits: nothing runs, and the model is not called again', async () => {

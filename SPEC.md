@@ -482,9 +482,8 @@ Digest works with a model key. The Store build also requires a Firebase account 
 
 ### Reading content and approvals
 
-The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. The worker performs Debate changes locally, validates source quotes against the fetched text, previews writes, and waits for the user's approval. Library access can be Full, Read only, or Off. The bundled viewer reads saved debates through the worker and renders source links and quotes in the panel.
+The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. The worker performs Debate changes locally, validates source quotes against the fetched text, previews writes, and waits for the user's approval. The bundled viewer reads saved debates through the worker and renders source links and quotes in the panel.
 
-In Chrome, choose **Import a local Debate library** in Options to bring in a JSON library from the original development version.
 
 ### The research service
 

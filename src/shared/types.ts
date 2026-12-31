@@ -121,8 +121,6 @@ export interface PageLink {
 
 export type Effort = 'low' | 'medium' | 'high';
 
-export type LibraryAccess = 'full' | 'read' | 'off';
-
 /** auto = match the page's own light/dark look. */
 export type ThemeChoice = 'auto' | 'light' | 'dark';
 
@@ -140,8 +138,6 @@ export interface Settings {
   priority: boolean;
   /** The model the Ask agent uses (switchable in the Ask tab). */
   askModel: string;
-  /** What Ask may do on the EasyDigest server: change the library, only read it, or not use the server. */
-  library: LibraryAccess;
 }
 
 /** Claude models (claude-…) go to Anthropic's API; everything else to OpenAI. */
@@ -163,7 +159,6 @@ export const DEFAULT_SETTINGS: Settings = {
   fastFirstView: false,
   priority: false,
   askModel: 'gpt-6-luna',
-  library: 'full',
 };
 
 /** Reasoning levels of the Ask agent that both models accept, for its slider. */

@@ -31,8 +31,6 @@ interface Example {
   question: string;
   /** What the user answers when a change needs approval. */
   approve?: boolean;
-  /** Use the read-only token. */
-  readOnly?: boolean;
 }
 
 const EXAMPLES: Example[] = [
@@ -83,14 +81,6 @@ const EXAMPLES: Example[] = [
     selected: '',
     question: 'Delete this debate from my library.',
     approve: false,
-  },
-  {
-    // The server refuses a read-only caller.
-    tab: 'debate',
-    url: 'https://paulgraham.com/foundermode.html',
-    selected: '',
-    question: 'Delete this debate from my library.',
-    readOnly: true,
   },
 ];
 
@@ -222,10 +212,9 @@ async function main() {
       const ctx = {
         page,
         links,
-        library: ex.tab === 'debate' ? localDebateLibrary(ex.readOnly ? 'read' : 'full', research.readSource, model) : undefined,
+        library: ex.tab === 'debate' ? localDebateLibrary(research.readSource, model) : undefined,
         webResearch: research.client,
         useProviderThread: true,
-        askFirst: !ex.readOnly,
         approve: async () => ex.approve === true,
       };
       const steps: AskStep[] = [];

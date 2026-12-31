@@ -91,7 +91,7 @@ Digest and the browser-local Debate library work independently of the developmen
 
 For Google and email sign-in in a development build, set `EASYDIGEST_FIREBASE_CONFIG` to your Firebase Web app configuration. For Google sign-in, set `EASYDIGEST_GOOGLE_CLIENT_ID` to the Chrome Extension OAuth client that matches your unpacked extension ID. The welcome popup asks for a model key first. Users can skip sign-in and use Digest. Ask and Debate require sign-in when Firebase is configured.
 
-Digests, Ask and Debate conversations, and saved debates are stored in Chrome on that device. Signed-in Ask and Debate history and saved debates are scoped to the account within that Chrome profile. Firestore holds account and usage metadata for research and reporting. To move saved debates from the standalone development server, open EasyDigest Options and choose its local library JSON file under **Import a local Debate library**.
+Digests, Ask and Debate conversations, and saved debates are stored in Chrome on that device. Signed-in Ask and Debate history and saved debates are scoped to the account within that Chrome profile. Firestore holds account and usage metadata for research and reporting.
 
 To run the account browser tests, start the Firebase Auth emulator for the `demo-easy-digest` project, then run:
 
@@ -211,14 +211,11 @@ sentence when the browser finds it there (not in PDFs). Every quote is checked a
 an invented quote can't get in. If the sources mostly agree with the article, the agent says so.
 
 **Go on with it.** Ask about the open debate, or change it: *"add a source from an economist"*, *"remove the second source"*,
-*"delete this debate"*. A page can have several debates, one per question.
+*"delete this debate"*. EasyDigest asks for approval before updating or deleting a saved debate. A page can have several debates, one per question.
 
 **Start another one any time.** **New debate** brings new questions, different from the ones suggested before. You don't have to
 wait: while one debate is being researched, open your saved ones or start the next. A bar at the top shows how it is going, and
 when it needs your approval.
-
-**If the local library refuses a change**, the Debate page says **Permission denied** and opens the settings for you. Set **Library access**
-to **Full**, come back and click **Save it now**. The extension verifies the quotes before asking for approval.
 
 **My debates** lists every debate you saved, from any page. Open one wherever you are, together with its conversation.
 
@@ -365,7 +362,7 @@ sequenceDiagram
   end
 ```
 
-EasyDigest validates the change and checks the quotes before asking for approval. The local library enforces **Read only** and verifies the record again before saving, in case another tab has changed it. You can open another debate while research or approval is pending.
+EasyDigest validates the change and checks the quotes before asking for approval. The extension checks the local record again before applying an approved change, in case another tab has changed it. You can open another debate while research or approval is pending.
 
 ## Conversations and caching
 
@@ -408,7 +405,7 @@ The development and hosted modes use the same server. It runs locally with a loo
 
 ## Example runs and logs
 
-Eight questions on real pages, each with both models. Every log in [`logs/`](logs/) has the exact requests and
+The archived runs cover eight examples on real pages with both models. Every log in [`logs/`](logs/) has the exact requests and
 responses, tool calls, approvals, results, tokens and cost: `md` is a readable transcript, `json` is the full data.
 The original assignment’s test output is archived in [logs/contract-tests.txt](logs/contract-tests.txt).
 
@@ -428,16 +425,15 @@ The original assignment’s test output is archived in [logs/contract-tests.txt]
 |  |  | Claude Haiku 5.5 | get_debate, web_search ×2, read_url ×2, update_debate, show_debate, give_answer | 17.0 s | $0.0036 | [md](logs/example-6-claude-haiku-5-5.md) · [json](logs/example-6-claude-haiku-5-5.json) |
 | 7 | **A declined change.** *Delete this debate from my library.* The user declines | GPT-6 Luna | get_debate, delete_debate, give_answer | 6.7 s | $0.0003 | [md](logs/example-7-gpt-6-luna.md) · [json](logs/example-7-gpt-6-luna.json) |
 |  |  | Claude Haiku 5.5 | delete_debate, give_answer | 3.1 s | $0.0004 | [md](logs/example-7-claude-haiku-5-5.md) · [json](logs/example-7-claude-haiku-5-5.json) |
-| 8 | **A refused change.** The same request with the read-only token | GPT-6 Luna | get_debate, delete_debate, give_answer | 6.8 s | $0.0002 | [md](logs/example-8-gpt-6-luna.md) · [json](logs/example-8-gpt-6-luna.json) |
+| 8 | **Historical permission refusal.** The same request with the old read-only token | GPT-6 Luna | get_debate, delete_debate, give_answer | 6.8 s | $0.0002 | [md](logs/example-8-gpt-6-luna.md) · [json](logs/example-8-gpt-6-luna.json) |
 |  |  | Claude Haiku 5.5 | delete_debate, give_answer | 3.0 s | $0.0004 | [md](logs/example-8-claude-haiku-5-5.md) · [json](logs/example-8-claude-haiku-5-5.json) |
 
-Web search and page reads are billed by Exa on top: about $0.007 per search and $0.001 per page read. To run the
-examples again, run `npm run server` in one terminal and `npm run agent` in another. The example runner uses a scratch Debate library in memory.
+Web search and page reads are billed by Exa on top: about $0.007 per search and $0.001 per page read. To rerun examples 1–7,
+run `npm run server` in one terminal and `npm run agent` in another. The example runner uses a scratch Debate library in memory.
 
 ## Settings
 
-Open ⚙ in the panel, or right-click the toolbar icon → **Options**. Apart from Library access and Theme, these apply
-to digests; Ask has its own controls.
+Open ⚙ in the panel, or right-click the toolbar icon → **Options**. Ask and Debate also have model and reasoning controls in their own tabs.
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -445,7 +441,6 @@ to digests; Ask has its own controls.
 | **Reasoning effort** | Medium | Low, medium or high. New Ask and Debate chats also start at medium |
 | **Fast first view** | Off | Writes the default view without reasoning, so it starts in about a second |
 | **Priority processing** | Off | OpenAI only: about 40% faster, at a higher price |
-| **Library access** | Full | What Debate may do with the local library. **Full** asks you before changes, **Read only** refuses changes, and **Off** turns Debate off |
 | **Theme** | Match page | Or always light or dark |
 | **API key** | Empty | Save, test, or remove the selected provider key in the extension Options page. Saved keys stay in this Chrome profile across restarts |
 | **Clear cached digests** | | Removes all saved digests |

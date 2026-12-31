@@ -12,7 +12,6 @@ import {
   type PageInput,
   type PageLink,
   type ThemeChoice,
-  type LibraryAccess,
 } from '../shared/types';
 import {
   deepFor,
@@ -132,7 +131,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     setPopover(null);
     setSettingsOpen(!settingsOpen);
   };
-  const [library, setLibrary] = useState<LibraryAccess>('full');
   const [askState, setAskState] = useState(chats.ask.state);
   const [debateState, setDebateState] = useState(chats.debate.state);
   const inChat = view === 'ask' || view === 'debate';
@@ -308,7 +306,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     send({ type: 'getSettings' })
       .then((v) => {
         setThemeChoice(v.settings.theme ?? 'auto');
-        setLibrary(v.settings.library);
         chats.ask.setDefaultModel(v.settings.askModel);
         chats.debate.setDefaultModel(v.settings.askModel);
       })
@@ -690,8 +687,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     theme,
     wide: widthBefore !== null,
     onWide: toggleWide,
-    library,
-    onSettings: toggleSettings,
     copy: async (text) => showToast((await host.copy(text)) ? 'Copied' : "Couldn't copy to the clipboard"),
   });
 
@@ -847,7 +842,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                 onThemePreview={setThemePreview}
                 onSaved={(s) => {
                   setThemeChoice(s.theme);
-                  setLibrary(s.library);
                   setThemePreview(null);
                 }}
               />

@@ -18,7 +18,6 @@ const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
     { text: 'Lactic acid bacteria', url: 'https://en.wikipedia.org/wiki/Lactic_acid_bacteria' },
     { text: 'Home', url: 'https://example.com/' },
   ],
-  askFirst: true,
   useProviderThread: true,
   approve: async () => true,
   ...over,

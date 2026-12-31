@@ -1,7 +1,7 @@
 // The extension worker owns this library. Only source URLs leave Chrome for quote checking.
 
 import type { DebateDetail } from '../shared/debateView';
-import type { LibraryAccess, Result, SavedDebate } from '../shared/types';
+import type { SavedDebate } from '../shared/types';
 import { validate, type Schema } from '../shared/validate';
 import type { AgentTool } from './mcp';
 import { bad, type ToolOutput } from './tools';
@@ -286,68 +286,6 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 
-const oldSides: Record<string, string> = { for: 'yes', mixed: 'depends', against: 'no' };
-const olderSide = (value: unknown) => typeof value === 'string' && Object.hasOwn(oldSides, value) ? oldSides[value] : value;
-
-/** Accept the standalone development library without making any research requests. */
-function parseImportedLibrary(json: string): Library {
-  if (typeof json !== 'string' || json.length > 8 * 1024 * 1024) throw new LibraryError('Choose a library JSON file under 8 MB.');
-  const raw: unknown = JSON.parse(json);
-  if (!record(raw) || !Array.isArray(raw.debates) || raw.debates.length > MAX_DEBATES) {
-    throw new LibraryError('Choose an EasyDigest library JSON file.');
-  }
-  const debates = raw.debates.map((draft: unknown) => {
-    if (!record(draft) || !Array.isArray(draft.sources)) return draft;
-    return {
-      ...draft,
-      page_side: olderSide(draft.page_side),
-      sources: draft.sources.map((source: unknown) => {
-        if (!record(source)) return source;
-        const host = typeof source.url === 'string' && URL.canParse(source.url) ? new URL(source.url).hostname : '';
-        return { name: host.replace(/^www\./, '').slice(0, 60), ...source, side: olderSide(source.side) };
-      }),
-    };
-  });
-  const library = parseLibrary({ ...raw, debates });
-  library.debates.forEach(checkDebate);
-  return library;
-}
-
-export async function importDebateLibrary(json: string, account?: string): Promise<Result<{ imported: number; skipped: number }>> {
-  let incoming: Library;
-  try {
-    incoming = parseImportedLibrary(json);
-  } catch {
-    return { ok: false, error: { code: 'bad_json', message: 'EasyDigest couldn’t read this library. Choose a valid EasyDigest library JSON file under 8 MB.' } };
-  }
-  const key = keyFor(account);
-  try {
-    return await serialize(async () => {
-      const current = await load(key);
-      const debates = [...current.debates];
-      let nextId = current.next_id;
-      let skipped = 0;
-      const preserveIds = current.next_id === 1 && debates.length === 0;
-      for (const old of incoming.debates) {
-        if (debates.some((existing) => samePage(existing.page_url) === samePage(old.page_url)
-          && questionKey(existing.question) === questionKey(old.question))) {
-          skipped++;
-          continue;
-        }
-        if (debates.length === MAX_DEBATES || (!preserveIds && nextId > MAX_ID)) {
-          throw new LibraryError('The imported debates would exceed this local library’s capacity.');
-        }
-        debates.push(preserveIds ? old : { ...old, id: 'D-' + nextId++ });
-      }
-      const imported = incoming.debates.length - skipped;
-      if (imported) await chrome.storage.local.set({ [key]: { next_id: preserveIds ? incoming.next_id : nextId, debates } });
-      return { ok: true, data: { imported, skipped } };
-    });
-  } catch (error) {
-    return { ok: false, error: { code: 'unknown', message: error instanceof LibraryError ? error.message : LOCAL_FAILURE } };
-  }
-}
-
 function mutation(name: string, args: unknown): Mutation | undefined {
   if (name === 'save_debate') return { name, draft: args as DebateDraft };
   if (name === 'delete_debate') return { name, id: (args as { debate_id: string }).debate_id };
@@ -431,17 +369,13 @@ function read(name: string, args: unknown, library: Library): unknown {
   return { ...debate, arguments: debate.arguments.map((text, index) => ({ number: index + 1, text })) };
 }
 
-export function localDebateLibrary(access: LibraryAccess, readSource?: (url: string) => Promise<ToolOutput>, account?: string) {
+export function localDebateLibrary(readSource?: (url: string) => Promise<ToolOutput>, account?: string) {
   const key = keyFor(account);
   let lastPreview: { request: string; before: string } | undefined;
 
   async function run(name: string, args: unknown, previewing: boolean): Promise<ToolOutput> {
-    if (access === 'off') return bad('The local Debate library is off.', 'Open EasyDigest Settings to change Library access.');
     const tool = tools.find((tool) => tool.name === name);
     if (!tool) return bad('There is no tool named ' + name + '.', 'Use one of the listed tools.');
-    if (!tool.readOnly && access !== 'full') {
-      return bad('Permission denied: the local Debate library is read-only. Nothing was changed.', 'Tell the user to set Library access to Full in EasyDigest Settings.');
-    }
     if (previewing && tool.readOnly) return bad('This tool needs no preview.', 'Preview only a library change.');
     try {
       const input = validateArgs(args, tool.schema);
@@ -474,7 +408,7 @@ export function localDebateLibrary(access: LibraryAccess, readSource?: (url: str
   }
 
   return {
-    tools: access === 'off' ? [] : tools,
+    tools,
     call: (name: string, args: unknown) => run(name, args, false),
     preview: (name: string, args: unknown) => run(name, args, true),
   };

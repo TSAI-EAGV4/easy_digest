@@ -135,7 +135,6 @@ When a debate is open, the question is about that debate:
 
 Library:
 - Save, change or delete only when the question asks for it. The user is asked to approve each change by itself, so call the tool directly instead of asking in text. If they decline, accept it: don't try again or in another way, and say in the answer that nothing was changed.
-- If the library refused a change because of read-only access and the user says it is Full now, make that same change with what you already have. Don't search or read again.
 - Never say something was saved, changed, deleted or shown unless its tool result says so.
 
 End every reply with give_answer, called exactly once. ${ANSWER_RULES}
@@ -173,8 +172,6 @@ export interface AgentContext extends ToolContext {
   webResearch?: ResearchClient | NoServer;
   /** Used by the standalone benchmark to compare provider threads. */
   useProviderThread?: boolean;
-  /** False with a read-only library: mutations are refused without prompting. */
-  askFirst: boolean;
   /** Waits until the user approves or declines a tool call. */
   approve(id: string): Promise<boolean>;
   /** Aborted when the user stops the question or leaves the page. */
@@ -289,8 +286,7 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
           : { ok: true as const, data: { shown_to_user: true } };
         if (!errors.length) answer = call.args as AskAnswer;
       } else if (library && libraryTool) {
-        const ask = !libraryTool.readOnly && ctx.askFirst;
-        const check = ask ? await library.preview(call.name, call.args) : null;
+        const check = libraryTool.readOnly ? null : await library.preview(call.name, call.args);
         if (check && !check.ok) {
           out = check;
         } else {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importDebateLibrary, localDebateLibrary } from '../../src/background/debateLibrary';
+import { localDebateLibrary } from '../../src/background/debateLibrary';
 import type { ToolOutput } from '../../src/background/tools';
 
 const article = 'https://article.example/pensions';
@@ -39,13 +39,13 @@ describe('local Debate library', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('previews then saves locally and reloads the same profile library', async () => {
-    const writer = localDebateLibrary('full', readSource);
+    const writer = localDebateLibrary(readSource);
     expect(await writer.preview('save_debate', draft())).toEqual({ ok: true, data: { before: null } });
     expect(set).not.toHaveBeenCalled();
     expect(await writer.call('save_debate', draft())).toMatchObject({ ok: true, data: { saved: { id: 'D-1', question: draft().question } } });
     expect(readSource.mock.calls).toEqual([[reference], [reference]]);
 
-    const reopened = localDebateLibrary('read');
+    const reopened = localDebateLibrary();
     expect(await reopened.call('list_debates', { query: 'pensions retirees', page_url: article + '/#later' }))
       .toMatchObject({ ok: true, data: { total: 1, debates: [{ id: 'D-1', sources: [{ url: reference }] }] } });
     expect(await reopened.call('get_debate', { debate_id: 'D-1' })).toMatchObject({
@@ -53,11 +53,10 @@ describe('local Debate library', () => {
     });
     expect(await reopened.call('show_debate', { debate_id: 'D-1' }))
       .toEqual({ ok: true, data: { shown_to_user: true, showing: 'D-1' } });
-    expect(await reopened.call('delete_debate', { debate_id: 'D-1' })).toMatchObject({ ok: false });
   });
 
   it('checks source references and actual quotations before saving', async () => {
-    const writer = localDebateLibrary('full', readSource);
+    const writer = localDebateLibrary(readSource);
     const invalid = draft();
     invalid.sources[0].replies[0].argument = 2;
     expect(await writer.preview('save_debate', invalid)).toMatchObject({ ok: false, error: expect.stringContaining('distinct arguments') });
@@ -73,8 +72,8 @@ describe('local Debate library', () => {
   });
 
   it('serializes writes, blocks duplicates across tabs, and rejects stale approvals', async () => {
-    const a = localDebateLibrary('full', readSource);
-    const b = localDebateLibrary('full', readSource);
+    const a = localDebateLibrary(readSource);
+    const b = localDebateLibrary(readSource);
     const saved = await Promise.all([
       a.call('save_debate', draft()),
       b.call('save_debate', draft('SHOULD pensions BE increased!', article + '/#later')),
@@ -93,43 +92,17 @@ describe('local Debate library', () => {
   });
 
   it('protects existing data when web research is unavailable or local storage is damaged', async () => {
-    const offline = localDebateLibrary('full');
+    const offline = localDebateLibrary();
     expect(await offline.call('save_debate', draft())).toMatchObject({ ok: false, error: expect.stringContaining('Sign in') });
-    expect(localDebateLibrary('off').tools).toEqual([]);
     stored.debateLibrary = { next_id: 1, debates: [{ id: 'invalid' }] };
     expect(await offline.call('list_debates', {})).toMatchObject({ ok: false, error: expect.stringContaining('damaged') });
     expect(set).not.toHaveBeenCalled();
   });
 
-  it('imports older local files atomically, retaining existing debates and skipping duplicates', async () => {
-    const original = draft();
-    const candidate = draft('Should pensions be reduced?');
-    const { name: _, ...olderSource } = candidate.sources[0];
-    const old = {
-      next_id: 5,
-      debates: [
-        { ...original, id: 'D-3', created: '2026-01-01', updated: '2026-01-01' },
-        { ...candidate, page_side: 'for', sources: [{ ...olderSource, side: 'against' }], id: 'D-4', created: '2026-01-01', updated: '2026-01-01' },
-      ],
-    };
-    const writer = localDebateLibrary('full', readSource, 'group-a');
-    expect(await writer.call('save_debate', original)).toMatchObject({ ok: true });
-    readSource.mockClear();
-    set.mockClear();
-    expect(await importDebateLibrary(JSON.stringify(old), 'group-a')).toEqual({ ok: true, data: { imported: 1, skipped: 1 } });
-    expect(readSource).not.toHaveBeenCalled();
-    expect(set).toHaveBeenCalledTimes(1);
-    expect(await writer.call('get_debate', { debate_id: 'D-2' })).toMatchObject({
-      ok: true, data: { page_side: 'yes', sources: [{ name: 'reference.example', side: 'no' }] },
-    });
-    expect(await importDebateLibrary('{"debates":[{}]}', 'group-a')).toMatchObject({ ok: false });
-    expect(set).toHaveBeenCalledTimes(1);
-  });
-
   it('keeps each signed-in account and local developer data separate in Chrome', async () => {
-    const alice = localDebateLibrary('full', readSource, 'uid-one');
-    const bob = localDebateLibrary('full', readSource, 'uid-two');
-    const dev = localDebateLibrary('read');
+    const alice = localDebateLibrary(readSource, 'uid-one');
+    const bob = localDebateLibrary(readSource, 'uid-two');
+    const dev = localDebateLibrary();
     expect(await alice.call('save_debate', draft())).toMatchObject({ ok: true, data: { saved: { id: 'D-1' } } });
     expect(await bob.call('get_debate', { debate_id: 'D-1' })).toMatchObject({ ok: false });
     expect(await bob.call('save_debate', draft('Should pensions be cut?'))).toMatchObject({ ok: true, data: { saved: { id: 'D-1' } } });

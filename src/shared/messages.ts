@@ -63,9 +63,8 @@ export type Request =
   /** Questions the page takes a side on. */
   /** `besides`: find new questions, other than the ones suggested before and these. */
   | { type: 'topics'; page: PageInput; besides?: string[] }
-  /** Every saved debate, from the server's library. */
-  | { type: 'listDebates' }
-  | { type: 'importDebates'; json: string };
+  /** Every saved debate from the Chrome profile's local library. */
+  | { type: 'listDebates' };
 
 export interface ResearchUsage {
   searches: { used: number; limit: number };
@@ -104,7 +103,6 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   clearChats: { ok: true; removed: number };
   topics: Result<Topics>;
   listDebates: Result<SavedDebate[]>;
-  importDebates: Result<{ imported: number; skipped: number }>;
   accountFeatures: { allowed: boolean };
 }
 
