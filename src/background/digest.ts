@@ -98,7 +98,7 @@ export async function runCore(
   const { system, user } = corePrompt(page);
   let last = 0;
   const r = await callStructured<DigestCore>({
-    apiKey: apiKeyFor(settings),
+    apiKey: await apiKeyFor(settings),
     model: settings.model,
     effort: settings.fastFirstView ? 'none' : settings.effort,
     verbosity: settings.fastFirstView ? 'low' : undefined,
@@ -125,14 +125,14 @@ export function mergeLevels(digest: Digest, levels: LevelsResult): Digest {
   return mergePointDetails(mergeOverviewLevels(digest, levels), levels);
 }
 
-export function runOverviewLevels(
+export async function runOverviewLevels(
   page: PageInput,
   settings: Settings,
   report?: CallReport,
 ): Promise<Result<OverviewLevels>> {
   const { system, user } = overviewLevelsPrompt(page);
   return callStructured<OverviewLevels>({
-    apiKey: apiKeyFor(settings),
+    apiKey: await apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,
@@ -144,7 +144,7 @@ export function runOverviewLevels(
   });
 }
 
-export function runPointDetails(
+export async function runPointDetails(
   page: PageInput,
   digest: Digest,
   settings: Settings,
@@ -152,7 +152,7 @@ export function runPointDetails(
 ): Promise<Result<PointDetails>> {
   const { system, user } = pointDetailsPrompt(page, digest);
   return callStructured<PointDetails>({
-    apiKey: apiKeyFor(settings),
+    apiKey: await apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,
@@ -185,7 +185,7 @@ export async function runDeepen(
   if (!valid.length) return { ok: false, error: { code: 'unknown', message: 'Nothing to expand.' } };
   const { system, shared, user } = deepenPrompt(page, digest, level, valid);
   const r = await callStructured<{ points: DeepResult['points'] }>({
-    apiKey: apiKeyFor(settings),
+    apiKey: await apiKeyFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,

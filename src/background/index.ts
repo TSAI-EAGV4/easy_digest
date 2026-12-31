@@ -4,14 +4,20 @@
 import {
   ASK_PORT,
   DIGEST_PORT,
+  type AnalyticsRequest,
   type AskPortIn,
   type AskPortOut,
   type DigestPortIn,
   type DigestPortOut,
   type Request,
+  type ResearchUsage,
   type ResponseMap,
 } from '../shared/messages';
+import type { DebateViewData } from '../shared/debateView';
 import type { AppError, Digest, PageInput, SavedDebate, Settings } from '../shared/types';
+import { isAccountRequest, type AccountRequest } from '../shared/account';
+import { isModelKeyRequest, type ModelKeyRequest } from '../shared/modelKeys';
+import { canUseAccountFeatures, handleAccount, hostedTokenProvider, sessionAccountId } from './account';
 import { clearCache, getCached, getTopics, putDeep, putDigest, putLevels, putTopics } from './cache';
 import {
   mergeOverviewLevels,
@@ -25,18 +31,80 @@ import {
 import { runAgent, type AgentContext } from './agent';
 import { clearChats, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
 import { createMenu, onMenuClick } from './menu';
-import { fail, stats } from './llm/harness';
-import { connect } from './mcp';
+import { fail, missingKey, stats } from './llm/harness';
+import { importDebateLibrary, localDebateLibrary } from './debateLibrary';
+import { hostedAnalyticsPreference, researchClient, type NoServer, type ResearchClient } from './mcp';
+import { cachedResearch } from './research';
+import { handleModelKey } from './modelKeySettings';
 import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 import { runTopics } from './topics';
+import { usageReporter } from './usage';
 
 chrome.action.onClicked.addListener((tab) => {
-  toggleOverlay(tab);
+  void toggleOverlay(tab).catch(() => {});
 });
-chrome.runtime.onInstalled.addListener(createMenu);
-chrome.contextMenus.onClicked.addListener(onMenuClick);
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  createMenu();
+  if (reason === 'install' && __FIREBASE_WEB_CONFIG__) {
+    chrome.windows.create({ url: chrome.runtime.getURL('options.html?welcome=1'), type: 'popup', width: 660, height: 720 })
+      .catch(() => {});
+  }
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  void onMenuClick(info, tab).catch(() => {});
+});
 chrome.tabs.onRemoved.addListener(forgetTab);
+const signInRequired = () => fail('sign_in', 'Sign in to your EasyDigest account to continue.');
+const hostedUrl = typeof __HOSTED_MCP_URL__ === 'string' ? __HOSTED_MCP_URL__ : '';
+const frameGrants = new Map<string, { tabId: number; until: number; account: string | undefined }>();
+const grantFailure = () => fail('server', 'Reopen the debate from the EasyDigest panel.');
+
+async function grantDebateFrame(sender: chrome.runtime.MessageSender): Promise<ResponseMap['debateFrameGrant']> {
+  if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || sender.tab?.id == null) return grantFailure();
+  const account = await sessionAccountId();
+  if (account === null) return signInRequired();
+  const now = Date.now();
+  for (const [grant, record] of frameGrants) {
+    if (record.until <= now) frameGrants.delete(grant);
+  }
+  const grant = crypto.randomUUID();
+  frameGrants.set(grant, { tabId: sender.tab.id, until: now + 90_000, account });
+  return { ok: true, data: { grant } };
+}
+
+async function loadDebateData(request: Extract<Request, { type: 'debateData' }>, sender: chrome.runtime.MessageSender): Promise<ResponseMap['debateData']> {
+  if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('debate.html')) return grantFailure();
+  const entry = frameGrants.get(request.grant);
+  if (!entry || entry.tabId !== sender.tab?.id || entry.until <= Date.now()) return grantFailure();
+  frameGrants.delete(request.grant);
+  const access = (await getSettings()).library;
+  if (await sessionAccountId() !== entry.account) return signInRequired();
+  const library = localDebateLibrary(access, undefined, entry.account);
+  const out = request.id === null
+    ? await library.call('list_debates', { limit: 200 })
+    : await library.call('get_debate', { debate_id: request.id });
+  return out.ok ? { ok: true, data: out.data as DebateViewData }
+    : fail('server', request.id && /no debate/i.test(out.error) ? 'This debate was deleted.' : out.error);
+}
+
+async function connectResearch(): Promise<ResearchClient | NoServer> {
+  if (hostedUrl) {
+    const token = await hostedTokenProvider();
+    return token
+      ? researchClient('', { url: hostedUrl, token })
+      : { problem: 'Sign in to EasyDigest for web research.' };
+  }
+  return __MCP_TOKEN__
+    ? researchClient(__MCP_TOKEN__)
+    : { problem: 'Web research is unavailable in this build.' };
+}
+
+async function closeSignedOutPanels() {
+  frameGrants.clear();
+  const tabs = await chrome.tabs.query({});
+  await Promise.allSettled(tabs.flatMap(({ id }) => id === undefined ? [] : [chrome.tabs.sendMessage(id, { type: 'signedOut' })]));
+}
 
 // ---------- Digest stream (port) ----------
 
@@ -51,17 +119,23 @@ async function fillLevels(page: PageInput, digest: Digest, settings: Settings, p
   }
 }
 
-async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void) {
+async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boolean) {
+  const report = await usageReporter();
   const { page, force } = msg;
   const settings = await getSettings();
+  if (__FIREBASE_WEB_CONFIG__ && !(await apiKeyFor(settings))) {
+    post({ type: 'error', error: missingKey(settings.model).error });
+    return;
+  }
 
   if (!force) {
     const hit = await getCached(page, settings.model);
     if (hit) {
-      post({
+      const shown = post({
         type: 'core',
         data: { digest: hit.digest, deep: hit.deep, cached: true, model: hit.model, levelsReady: hit.levelsReady ?? true },
       });
+      if (shown) report?.('digest');
       if (hit.levelsReady === false) await fillLevels(page, hit.digest, settings, post);
       return;
     }
@@ -76,11 +150,11 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => void)
     return;
   }
   await putDigest(page, settings.model, core.data, false);
-  post({
+  const shown = post({
     type: 'core',
     data: { digest: core.data, deep: {}, cached: false, model: settings.model, levelsReady: false },
   });
-
+  if (shown) report?.('digest');
   let current = core.data;
   let failed: AppError | null = null;
   let left = 2;
@@ -137,22 +211,35 @@ function answerOnPort(port: chrome.runtime.Port) {
   port.onMessage.addListener(async (msg: AskPortIn) => {
     if (msg.type === 'decide') return waiting.get(msg.id)?.(msg.approved === true);
     try {
+      const account = await sessionAccountId();
+      if (account === null) {
+        post({ type: 'error', error: signInRequired().error });
+        return;
+      }
+      const report = await usageReporter();
       const settings = await getSettings();
+      const apiKey = await apiKeyFor(settings, msg.model);
+      if (!apiKey) {
+        post({ type: 'error', error: missingKey(msg.model).error });
+        return;
+      }
+      const research = cachedResearch(await connectResearch());
       const ctx: AgentContext = {
         page: msg.page,
         links: msg.links,
-        exaKey: __EXA_API_KEY__,
-        server: msg.kind === 'debate' ? await connect(settings.library, __MCP_TOKENS__) : undefined,
+        library: msg.kind === 'debate' ? localDebateLibrary(settings.library, research.readSource, account) : undefined,
+        webResearch: research.client,
         askFirst: settings.library === 'full',
-        approve,
+        approve: async (id) => (await approve(id)) && (await sessionAccountId()) === account,
         signal: stopped.signal,
       };
       const r = await runAgent(
-        { kind: msg.kind, debate: msg.debate, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey: apiKeyFor(settings, msg.model), history: msg.history },
+        { kind: msg.kind, debate: msg.debate, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey, history: msg.history },
         ctx,
         (step) => post({ type: 'step', step }),
       );
       post(r.ok ? { type: 'answer', ...r.data } : { type: 'error', error: r.error });
+      if (r.ok && !stopped.signal.aborted) report?.(msg.kind);
     } catch (e) {
       post({ type: 'error', error: { code: 'unknown', message: String((e as Error)?.message ?? e) } });
     }
@@ -166,11 +253,13 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => (open = false));
   // If the overlay closes mid-way the work still finishes and is cached.
   const post = (m: DigestPortOut) => {
-    if (!open) return;
+    if (!open) return false;
     try {
       port.postMessage(m);
+      return true;
     } catch {
       open = false;
+      return false;
     }
   };
   port.onMessage.addListener((msg: DigestPortIn) => {
@@ -184,8 +273,17 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' | 'importDebates' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
+    case 'accountFeatures':
+      return { allowed: await canUseAccountFeatures() };
+    case 'researchUsage': {
+      if (!hostedUrl) return fail('server', 'Hosted research usage is unavailable in this build.');
+      const server = await connectResearch();
+      if ('problem' in server) return fail('server', server.problem);
+      const out = await server.call('research_usage', {});
+      return out.ok ? { ok: true, data: out.data as ResearchUsage } : fail('server', out.error);
+    }
     case 'levels': {
       const settings = await getSettings();
       const r = await runLevels(msg.page, msg.digest, settings);
@@ -200,15 +298,11 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
     }
     case 'getSettings': {
       const settings = await getSettings();
-      return { settings, hasEnvKey: !!envKeyFor(settings.model) };
+      return { settings: { ...settings, apiKeyOverride: '' }, hasEnvKey: !!envKeyFor(settings.model) };
     }
     case 'saveSettings':
       await saveSettings(msg.settings);
       return { ok: true };
-    case 'debateScreen': {
-      const server = await connect((await getSettings()).library, __MCP_TOKENS__);
-      return 'problem' in server ? fail('server', server.problem) : server.screen(msg.id, msg.theme);
-    }
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
     case 'openOptions':
@@ -217,21 +311,34 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
     case 'loadPdfReader':
       await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, files: ['pdf-reader.js'] });
       return { ok: true };
-    case 'loadPage':
-      return loadPage(tab!.id!, msg.url);
-    case 'saveView':
-      await saveView(tab!.id!, msg.url, msg.view);
+    case 'loadPage': {
+      const account = await sessionAccountId();
+      return account === null ? { view: 'digest', ask: null, debate: null } : loadPage(tab!.id!, msg.url, account);
+    }
+    case 'saveView': {
+      const account = await sessionAccountId();
+      if (account !== null) await saveView(tab!.id!, msg.url, msg.view, account);
       return { ok: true };
-    case 'saveChat':
-      await saveChat(tab!.id!, msg.url, msg.chat, msg.shown);
+    }
+    case 'saveChat': {
+      const account = await sessionAccountId();
+      if (account !== null) await saveChat(tab!.id!, msg.url, msg.chat, msg.shown, account);
       return { ok: true };
-    case 'listChats':
-      return listChats(msg.kind);
-    case 'openChat':
-      return openChat(msg.id);
-    case 'clearChats':
-      return { ok: true, removed: await clearChats() };
+    }
+    case 'listChats': {
+      const account = await sessionAccountId();
+      return account === null ? [] : listChats(msg.kind, account);
+    }
+    case 'openChat': {
+      const account = await sessionAccountId();
+      return account === null ? null : openChat(msg.id, account);
+    }
+    case 'clearChats': {
+      const account = await sessionAccountId();
+      return { ok: true, removed: account === null ? 0 : await clearChats(account) };
+    }
     case 'topics': {
+      if (!(await canUseAccountFeatures())) return signInRequired();
       const cached = await getTopics(msg.page);
       if (cached && !msg.besides) return { ok: true, data: cached };
       const suggested = [...(cached?.earlier ?? []), ...(cached?.topics.map((t) => t.question) ?? [])];
@@ -244,9 +351,10 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
       return { ok: true, data };
     }
     case 'listDebates': {
-      const server = await connect((await getSettings()).library, __MCP_TOKENS__);
-      if ('problem' in server) return fail('server', server.problem);
-      const out = await server.call('list_debates', { limit: 200 });
+      const account = await sessionAccountId();
+      if (account === null) return signInRequired();
+      const library = localDebateLibrary((await getSettings()).library, undefined, account);
+      const out = await library.call('list_debates', { limit: 200 });
       return out.ok ? { ok: true, data: (out.data as { debates: SavedDebate[] }).debates } : fail('server', out.error);
     }
     case 'readLocalPdf': {
@@ -260,7 +368,50 @@ async function handle(msg: Request, tab?: chrome.tabs.Tab): Promise<ResponseMap[
   }
 }
 
+async function handleAnalytics(request: AnalyticsRequest): Promise<ResponseMap['analyticsStatus']> {
+  if (!hostedUrl) return { ok: true, data: { enabled: false, available: false } };
+  if (request.type === 'setAnalytics' && typeof request.enabled !== 'boolean') {
+    return fail('unknown', 'Choose whether to share use statistics with Google Analytics.');
+  }
+  const token = await hostedTokenProvider();
+  return token ? hostedAnalyticsPreference({ url: hostedUrl, token }, request) : signInRequired();
+}
+
+function isAnalyticsRequest(request: Request): request is AnalyticsRequest {
+  return request.type === 'analyticsStatus' || request.type === 'setAnalytics';
+}
+
 chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
+  if (msg.type === 'debateFrameGrant' || msg.type === 'debateData') {
+    const result = msg.type === 'debateFrameGrant' ? grantDebateFrame(sender) : loadDebateData(msg, sender);
+    result.then(sendResponse, () => sendResponse(grantFailure()));
+    return true;
+  }
+  if (msg.type === 'importDebates') {
+    if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('options.html')) {
+      sendResponse(fail('unknown', 'Import a library from EasyDigest Settings.'));
+      return;
+    }
+    const json = msg.json;
+    sessionAccountId().then(async (account) => {
+      if (account === null) return signInRequired();
+      if ((await getSettings()).library !== 'full') return fail('unknown', 'Set Library access to Full before importing debates.');
+      return importDebateLibrary(json, account);
+    }).then(sendResponse, () => sendResponse(fail('unknown', 'Could not import the local library.')));
+    return true;
+  }
+  if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg)) {
+    if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('options.html')) {
+      sendResponse(fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.'));
+      return;
+    }
+    const result = isAccountRequest(msg) ? handleAccount(msg).then(async (response) => {
+      if (msg.type === 'accountSignOut' && response.ok) await closeSignedOutPanels().catch(() => {});
+      return response;
+    }) : isModelKeyRequest(msg) ? handleModelKey(msg) : handleAnalytics(msg);
+    result.then(sendResponse, () => sendResponse(fail('unknown', 'Could not update EasyDigest Settings. Try again.')));
+    return true;
+  }
   handle(msg, sender.tab).then(sendResponse, (e) =>
     sendResponse({ ok: false, error: { code: 'unknown', message: String(e?.message ?? e) } }),
   );

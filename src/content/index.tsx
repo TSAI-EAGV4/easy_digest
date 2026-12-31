@@ -86,9 +86,12 @@ const host: PageHost = {
   isMac: /Mac|iPhone|iPad/.test(navigator.platform),
 };
 
+let panelContainer: HTMLDivElement | null = null;
+
 function unmount() {
   if (!hostEl) return;
-  const container = hostEl.shadowRoot!.lastElementChild;
+  const container = panelContainer;
+  panelContainer = null;
   try {
     if (container) render(null, container);
   } catch {
@@ -114,7 +117,7 @@ function mount() {
   hostEl.setAttribute('style', 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;');
   // Covers the window but lets clicks through; only the panel takes them (styles.css).
   hostEl.tabIndex = -1;
-  const shadow = hostEl.attachShadow({ mode: 'open' });
+  const shadow = hostEl.attachShadow({ mode: __TEST_BUILD__ ? 'open' : 'closed' });
 
   // Keep the page's own keyboard shortcuts from reacting to typing in the overlay.
   for (const type of ['keydown', 'keyup', 'keypress']) {
@@ -125,6 +128,7 @@ function mount() {
   style.textContent = css;
   shadow.appendChild(style);
   const container = document.createElement('div');
+  panelContainer = container;
   shadow.appendChild(container);
   document.documentElement.appendChild(hostEl);
 
@@ -168,14 +172,24 @@ document.dispatchEvent(new Event(REPLACED));
 
 function onMessage(msg: ContentMessage, _sender: unknown, sendResponse: (r: unknown) => void) {
   if (msg.type === 'toggle') {
+    const wasOpen = !!hostEl;
     toggle();
-    sendResponse({ ok: true, open: !!hostEl });
+    sendResponse({ ok: true, opened: !wasOpen && !!hostEl });
   } else if (msg.type === 'ask') {
+    const wasOpen = !!hostEl;
     if (askAbout) askAbout(msg.selected);
     else {
       firstSelection = msg.selected;
       if (!hostEl) mount();
     }
+    sendResponse({ ok: true, opened: !wasOpen && !!hostEl });
+  } else if (msg.type === 'signedOut') {
+    unmount();
+    for (const page of chats.values()) {
+      page.ask.closeRuns();
+      page.debate.closeRuns();
+    }
+    chats.clear();
     sendResponse({ ok: true });
   } else if (msg.type === 'ping') {
     sendResponse({ ok: true });

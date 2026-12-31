@@ -9,14 +9,14 @@ A Chrome extension that turns any web page, PDF or YouTube video into a calm, **
 - **Ask**: an agent searches the page and the web with its own tools, and shows every step it takes.
 - **Debate**: suggests questions the page takes a side on. One click finds other sources, also ones that disagree, and sets
   their arguments against the article's. Every argument has a button to its source.
-- **Its own MCP server**, for Debate only: web search, saved debates in a local file, and a [Prefab](https://prefab.prefect.io) screen.
-  Nothing in the file changes until you approve it.
+- **Web research**: Ask and Debate search and read sources through the MCP server. It keeps the Exa key on the server.
+- **Private reading history**: Digest summaries, Ask chats, and approved debates stay in the user's Chrome profile.
 - **Side by side**: the page moves over to make room, so you can use both at once.
 
 [Watch the demo on YouTube](https://youtu.be/HkybRokvkZo) (recorded before the Ask agent was added) ·
 Full design: [SPEC.md](SPEC.md) · TSAI EAG V4: Session 1, extended in Session 3 (agent) and Session 4 (MCP).
 
-**The one prompt that uses all three kinds of tool** (internet, local file, Prefab UI):
+**A prompt that searches the web, saves a debate in Chrome, and opens it in the panel:**
 
 > Debate this question: "Should founders stay hands-on as their company grows?" Find 3 other sources,
 > including ones that disagree with this page. Save the debate to my library and show it to me.
@@ -35,6 +35,8 @@ It is one click in the **Debate** tab: pick one of the suggested questions.
 | | [Example runs and logs](#example-runs-and-logs) | |
 
 ## Quick start
+
+This section is for development. The [Chrome Web Store release checklist](docs/chrome-web-store.md) covers the separate public build with hosted research.
 
 You need Node 20+, Python 3.11+ and Chrome 120+.
 
@@ -58,7 +60,7 @@ cp .env.example .env
 |---|---|
 | `OPENAI_API_KEY` | GPT-6 Luna, the default model |
 | `ANTHROPIC_API_KEY` | Claude Haiku 5.5, the other model |
-| `EXA_API_KEY` | Web search ([exa.ai](https://exa.ai)). Ask uses it from the extension, Debate through the MCP server. Without it, everything else still works |
+| `EXA_API_KEY` | Web research ([exa.ai](https://exa.ai)) for Ask and Debate. Only the MCP server reads this key |
 | `EASYDIGEST_MODEL` | The default model for digests: `gpt-6-luna` or `claude-haiku-5-5` |
 
 **3. Build**
@@ -73,24 +75,34 @@ npm run build
 2. Click **Load unpacked** and choose the `dist/` folder.
 3. Pin EasyDigest from the puzzle-piece menu.
 
-**5. Start the MCP server**, and leave it running while you use Debate:
+**5. Start the MCP server** for web research in Ask and Debate:
 
 ```bash
 npm run server
 ```
 
-Only Debate needs it. Digest and Ask never use it.
+Digest and the browser-local Debate library work independently of the development MCP server. The public build uses a hosted MCP service.
 
 **After every rebuild:** click the reload icon on the extension's card, then refresh your open tabs.
 
-> **Never share or commit `dist/`.** The build copies your model keys and the server's tokens into
-> `dist/background.js`. The folder is
-> git-ignored. You can also leave a model key out of `.env` and paste it in the extension's settings.
+> **Keep `dist/` local.** Development bundles can contain keys and local server tokens. Use the dedicated Store build for distribution.
+
+### Test account setup
+
+For Google and email sign-in in a development build, set `EASYDIGEST_FIREBASE_CONFIG` to your Firebase Web app configuration. For Google sign-in, set `EASYDIGEST_GOOGLE_CLIENT_ID` to the Chrome Extension OAuth client that matches your unpacked extension ID. The welcome popup asks for a model key first. Users can skip sign-in and use Digest. Ask and Debate require sign-in when Firebase is configured.
+
+Digests, Ask and Debate conversations, and saved debates are stored in Chrome on that device. Signed-in Ask and Debate history and saved debates are scoped to the account within that Chrome profile. Firestore holds account and usage metadata for research and reporting. To move saved debates from the standalone development server, open EasyDigest Options and choose its local library JSON file under **Import a local Debate library**.
+
+To run the account browser tests, start the Firebase Auth emulator for the `demo-easy-digest` project, then run:
+
+```bash
+EASYDIGEST_AUTH_EMULATOR_URL=http://127.0.0.1:9099 npm run test:e2e -- account.spec.ts
+```
 
 ## The digest
 
 Click the toolbar icon or press **Alt+Shift+D**. The panel shows a short **overview**, numbered **key points**
-and a **conclusion**. The first text appears in about a second.
+and a **conclusion**. Text streams in as the model writes.
 
 ### Zoom levels
 
@@ -205,8 +217,8 @@ an invented quote can't get in. If the sources mostly agree with the article, th
 wait: while one debate is being researched, open your saved ones or start the next. A bar at the top shows how it is going, and
 when it needs your approval.
 
-**If the server refuses a change**, the Debate page says **Permission denied** and opens the settings for you. Set **Library access**
-to **Full**, come back and click **Save it now**. Nothing has to be researched again.
+**If the local library refuses a change**, the Debate page says **Permission denied** and opens the settings for you. Set **Library access**
+to **Full**, come back and click **Save it now**. The extension verifies the quotes before asking for approval.
 
 **My debates** lists every debate you saved, from any page. Open one wherever you are, together with its conversation.
 
@@ -215,62 +227,24 @@ that can.
 
 ## Architecture
 
-Four parts, with one rule: **the web page never sees a key or token**. The content script reads the page and draws the
-panel, the background worker calls the models and runs Ask's tools, and the MCP server does the web, file and Prefab work
-for Debate.
+The content script reads the page you open. The extension worker sends model requests to your chosen provider and manages browser-local storage. Ask and Debate use the MCP server for web search and source reads.
 
 ```mermaid
 flowchart TB
-  subgraph tab["Web page tab: content script"]
-    direction LR
-    read["Read the page<br/>article · PDF · YouTube"] --> panel["Panel<br/>Digest · Ask · Debate"]
-  end
-
-  subgraph bg["Background worker: holds the keys and tokens"]
-    digest["<b>Digest</b><br/>single calls, one JSON schema each"]
-    ask["<b>Ask agent</b><br/>page tools + its own<br/>web_search, read_url"]
-    debate["<b>Debate agent</b><br/>page tools + MCP client<br/>asks you before a change"]
-    harness["Model harness<br/>stream · time out · retry"]
-  end
-
-  subgraph mcp["MCP server on your computer (Python, FastMCP): Debate only"]
-    guard{"Token check<br/>Full or Read only"}
-    web["<b>Internet</b><br/>web_search · read_url"]
-    lib["<b>Local file</b><br/>save · list · get<br/>update · delete"]
-    dash["<b>Prefab UI</b><br/>show_debate"]
-    guard --> web & lib & dash
-  end
-
-  models["OpenAI GPT-6 Luna<br/>Anthropic Claude Haiku 5.5"]
-  exa["Exa web search"]
-  file[("library.json")]
-  screen["Debate screen<br/>in the panel"]
-
-  panel <--> digest & ask & debate
-  digest & ask & debate <--> harness
-  harness <--> models
-  ask <--> exa
-  debate <==>|"MCP over HTTP: tools/list, tools/call"| guard
-  web <--> exa
-  lib <--> file
-  dash --> screen
+  page["Page, PDF or YouTube video"] --> panel["EasyDigest in Chrome"]
+  panel --> digest["Digest"]
+  panel --> ask["Ask"]
+  panel --> debate["Debate"]
+  digest & ask & debate --> model["Selected model provider"]
+  digest & ask & debate --> local[("Chrome profile: digests, chats, saved debates")]
+  ask & debate --> mcp["MCP: web search and source reads"]
+  mcp --> exa["Exa"]
+  mcp --> quota[("Firestore: account usage and research limits")]
 ```
 
-Chrome storage, used by the background worker, keeps digests, settings and chats. The library file keeps the debates.
+The Store build uses Firebase sign-in for Ask and Debate. Digest works with a model key. Firestore keeps the research limits, signed-in feature counts and optional Analytics preference. Saved content is scoped to the Chrome profile, with no server sync.
 
-| Part | How it works |
-|---|---|
-| **Opening it** | The toolbar icon, **Alt+Shift+D** or the right-click menu wakes the background worker, which opens the panel in that tab |
-| **Content script** | Added to a tab only when you open EasyDigest there. Its Shadow DOM keeps page styles out of the panel |
-| **Model harness** | The same loop, timeouts and retries for both providers. Two thin translators map them to OpenAI's Responses API and Anthropic's Messages API |
-| **Validation** | Every digest reply must match its JSON schema. If not, the errors go back to the model once; if it fails again, you see a clear error |
-| **Two agents, one loop** | Ask and Debate share the code, with their own instructions and tools. Only Debate uses the MCP server |
-| **Several at once** | Every question has its own connection to the worker, so one goes on in the background while you open or start another |
-| **Storage** | Digests, settings and chats stay on your computer, in Chrome's extension storage |
-| **Stalled requests** | A request with no reply after 25 seconds is sent once more |
-
-**Permissions:** `activeTab`, `scripting`, `storage`, `unlimitedStorage` (past chats), `contextMenus` (the right-click item), access to the two model
-APIs, to Exa for Ask's web search and to the MCP server on your computer, and `file:///*` for local PDFs, which does nothing until you allow it in Chrome.
+Chrome grants access to the current tab when you invoke EasyDigest. The extension requests host access for the model APIs, Firebase and the configured MCP server. For local PDFs, enable Chrome's **Allow access to file URLs** setting.
 
 ## Workflow: a digest
 
@@ -352,7 +326,7 @@ sequenceDiagram
   participant U as Ask tab
   participant W as Agent loop
   participant M as Model
-  participant T as Page tools and Exa
+  participant T as Page tools and MCP research
   U->>W: question, selected text, chat so far
   loop until give_answer, at most 12 model calls
     W->>M: only what is new
@@ -367,111 +341,59 @@ sequenceDiagram
 
 1. The question goes to the model as JSON:
    `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`.
-2. The model replies with tool calls. The extension runs all of them itself; the MCP server is not involved.
+2. The model replies with tool calls. EasyDigest reads the open page locally and sends any web search or source read to the MCP server.
 3. This repeats, with the model always reading the **whole conversation**, until it calls `give_answer`.
 4. The answer is checked against its schema. If it doesn't fit, the errors go back and the model fixes it.
 
 ## Workflow: a debate
 
-The same loop, but the web, file and screen tools run on the MCP server. This is what one click on a suggested question does:
-
 ```mermaid
 sequenceDiagram
-  autonumber
   participant U as Debate tab
-  participant W as Debate agent
-  participant M as Model
-  participant S as MCP server
-  U->>W: click a suggested question
-  W->>S: tools/list
-  S-->>W: the tools and their schemas
-  Note over W,M: The model chooses every tool call
-  W->>S: list_debates: is it there already?
-  W->>S: web_search and read_url: other sources, both sides
-  S-->>W: text of the sources
-  M-->>W: save_debate with arguments and quotes
-  alt Library access is Full
-    W->>S: preview_change: is it valid, are the quotes real?
-    S-->>W: valid, nothing changed yet
-    W-->>U: show the change
-    alt You approve
-      U->>W: Approve
-      W->>S: save_debate
-      S-->>W: saved in library.json
-      W->>S: show_debate
-      S-->>W: the Prefab screen
-      W-->>U: draw it in the panel
-    else You decline
-      U->>W: Decline
-      W-->>M: declined, nothing was changed
-    end
-  else Library access is Read only
-    W->>S: save_debate with the read-only token
-    S-->>W: Permission denied, and what to do next
-    W-->>U: Permission denied, with a button to the settings
+  participant W as Extension worker
+  participant S as MCP research server
+  participant L as Chrome storage
+  U->>W: Pick a debate question
+  W->>L: Look for existing local debates
+  W->>S: Search and read external sources
+  S-->>W: Return sources and extracts
+  W-->>U: Verify quotes and preview the proposed change
+  U->>W: Approve or decline
+  opt User approves
+    W->>L: Save the debate locally
+    L-->>U: Show it in the bundled viewer
   end
-  M-->>W: give_answer
-  W-->>U: answer, sources, follow-ups
 ```
 
-- **The approval is in code, not in the prompt.** Every tool the server doesn't mark as read-only waits for you.
-- **If the check fails**, for example on an invented quote, you aren't asked. The model gets the error and fixes its call.
-- **After a refusal**, set Library access to Full and click **Save it now**: the agent saves what it already found, and you still approve it.
-- **You don't have to wait.** Other debates can be opened or started meanwhile, and a bar shows when this one needs you.
+EasyDigest validates the change and checks the quotes before asking for approval. The local library enforces **Read only** and verifies the record again before saving, in case another tab has changed it. You can open another debate while research or approval is pending.
 
 ## Conversations and caching
 
 Both agents work this way.
 
-### The provider keeps the conversation
+### The extension keeps the conversation
 
-Each request carries only the new messages; the provider adds the earlier ones.
-
-| | OpenAI | Anthropic |
-|---|---|---|
-| Feature | [`previous_response_id`](https://developers.openai.com/api/docs/guides/conversation-state) | [Message threads](https://platform.claude.com/docs/en/build-with-claude/message-threads) (beta) |
-| Sent every time | New messages and tool schemas | New messages only |
-| Kept for | 30 days by default | About 5 minutes after the last reply, 1 hour at most |
-
-- **If it expires, nothing breaks.** EasyDigest has its own full copy and sends everything again.
-- **Moving the reasoning slider** also sends the full chat once on Claude, whose threads can't change that setting.
-- **Digest calls aren't kept:** they are single requests.
-
-### Prompt caching
-
-The model still reads the earlier messages, so they still count as input. Caching makes them cheap: text the provider
-has just seen costs **10%** of the normal price. Storing it costs 25% extra, once.
-
-| What is reused | When |
-|---|---|
-| Instructions and tool schemas | In every chat |
-| The conversation so far | In every call after the first |
-| The page text | From the second point you zoom to +2 or +3 |
-
-In the example runs below, **81%** (both models) of input tokens came from the cache.
-The other digest calls aren't cached: each has a different output schema, which never matches.
+Ask and Debate keep chat history in Chrome and send the context needed for each model request. The browser build does not create provider-side conversation threads. The standalone example-run script can use provider continuation for the recorded benchmark. Both providers can reuse cached input text under their respective API terms. In the example runs below, both models reported that 81% of input tokens came from cache.
 
 ## Tools
 
-**Ask** has five tools, all inside the extension. **Debate** has the three page tools and eight on the MCP server.
+**Ask** and **Debate** share three local page tools and two MCP research tools. **Debate** also has tools for the browser-local library.
 
 | Tool | Runs in | Kind | What it does |
 |---|---|---|---|
 | `read_page` | Extension | Page | Reads the page from the start, to understand it as a whole |
 | `search_page` | Extension | Page | Finds the best-matching passages, exactly as written |
 | `list_page_links` | Extension | Page | Lists the page's links |
-| `web_search`, `read_url` | Extension | Internet | The same as the two below, for Ask |
 | `web_search` | MCP server | **Internet** | Searches the web: title, URL, date and an extract |
 | `read_url` | MCP server | **Internet** | Reads the main text of a web page |
-| `save_debate` | MCP server | **Local file**: create | Saves a debate: the article's arguments and what each source replies. *Needs approval* |
-| `list_debates` | MCP server | **Local file**: read | Lists saved debates, by words or by article |
-| `get_debate` | MCP server | **Local file**: read | Reads one debate in full, with all quotes |
-| `update_debate` | MCP server | **Local file**: update | Adds, removes or replaces sources, and rewrites the summary. *Needs approval* |
-| `delete_debate` | MCP server | **Local file**: delete | Deletes one debate. *Needs approval* |
-| `show_debate` | MCP server | **Prefab UI** | Shows one debate, or all of them, as an interactive screen in the panel |
+| `save_debate` | Extension | **Chrome storage**: create | Saves a debate: the article's arguments and what each source replies. *Needs approval* |
+| `list_debates` | Extension | **Chrome storage**: read | Lists saved debates, by words or by article |
+| `get_debate` | Extension | **Chrome storage**: read | Reads one debate in full, with all quotes |
+| `update_debate` | Extension | **Chrome storage**: update | Adds, removes or replaces sources, and rewrites the summary. *Needs approval* |
+| `delete_debate` | Extension | **Chrome storage**: delete | Deletes one debate. *Needs approval* |
+| `show_debate` | Extension | **Bundled viewer** | Shows one debate, or all of them, as an interactive screen in the panel |
 
-A ninth tool, `preview_change`, is for the extension and hidden from the model. It checks a change completely without making
-it, so you are only asked to approve a change that will work.
+The extension previews and validates library changes before asking the user to approve them.
 
 `give_answer` ends the loop with the final answer. It must fit a schema; if not, the model gets the errors and tries again.
 
@@ -480,49 +402,15 @@ says to call `list_debates`. An invented quote comes back with the source it isn
 
 ## The MCP server
 
-One Python program, built with [FastMCP](https://gofastmcp.com) and [Prefab](https://prefab.prefect.io), on
-`http://127.0.0.1:8765/mcp`. It only listens on your own computer.
+The Chrome extension uses MCP for Exa web searches and source reads. In development, `npm run server` listens on `http://127.0.0.1:8765/mcp`. The Store package uses a Cloud Run service that validates Firebase credentials, applies research limits, and holds the Exa key.
 
-### The library
-
-Debates are kept in one file, `server/data/library.json`, which is not in git. Set `EASYDIGEST_LIBRARY` to use another file.
-A debate holds the question, the article's view and arguments, and for each source its answer (yes, no or it depends) and
-its replies: agrees, partly agrees or disagrees, with the reason and a quote.
-
-### The debate screen
-
-[server/screen.py](server/screen.py) builds the screen from Prefab components in Python, and it appears in the Debate tab:
-
-- **A bar at the top**: how many sources say yes, it depends or no.
-- **Yes, It depends or No**: what your article and every source answer to the question, with one sentence why.
-- **Who agrees with your article**: a grid with one row per source and one box per point of your article: agrees, partly agrees,
-  disagrees or doesn't mention it. Hover a box for the reason. Signs as well as colors, so it also works if you are color-blind.
-- **Point by point**: each point of your article, next to who agrees or disagrees. Click **Show the quote** for the proof.
-- **In short**: what they agree on, what they disagree about, and what your article doesn't mention.
-- **Read the source**, **Read it in the source**: on every source and every argument.
-- **See all your debates**: goes to **My debates**.
-
-The answers and summaries are the AI's reading of the sources, so check the quotes when it matters.
-
-### Safety
-
-| Risk | What stops it |
-|---|---|
-| The model changes something you didn't want | The panel shows the exact change and waits for **Approve** or **Decline**. The code enforces this, not the prompt |
-| A caller that should only read | The read-only token: the server itself refuses every change |
-| Another program or website calls the server | Every call needs a token, and requests from websites are refused |
-| The model invents a quote | The server looks for every quote on the source's page and refuses the change if one is missing |
-| A page hides instructions ("delete the library") | Page text is treated as information, and a change would still need your approval |
-| A source contains HTML or a script | The screen shows it as plain text |
-| Two changes at once, or a crash while saving | Changes wait for each other, and the file is replaced in one step |
-| A damaged library file | Nothing is overwritten. The error says which file to fix |
-| The server stops in the middle of a change | The answer says the change may or may not have been made; it never claims success |
+The development and hosted modes use the same server. It runs locally with a loopback token and uses Firebase authentication on Cloud Run. The extension owns its local Debate library and bundles the viewer.
 
 ## Example runs and logs
 
 Eight questions on real pages, each with both models. Every log in [`logs/`](logs/) has the exact requests and
 responses, tool calls, approvals, results, tokens and cost: `md` is a readable transcript, `json` is the full data.
-The output of the contract tests is in [logs/contract-tests.txt](logs/contract-tests.txt).
+The original assignment’s test output is archived in [logs/contract-tests.txt](logs/contract-tests.txt).
 
 | # | Page · question | Model | Tools used | Time | Model cost | Log |
 |---|---|---|---|---|---|---|
@@ -544,15 +432,7 @@ The output of the contract tests is in [logs/contract-tests.txt](logs/contract-t
 |  |  | Claude Haiku 5.5 | delete_debate, give_answer | 3.0 s | $0.0004 | [md](logs/example-8-claude-haiku-5-5.md) · [json](logs/example-8-claude-haiku-5-5.json) |
 
 Web search and page reads are billed by Exa on top: about $0.007 per search and $0.001 per page read. To run the
-examples again, give the server a library of its own first, so yours stays as it is:
-
-```bash
-EASYDIGEST_LIBRARY=/tmp/example-library.json npm run server
-```
-
-```bash
-npm run agent
-```
+examples again, run `npm run server` in one terminal and `npm run agent` in another. The example runner uses a scratch Debate library in memory.
 
 ## Settings
 
@@ -562,14 +442,14 @@ to digests; Ask has its own controls.
 | Setting | Default | Notes |
 |---|---|---|
 | **Model** | GPT-6 Luna | Or Claude Haiku 5.5. Your choice wins until `EASYDIGEST_MODEL` changes |
-| **Reasoning effort** | Low | Low, medium or high |
-| **Fast first view** | On | Writes the default view without reasoning, so it starts in about a second |
+| **Reasoning effort** | Medium | Low, medium or high. New Ask and Debate chats also start at medium |
+| **Fast first view** | Off | Writes the default view without reasoning, so it starts in about a second |
 | **Priority processing** | Off | OpenAI only: about 40% faster, at a higher price |
-| **Library access** | Full | What Debate may do on the MCP server. **Full** asks you before every change, with **Read only** the server refuses changes, **Off** turns Debate off |
+| **Library access** | Full | What Debate may do with the local library. **Full** asks you before changes, **Read only** refuses changes, and **Off** turns Debate off |
 | **Theme** | Match page | Or always light or dark |
-| **API key** | Empty | Replaces the `.env` key for the selected model's provider |
+| **API key** | Empty | Save, test, or remove the selected provider key in the extension Options page. Saved keys stay in this Chrome profile across restarts |
 | **Clear cached digests** | | Removes all saved digests |
-| **Delete past chats** | | Removes all Ask and Debate chats. Saved debates stay in the library |
+| **Delete past chats** | | Removes Ask and Debate chats for the active account in this Chrome profile. Saved debates stay in the local library |
 
 ## Troubleshooting
 
@@ -580,7 +460,7 @@ to digests; Ask has its own controls.
 | "The EasyDigest server is not running" | Run `npm run server` and ask again |
 | "…does not accept this extension's token" | Run `npm run build`, reload the extension and refresh the page |
 | "Port 8765 is already in use" | The server already runs in another terminal. Use that one, or stop it first |
-| The debate doesn't appear | Start the server with `npm run server`, then close and reopen the panel |
+| The debate doesn't appear | Check that you are signed in with the account that saved it in this Chrome profile, then reopen My debates |
 | "This page already has a debate on this question" | Open it under **My debates**, and add sources or delete it there |
 | No suggested questions | The page takes no side on anything. Type your own question |
 | A red **!** on the toolbar icon | Chrome doesn't allow extensions here (`chrome://` pages, the Web Store), or local file access is off |
@@ -597,7 +477,7 @@ to digests; Ask has its own controls.
 | `src/ui/` | The panel: Digest, Ask, Debate, Behind the scenes, settings |
 | `src/options/` | The settings page |
 | `src/shared/` | Types, messages, validation and other helpers |
-| `server/` | The MCP server: web tools, library of debates, Prefab screen, contract tests |
+| `server/` | Research MCP service and tests for local and hosted modes |
 | `scripts/` | Build, benchmark, example runs, checks on real sites |
 | `tests/` | Unit tests (Vitest) and browser tests (Playwright) |
 | `logs/` | The example runs above, and the output of the contract tests |
@@ -609,8 +489,8 @@ to digests; Ask has its own controls.
 | Command | What it does | API cost |
 |---|---|---|
 | `npm test` | Unit tests | None |
-| `npm run server:test` | 49 contract tests of the MCP server, without a model: every tool, permissions, errors, invented quotes, damaged files, two changes at once | None |
-| `npm run test:e2e` | Drives the real extension in Chromium, with a real server on its own port and a scratch library, so your own can keep running | A few cents |
+| `npm run server:test` | Contract tests for the hosted and standalone MCP servers, with simulated provider and data calls | None |
+| `npm run test:e2e` | Drives the real extension in Chromium, with a research server on a separate port and a temporary Chrome profile | A few cents |
 | `npm run agent` | Runs the example questions and rewrites `logs/` | A few cents |
 | `npm run baseline` | Runs the benchmark below and rewrites [RESULTS.md](RESULTS.md) | A few cents |
 

@@ -136,6 +136,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const [askState, setAskState] = useState(chats.ask.state);
   const [debateState, setDebateState] = useState(chats.debate.state);
   const inChat = view === 'ask' || view === 'debate';
+  const [accountFeatures, setAccountFeatures] = useState<'checking' | 'allowed' | 'signIn' | 'error'>('checking');
   /** Drawn from their first use on, and only hidden after that: a debate would have to load again. */
   const drawn = useRef({ ask: false, debate: false });
   if (inChat) drawn.current[view] = true;
@@ -268,6 +269,23 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   useEffect(() => {
     chats.setView(tab);
   }, [tab]);
+
+  useEffect(() => {
+    if (!inChat) return;
+    let generation = 0;
+    const check = async () => {
+      const started = ++generation;
+      const result = await send({ type: 'accountFeatures' }).catch(() => null);
+      if (started === generation) setAccountFeatures(!result ? 'error' : result.allowed ? 'allowed' : 'signIn');
+    };
+    void check();
+    window.addEventListener('focus', check);
+    return () => {
+      generation++;
+      window.removeEventListener('focus', check);
+    };
+  }, [inChat]);
+
   useLayoutEffect(() => {
     if (tab === 'digest' && bodyRef.current) bodyRef.current.scrollTop = settingsOpen ? 0 : digestScroll.current;
   }, [settingsOpen]);
@@ -934,7 +952,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           ) : null}
         </div>
 
-        {drawn.current.ask && (
+        {drawn.current.ask && accountFeatures === 'allowed' && (
           <div class="ed-ask-wrap" hidden={view !== 'ask'}>
             <Ask
               {...chatProps('ask')}
@@ -945,12 +963,23 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
             />
           </div>
         )}
-        {drawn.current.debate && (
+        {drawn.current.debate && accountFeatures === 'allowed' && (
           <div class="ed-ask-wrap" hidden={view !== 'debate'}>
             <DebateTab {...chatProps('debate')} />
           </div>
         )}
-
+        {inChat && accountFeatures !== 'allowed' && (
+          <div class="ed-ask-wrap">
+            <Notice
+              icon={<IconGear />}
+              title={accountFeatures === 'signIn' ? 'Sign in to use Ask and Debate' : accountFeatures === 'error' ? 'Couldn’t check sign-in' : 'Checking sign-in…'}
+              text="Use Google or email and password. Digest remains available without an account."
+              actions={accountFeatures !== 'checking' && (
+                <button class="ed-btn is-primary" onClick={() => void send({ type: 'openOptions' })}>Open account settings</button>
+              )}
+            />
+          </div>
+        )}
         {popover && view === 'digest' && (
           <form
             class="ed-popover"
@@ -1196,6 +1225,7 @@ function Notice(props: {
 }
 
 const ERROR_TITLES: Record<AppError['code'], string> = {
+  sign_in: 'Sign in to EasyDigest',
   no_key: 'Add your API key',
   bad_key: 'Your API key was rejected',
   bad_model: "That model isn't available",
@@ -1209,8 +1239,8 @@ const ERROR_TITLES: Record<AppError['code'], string> = {
 };
 
 function ErrorNotice({ error, onRetry, onSettings }: { error: AppError; onRetry: () => void; onSettings: () => void }) {
-  const needsSettings = ['no_key', 'bad_key', 'bad_model', 'quota'].includes(error.code);
-  const canRetry = error.code !== 'no_key';
+  const needsSettings = ['sign_in', 'no_key', 'bad_key', 'bad_model', 'quota'].includes(error.code);
+  const canRetry = error.code !== 'no_key' && error.code !== 'sign_in';
   return (
     <Notice
       error
@@ -1220,7 +1250,7 @@ function ErrorNotice({ error, onRetry, onSettings }: { error: AppError; onRetry:
       actions={
         <>
           {needsSettings && (
-            <button class="ed-btn is-primary" data-testid="open-settings" onClick={onSettings}>
+            <button class="ed-btn is-primary" data-testid="open-settings" onClick={error.code === 'sign_in' ? () => void send({ type: 'openOptions' }) : onSettings}>
               Open settings
             </button>
           )}

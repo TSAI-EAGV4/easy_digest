@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampLevel, countWords, hash, normalizeForMatch, normalizeUrl, readingTime, truncateWords } from '../../src/shared/util';
 import { missingDeep, showsPoints, toMarkdown, viewWords } from '../../src/shared/view';
-import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../../src/shared/sample';
+import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../fixtures/sample-digest';
 import { deepenPrompt } from '../../src/background/prompts';
 import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema, pointRange } from '../../src/background/schema';
 import { coreToDigest, mergeLevels } from '../../src/background/digest';

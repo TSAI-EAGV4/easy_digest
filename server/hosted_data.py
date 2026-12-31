@@ -1,0 +1,149 @@
+"""Cloud Run storage for account preferences and aggregate usage counts."""
+
+import asyncio
+import re
+from base64 import urlsafe_b64encode
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal
+
+from google.cloud import firestore
+
+from analytics import MeasurementProtocol, client_id, new_client_id
+from web import ResearchLimit
+
+ResearchKind = Literal["search", "read"]
+DAILY_LIMITS = {"search": 10, "read": 30}
+COUNT_FIELDS = {"search": "searches_used", "read": "source_reads_used"}
+FEATURE_FIELDS = {"panel_open": "panel_opens", "digest": "digest_uses", "ask": "ask_uses", "debate": "debate_uses"}
+RESEARCH_FIELDS = {"search": "searches", "read": "source_reads"}
+USAGE_FIELDS = (*FEATURE_FIELDS.values(), *RESEARCH_FIELDS.values())
+USAGE_RETENTION_DAYS = 90
+# Bound optional telemetry per account without affecting feature use or research quotas.
+DAILY_FEATURE_COUNT_MAX = 1_000
+# US dollar mills, reserved conservatively before each Exa request.
+# Auto Search with up to 10 results is $7/1000, and one Contents page is $1/1000.
+EXA_COST = {"search": 7, "read": 1}
+MONTHLY_BUDGET = 10_000
+READ_TIMEOUT = 8
+
+
+def _account_id(uid: str) -> str:
+    if re.fullmatch(r"[A-Za-z0-9-]+", uid):
+        return uid
+    # Keep unusual Firebase UIDs (including slashes) inside one Firestore segment.
+    return "uid_" + urlsafe_b64encode(uid.encode()).decode().rstrip("=")
+
+
+def _read(ref: firestore.DocumentReference, transaction=None) -> dict:
+    return ref.get(transaction=transaction, timeout=READ_TIMEOUT).to_dict() or {}
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _usage_day(user: firestore.DocumentReference, day: str) -> firestore.DocumentReference:
+    return user.collection("usage_days").document(day)
+
+
+def _increment_usage(transaction, day_record: firestore.DocumentReference, day: str, field: str) -> None:
+    expiry = date.fromisoformat(day) + timedelta(days=USAGE_RETENTION_DAYS)
+    transaction.set(day_record, {
+        **{name: firestore.Increment(int(name == field)) for name in USAGE_FIELDS},
+        "expires_at": datetime.combine(expiry, time.min, timezone.utc),
+    }, merge=True)
+
+
+class FirestoreServices:
+    def __init__(self, db: firestore.Client, analytics: MeasurementProtocol | None = None):
+        self.db = db
+        self.users = db.collection("easy_digest_users")
+        self.budget = db.collection("easy_digest_research").document("app_budget")
+        self.analytics = analytics or MeasurementProtocol()
+
+    async def analytics_status(self, uid: str) -> dict:
+        user = self.users.document(_account_id(uid))
+        account = await asyncio.to_thread(_read, user)
+        return {"enabled": client_id(account) is not None, "available": self.analytics.available}
+
+    async def set_analytics(self, uid: str, enabled: bool) -> dict:
+        available = self.analytics.available
+        if enabled and not available:
+            return await self.analytics_status(uid)
+        user = self.users.document(_account_id(uid))
+
+        @firestore.transactional
+        def set_preference(transaction):
+            account = _read(user, transaction)
+            if enabled and client_id(account) is None:
+                defaults = {} if "plan" in account else {"plan": "free"}
+                transaction.set(user, {**defaults, "analytics_client_id": new_client_id()}, merge=True)
+            elif not enabled and "analytics_client_id" in account:
+                transaction.update(user, {"analytics_client_id": firestore.DELETE_FIELD})
+
+        await asyncio.to_thread(set_preference, self.db.transaction())
+        return {"enabled": enabled, "available": available}
+
+    async def record_usage(self, uid: str, kind: str) -> bool:
+        field = FEATURE_FIELDS[kind]
+        user = self.users.document(_account_id(uid))
+
+        @firestore.transactional
+        def record(transaction):
+            account = _read(user, transaction)
+            day = _utc_now().date().isoformat()
+            day_record = _usage_day(user, day)
+            current = _read(day_record, transaction)
+            if current.get(field, 0) >= DAILY_FEATURE_COUNT_MAX:
+                return False, None
+            if not account:
+                transaction.set(user, {"plan": "free"}, merge=True)
+            _increment_usage(transaction, day_record, day, field)
+            return True, client_id(account)
+
+        recorded, identifier = await asyncio.to_thread(record, self.db.transaction())
+        await self.analytics.send(identifier, kind)
+        return recorded
+
+    async def reserve(self, uid: str, kind: ResearchKind) -> None:
+        user = self.users.document(_account_id(uid))
+        cost = EXA_COST[kind]
+
+        @firestore.transactional
+        def reserve(transaction):
+            account = _read(user, transaction)
+            budget = _read(self.budget, transaction)
+            now = _utc_now()
+            day = max(now.date().isoformat(), account.get("usage_day_utc", ""))
+            month = max(now.strftime("%Y-%m"), budget.get("month_utc", ""))
+            counts = {field: account.get(field, 0) if account.get("usage_day_utc") == day else 0 for field in COUNT_FIELDS.values()}
+            spent = budget.get("reserved_usd_mills", 0) if budget.get("month_utc") == month else 0
+            field = COUNT_FIELDS[kind]
+            if counts[field] >= DAILY_LIMITS[kind]:
+                resource = "web searches" if kind == "search" else "source-page reads"
+                raise ResearchLimit(f"You've used your daily limit of {DAILY_LIMITS[kind]} {resource}. It resets at midnight UTC.")
+            if spent >= MONTHLY_BUDGET or spent + cost > MONTHLY_BUDGET:
+                raise ResearchLimit("EasyDigest has reached its monthly web research budget. Try again next month.")
+            counts[field] += 1
+            transaction.set(user, {"plan": account.get("plan", "free"), "usage_day_utc": day, **counts}, merge=True)
+            transaction.set(self.budget, {"month_utc": month, "reserved_usd_mills": spent + cost})
+            _increment_usage(transaction, _usage_day(user, day), day, RESEARCH_FIELDS[kind])
+            return client_id(account)
+
+        identifier = await asyncio.to_thread(reserve, self.db.transaction())
+        await self.analytics.send(identifier, kind)
+
+    async def usage(self, uid: str, research_enabled: bool) -> dict:
+        user = self.users.document(_account_id(uid))
+        account, budget = await asyncio.gather(asyncio.to_thread(_read, user), asyncio.to_thread(_read, self.budget))
+        now = _utc_now()
+        today = now.date()
+        current_day = account.get("usage_day_utc") == today.isoformat()
+        spent = budget.get("reserved_usd_mills", 0) if budget.get("month_utc") == now.strftime("%Y-%m") else 0
+        resets_at = datetime.combine(today + timedelta(days=1), time.min, timezone.utc)
+        return {
+            "searches": {"used": account.get("searches_used", 0) if current_day else 0, "limit": DAILY_LIMITS["search"]},
+            "source_reads": {"used": account.get("source_reads_used", 0) if current_day else 0, "limit": DAILY_LIMITS["read"]},
+            "resets_at": resets_at.isoformat().replace("+00:00", "Z"),
+            "available": research_enabled and spent < MONTHLY_BUDGET,
+        }

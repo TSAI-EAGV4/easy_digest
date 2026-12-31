@@ -1612,7 +1612,7 @@
   background: var(--danger);
   vertical-align: middle;
 }
-/* The Prefab screen of a debate. */
+/* The bundled Debate viewer. */
 .ed-screen {
   margin: 14px 0 4px;
 }

@@ -2,6 +2,9 @@
 
 import type { Msg, Usage } from '../background/llm/types';
 import type { AskState, SavedPage } from '../ui/chat';
+import type { DebateViewData } from './debateView';
+import type { AccountRequest, AccountStatus } from './account';
+import type { ModelKeyRequest, ModelKeyStatus } from './modelKeys';
 import type {
   AppError,
   AskAnswer,
@@ -22,7 +25,21 @@ import type {
   Topics,
 } from './types';
 
+export type AnalyticsRequest = { type: 'analyticsStatus' } | { type: 'setAnalytics'; enabled: boolean };
+
+export interface AnalyticsPreference {
+  enabled: boolean;
+  available: boolean;
+}
+
 export type Request =
+  | AnalyticsRequest
+  | AccountRequest
+  | ModelKeyRequest
+  | { type: 'debateFrameGrant' }
+  | { type: 'debateData'; id: string | null; grant: string }
+  | { type: 'researchUsage' }
+  | { type: 'accountFeatures' }
   | { type: 'levels'; page: PageInput; digest: Digest }
   | { type: 'deepen'; page: PageInput; digest: Digest; level: DeepLevel; ids: string[] }
   | { type: 'getSettings' }
@@ -47,15 +64,29 @@ export type Request =
   | { type: 'topics'; page: PageInput; besides?: string[] }
   /** Every saved debate, from the server's library. */
   | { type: 'listDebates' }
-  /** The screen of one debate (or of all, without an id), as an HTML page. */
-  | { type: 'debateScreen'; id: string | null; theme: 'light' | 'dark' };
+  | { type: 'importDebates'; json: string };
+
+export interface ResearchUsage {
+  searches: { used: number; limit: number };
+  source_reads: { used: number; limit: number };
+  resets_at: string;
+  available: boolean;
+}
 
 export interface SettingsView {
   settings: Settings;
   hasEnvKey: boolean;
 }
 
-export interface ResponseMap {
+type AccountResponses = Record<AccountRequest['type'], Result<AccountStatus>>;
+type KeyResponses = Record<ModelKeyRequest['type'], Result<ModelKeyStatus>>;
+
+export interface ResponseMap extends AccountResponses, KeyResponses {
+  debateFrameGrant: Result<{ grant: string }>;
+  debateData: Result<DebateViewData>;
+  researchUsage: Result<ResearchUsage>;
+  analyticsStatus: Result<AnalyticsPreference>;
+  setAnalytics: Result<AnalyticsPreference>;
   levels: Result<Digest>;
   deepen: Result<DeepResult>;
   getSettings: SettingsView;
@@ -72,7 +103,8 @@ export interface ResponseMap {
   clearChats: { ok: true; removed: number };
   topics: Result<Topics>;
   listDebates: Result<SavedDebate[]>;
-  debateScreen: Result<string>;
+  importDebates: Result<{ imported: number; skipped: number }>;
+  accountFeatures: { allowed: boolean };
 }
 
 /**
@@ -106,7 +138,7 @@ export type AskPortOut =
   | { type: 'error'; error: AppError };
 
 /** Message sent from the background worker to the page. */
-export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'ask'; selected: string };
+export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'ask'; selected: string };
 
 /** Async, so that a lost connection to the extension is always a rejection: Chrome itself throws at once. */
 export async function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {

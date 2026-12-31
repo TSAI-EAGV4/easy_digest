@@ -3,6 +3,7 @@
 
 import type { ContentMessage } from '../shared/messages';
 import { preconnect } from './llm/harness';
+import { usageReporter } from './usage';
 
 const RESTRICTED = [
   /^chrome:/,
@@ -40,17 +41,22 @@ export async function sendToOverlay(tab: chrome.tabs.Tab, message: ContentMessag
     await flagRestricted(tabId);
     return 'restricted';
   }
+  const report = await usageReporter();
+  const deliver = async () => {
+    const reply = await chrome.tabs.sendMessage<ContentMessage, { opened?: boolean }>(tabId, message);
+    if (reply?.opened) report?.('panel_open');
+  };
   // Open the connection to OpenAI now, while the page is injected and read.
   preconnect();
   try {
-    await chrome.tabs.sendMessage(tabId, message);
+    await deliver();
     return 'sent';
   } catch {
     // Not injected yet (or the page was reloaded): inject, then send again.
   }
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
-    await chrome.tabs.sendMessage(tabId, message);
+    await deliver();
     return 'sent';
   } catch {
     const blockedFile = tab.url?.startsWith('file:') && !(await chrome.extension.isAllowedFileSchemeAccess());

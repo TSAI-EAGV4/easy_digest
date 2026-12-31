@@ -1,7 +1,9 @@
-// Options page: the same Settings component as the overlay, full page.
+// Full-page settings. Account credentials are entered only on this extension page.
 
 import { render } from 'preact';
+import { useState } from 'preact/hooks';
 import css from '../ui/styles.css';
+import { Account } from '../ui/Account';
 import { Mark } from '../ui/icons';
 import { Settings } from '../ui/Settings';
 import { send } from '../shared/messages';
@@ -23,16 +25,50 @@ style.textContent =
   body { min-height: 100vh; }
   .ed-options { max-width: 640px; margin: 0 auto; padding: 48px 28px; }
   .ed-options .ed-brand { margin-bottom: 28px; font-size: 15px; }
+  .ed-account { margin-bottom: 36px; }
+  .ed-account .ed-settings-actions { flex-wrap: wrap; }
+  .ed-key-actions { flex-wrap: wrap; margin-top: 10px; padding-top: 0; border-top: 0; }
   `;
 document.head.appendChild(style);
 document.body.classList.add('ed');
 
-render(
-  <div class="ed-options">
-    <div class="ed-brand">
-      <Mark /> EasyDigest
+function Options() {
+  const [stage, setStage] = useState<'model' | 'research' | 'settings'>(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('welcome') === 'research') return 'research';
+    return params.has('welcome') ? 'model' : 'settings';
+  });
+
+  const finishWelcome = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('welcome');
+    history.replaceState(null, '', url);
+    setStage('settings');
+  };
+
+  const finishModelSetup = () => {
+    if (!__FIREBASE_WEB_CONFIG__) {
+      finishWelcome();
+      return;
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('welcome', 'research');
+    history.replaceState(null, '', url);
+    setStage('research');
+  };
+
+  return (
+    <div class="ed-options">
+      <div class="ed-brand">
+        <Mark /> EasyDigest
+      </div>
+      {stage !== 'model' && <Account onFinish={stage === 'research' ? finishWelcome : undefined} />}
+      {stage === 'model' && <Settings key="setup" onConfigured={finishModelSetup} />}
+      {stage === 'settings' && (
+        <Settings key="settings" onThemePreview={applyTheme} onSaved={(s) => applyTheme(s.theme)} />
+      )}
     </div>
-    <Settings onThemePreview={applyTheme} onSaved={(s) => applyTheme(s.theme)} />
-  </div>,
-  document.getElementById('app')!,
-);
+  );
+}
+
+render(<Options />, document.getElementById('app')!);

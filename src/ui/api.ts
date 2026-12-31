@@ -1,5 +1,5 @@
 // The data source behind the overlay. The real implementation talks to the
-// background worker; the sample implementation serves a hand-written digest.
+// background worker.
 
 import type { Msg, Usage } from '../background/llm/types';
 import type {
@@ -18,7 +18,6 @@ import type {
   Result,
 } from '../shared/types';
 import { ASK_PORT, DIGEST_PORT, send, type AskPortIn, type AskPortOut, type DigestPortIn, type DigestPortOut } from '../shared/messages';
-import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../shared/sample';
 
 export interface DigestStream {
   /** The digest so far, while the model is still writing level 0. */
@@ -196,75 +195,5 @@ export const backgroundApi: Api = {
     } catch (e) {
       return { ok: false, error: lostConnection(e) };
     }
-  },
-};
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Offline preview: sample digest streamed in, fake latency, generated deep levels. */
-export const sampleApi: Api = {
-  ask(req, s) {
-    let stopped = false;
-    (async () => {
-      const args = { query: req.selected || req.question, max_results: 3 };
-      s.onStep({ type: 'thinking', step: 1 });
-      await wait(500);
-      if (stopped) return;
-      s.onStep({ type: 'model', step: 1, text: '', calls: [{ id: 'c1', name: 'search_page', args }], ms: 500, usage: { input: 0, cached: 0, written: 0, output: 0 }, exchange: { endpoint: 'sample', request: { messages: [{ role: 'user', content: req.question }] }, response: null } });
-      s.onStep({ type: 'tool', step: 1, id: 'c1', name: 'search_page', args, result: { ok: true, data: { matches: [] } }, ms: 3, via: 'extension' });
-      await wait(500);
-      if (stopped) return;
-      s.onAnswer(
-        {
-          title: 'Sample answer',
-          sections: [{ heading: 'Offline preview', body: 'This is sample data.\n- Ask works with the real extension.' }],
-          sources: [],
-          from_page: true,
-          follow_ups: ['What else does the page say?'],
-        },
-        req.history,
-        { input: 0, cached: 0, written: 0, output: 0 },
-      );
-    })();
-    return { ...NO_RUN, stop: () => void (stopped = true) };
-  },
-  digest(_page, _force, s) {
-    let stopped = false;
-    (async () => {
-      const blank = { ...SAMPLE_DIGEST, takeaway: '', three_bullets: [], overview_short: '', points: [] };
-      for (let i = 0; i <= SAMPLE_DIGEST.points.length && !stopped; i++) {
-        await wait(250);
-        s.onPartial({ ...blank, points: SAMPLE_DIGEST.points.slice(0, i).map((p) => ({ ...p, gist: '', detail: '' })) });
-      }
-      if (stopped) return;
-      const core = { ...blank, points: SAMPLE_DIGEST.points.map((p) => ({ ...p, gist: '', detail: '' })) };
-      s.onCore({ digest: core, deep: SAMPLE_DEEP, cached: false, model: 'sample data', levelsReady: false });
-      await wait(1200);
-      if (!stopped) s.onLevels(SAMPLE_DIGEST, true);
-    })();
-    return () => (stopped = true);
-  },
-  async levels() {
-    await wait(600);
-    return { ok: true, data: SAMPLE_DIGEST };
-  },
-  async deepen(_page, digest, level, ids) {
-    await wait(700);
-    return {
-      ok: true,
-      data: {
-        level,
-        points: ids.map((id) => {
-          const p = digest.points.find((x) => x.id === id)!;
-          const n = level === 2 ? 3 : 5;
-          return {
-            id,
-            blocks: Array.from({ length: n }, (_, i) => ({ heading: `${p.heading} — part ${i + 1}`, text: p.detail })),
-            figures: level === 3 ? ['Sample figure from the page.'] : [],
-            quotes: [p.source_quote],
-          };
-        }),
-      },
-    };
   },
 };

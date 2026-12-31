@@ -112,11 +112,12 @@ function decision(step: ModelStep): ComponentChildren {
 }
 
 const onWeb = (t: ToolStep) => t.name === 'web_search' || t.name === 'read_url';
+const inLibrary = (t: ToolStep) => /^(list_debates|(?:get|save|update|delete|show)_debate)$/.test(t.name);
 
 /** Who ran a tool, and on whose word. */
 function ranBy(t: ToolStep): string {
   if (t.approved === false) return 'You declined it, so it did not run.';
-  const by = t.via === 'mcp' ? 'The MCP server ran it (tools/call)' : onWeb(t) ? 'The extension ran it with the Exa search service' : 'The extension ran it on this page';
+  const by = t.via === 'mcp' ? 'The MCP server ran it (tools/call)' : onWeb(t) ? 'The extension ran it with the Exa search service' : inLibrary(t) ? 'The extension ran it in the local Debate library' : 'The extension ran it on this page';
   return `${by}${t.approved ? ' after you approved it' : ''}.`;
 }
 
@@ -297,7 +298,7 @@ export function Inspector(props: {
               step={i + 1}
               kind={t.result.ok ? 'tool' : 'tool is-error'}
               testId="tool-call"
-              label={`${t.via === 'mcp' ? 'MCP server' : onWeb(t) ? 'Web tool' : 'Page tool'}, call ${c.n}`}
+              label={`${t.via === 'mcp' ? 'MCP server' : onWeb(t) ? 'Web tool' : inLibrary(t) ? 'Local library' : 'Page tool'}, call ${c.n}`}
               name={t.name}
               note={`Asked for by LLM call ${c.from}. ${ranBy(t)} The output goes to the model with the next LLM call.`}
               stats={secs(t.ms)}

@@ -1,0 +1,213 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AccountStatus } from '../shared/account';
+import { send, type ResearchUsage, type ResponseMap } from '../shared/messages';
+import { AnalyticsSettings } from './AnalyticsSettings';
+
+type AccountResponse = ResponseMap['accountStatus'];
+type Mode = 'signIn' | 'create';
+
+const UNAVAILABLE = 'EasyDigest could not reach its account service. Try again.';
+
+export function Account({ onFinish }: { onFinish?: () => void }) {
+  const [account, setAccount] = useState<AccountStatus | null>(null);
+  const [mode, setMode] = useState<Mode>('signIn');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [usage, setUsage] = useState<ResearchUsage | null>(null);
+  const [usageRefresh, setUsageRefresh] = useState(0);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const submitting = useRef(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  async function run(action: () => Promise<AccountResponse>, confirmation = '') {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await action();
+      if (result.ok) {
+        setAccount(result.data);
+        if (result.data.user) {
+          setMode('signIn');
+          if (result.data.user.email) setEmail(result.data.user.email);
+        }
+        setPassword('');
+        setNotice(confirmation);
+      } else {
+        setError(result.error.message);
+      }
+    } catch {
+      setError(UNAVAILABLE);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  function selectMode(next: Mode) {
+    setMode(next);
+    setPassword('');
+    setError('');
+    setNotice('');
+  }
+
+  function resetPassword() {
+    if (!emailInput.current?.reportValidity()) return;
+    void run(
+      () => send({ type: 'accountReset', email: email.trim() }),
+      'If an account uses this email, a password reset link will arrive shortly.',
+    );
+  }
+
+  const user = account?.user;
+  const hasHostedResearch = !!__HOSTED_MCP_URL__ && !!user;
+  useEffect(() => {
+    if (!hasHostedResearch) {
+      setUsage(null);
+      setUsageLoading(false);
+      return;
+    }
+    let current = true;
+    setUsage(null);
+    setUsageLoading(true);
+    send({ type: 'researchUsage' }).then((result) => {
+      if (current && result.ok) setUsage(result.data);
+    }).catch(() => {}).finally(() => { if (current) setUsageLoading(false); });
+    return () => { current = false; };
+  }, [hasHostedResearch, user?.id, user?.emailVerified, usageRefresh]);
+
+  const refresh = () => run(() => send({ type: 'accountStatus' }));
+
+  return (
+    <section class="ed-settings ed-account" aria-labelledby="ed-account-title" aria-busy={busy}>
+      <h2 id="ed-account-title">EasyDigest account</h2>
+      {account?.configured && !user && (
+        <p class="ed-settings-sub">Sign in or create an account to use Ask and Debate. Digest works without an account.</p>
+      )}
+      {!!__HOSTED_MCP_URL__ && (
+        <>
+          <p class="ed-field-help">Ask and Debate share a daily web research allowance. Web research sends search queries and source URLs to EasyDigest and Exa.</p>
+          <p class="ed-field-help">Saved chats and debates stay in this Chrome profile. While you’re signed in, EasyDigest stores daily feature-use and research counts for your account.</p>
+        </>
+      )}
+      {!account && busy && <p class="ed-field-help" role="status">Checking sign-in…</p>}
+      {!account && !busy && <button class="ed-btn" onClick={refresh}>Try again</button>}
+      {account && !account.configured && <p class="ed-field-help">Sign-in is unavailable in this build.</p>}
+
+      {account?.configured && !user && (
+        <>
+          {account.googleAvailable && (
+            <div class="ed-field">
+              <button class="ed-btn" disabled={busy} onClick={() => run(() => send({ type: 'accountGoogle' }))}>
+                Sign in with Google
+              </button>
+            </div>
+          )}
+          <div class="ed-field">
+            <div class="ed-segment" role="group" aria-label="Email account action">
+              <button type="button" disabled={busy} aria-pressed={mode === 'signIn'} onClick={() => selectMode('signIn')}>Sign in</button>
+              <button type="button" disabled={busy} aria-pressed={mode === 'create'} onClick={() => selectMode('create')}>New account</button>
+            </div>
+          </div>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            void run(
+              () => send({ type: 'accountEmail', mode, email: email.trim(), password }),
+              mode === 'create' ? 'Account created.' : '',
+            );
+          }}>
+            <div class="ed-field">
+              <label for="ed-account-email">Email</label>
+              <input
+                ref={emailInput}
+                id="ed-account-email"
+                class="ed-input"
+                type="email"
+                autocomplete="username"
+                required
+                disabled={busy}
+                value={email}
+                onInput={(event) => setEmail(event.currentTarget.value)}
+              />
+            </div>
+            <div class="ed-field">
+              <label for="ed-account-password">Password</label>
+              <input
+                id="ed-account-password"
+                class="ed-input"
+                type="password"
+                autocomplete={mode === 'create' ? 'new-password' : 'current-password'}
+                required
+                disabled={busy}
+                value={password}
+                onInput={(event) => setPassword(event.currentTarget.value)}
+              />
+            </div>
+            <div class="ed-settings-actions">
+              <button class="ed-btn is-primary" type="submit" disabled={busy}>
+                {mode === 'create' ? 'Create account' : 'Sign in with email'}
+              </button>
+              {mode === 'signIn' && <button class="ed-btn" type="button" disabled={busy} onClick={resetPassword}>Reset password</button>}
+            </div>
+          </form>
+        </>
+      )}
+
+      {user && (
+        <>
+          <p class="ed-field-help">{user.email ? <>Signed in as <strong>{user.email}</strong>.</> : 'Signed in.'}</p>
+          {!user.emailVerified && <p class="ed-field-help">Verify your email address to confirm this account.</p>}
+          <div class="ed-settings-actions">
+            {!user.emailVerified && (
+              <>
+                <button class="ed-btn is-primary" disabled={busy} onClick={() => run(
+                  () => send({ type: 'accountVerify' }),
+                  'Check your inbox for a verification link.',
+                )}>Send verification email</button>
+                <button class="ed-btn" disabled={busy} onClick={refresh}>Refresh status</button>
+              </>
+            )}
+            <button class="ed-btn" disabled={busy} onClick={() => run(() => send({ type: 'accountSignOut' }))}>Sign out</button>
+          </div>
+        </>
+      )}
+
+      {hasHostedResearch && (
+        <div class="ed-field" aria-live="polite">
+          <strong>Web research allowance</strong>
+          {usage ? (
+            <>
+              <p class="ed-field-help">
+                {usage.searches.limit - usage.searches.used} of {usage.searches.limit} searches and{' '}
+                {usage.source_reads.limit - usage.source_reads.used} of {usage.source_reads.limit} source reads left for web research in Ask and Debate.
+              </p>
+              <p class="ed-field-help">Resets {new Date(usage.resets_at).toLocaleString([], { timeZoneName: 'short' })}.</p>
+              {!usage.available && <p class="ed-field-help">Web research is currently paused for this account.</p>}
+            </>
+          ) : <p class="ed-field-help">{usageLoading ? 'Checking allowance…' : 'Couldn’t check your allowance.'}</p>}
+          <button class="ed-btn" disabled={usageLoading} onClick={() => setUsageRefresh((n) => n + 1)}>Refresh allowance</button>
+        </div>
+      )}
+      {hasHostedResearch && <AnalyticsSettings key={user?.id} />}
+      {account && busy && <p class="ed-field-help" role="status">Working…</p>}
+      {notice && <p class="ed-saved" role="status">{notice}</p>}
+      {error && <p class="ed-field-help" role="alert">{error}</p>}
+      {onFinish && (
+        <div class="ed-settings-actions">
+          <button class="ed-btn" disabled={!!account && busy} onClick={onFinish}>
+            {user ? 'Continue to Settings' : 'Continue without signing in'}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

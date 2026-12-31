@@ -46,9 +46,9 @@ export async function runTopics(page: PageInput, settings: Settings, besides: st
   const report = newReport();
   const model = settings.askModel;
   const r = await callStructured<{ topics: Topic[] }>({
-    apiKey: apiKeyFor(settings, model),
+    apiKey: await apiKeyFor(settings, model),
     model,
-    effort: 'low',
+    effort: settings.effort,
     system: SYSTEM,
     user: `${pageBlock(page)}\n\nWhich questions does this page take a side on that people disagree about?${
       besides.length ? `\n\nThese were suggested already. Find different ones, also about smaller points of the page, not the same ideas in other words. Return none if there are no others:\n${JSON.stringify(besides)}` : ''

@@ -1,41 +1,50 @@
-// The debate inside an answer. The server draws it with Prefab; the panel shows that screen in a
-// sandboxed extension page (public/debate.html), so it works on every site and can't touch the page.
+// Show a debate inside the panel without giving the active website its contents.
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
 
+type DebateProps = { id: string | null; theme: 'light' | 'dark'; onShow?: (id: string | null) => void };
+
 /** `onShow`: a link in the screen to another debate, or null for all of them. */
-export function Debate({ id, theme, onShow }: { id: string | null; theme: 'light' | 'dark'; onShow?: (id: string | null) => void }) {
+export function Debate(props: DebateProps) {
+  return <DebateFrame key={`${props.id ?? 'all'}:${props.theme}`} {...props} />;
+}
+
+function DebateFrame({ id, theme, onShow }: DebateProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const [src, setSrc] = useState('');
   const [height, setHeight] = useState(0);
   const [error, setError] = useState('');
 
-  // Before the frame can load, so its first message is never missed.
   useLayoutEffect(() => {
-    let gone = false;
-    setHeight(0);
-    setError('');
-    const screen = send({ type: 'debateScreen', id, theme }).catch(() => null);
-    const failed = (message: string) => !gone && setError(message);
-    screen.then((r) => !r?.ok && failed(r?.error.message ?? 'EasyDigest was updated or reloaded. Refresh this page and try again.'));
-    async function onMessage(e: MessageEvent) {
-      const target = frame.current?.contentWindow;
-      if (!target || e.source !== target) return;
-      const m = e.data?.easydigest;
-      if (m?.ready) {
-        const r = await screen;
-        if (r?.ok && !gone) target.postMessage({ html: r.data }, '*');
+    let disposed = false;
+    const frameUrl = chrome.runtime.getURL('debate.html');
+    send({ type: 'debateFrameGrant' }).then((result) => {
+      if (disposed) return;
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
       }
-      // Hidden (another tab is open), it has no size: keep the last one.
-      if (m?.height > 0 && frame.current!.offsetWidth) setHeight(Math.min(m.height, 20_000));
-      if (m && 'show' in m) onShow?.(typeof m.show === 'string' ? m.show : null);
+      const fragment = new URLSearchParams({ grant: result.data.grant, id: id ?? '', theme });
+      setSrc(`${frameUrl}#${fragment}`);
+    }).catch(() => {
+      if (!disposed) setError('Couldn’t open the debate. Refresh the page and try again.');
+    });
+    return () => { disposed = true; };
+  }, [id, theme]);
+
+  useLayoutEffect(() => {
+    const origin = chrome.runtime.getURL('').replace(/\/$/, '');
+    function onMessage(event: MessageEvent) {
+      if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+      const message = event.data?.easydigest;
+      if (Number.isFinite(message?.height) && message.height > 0) setHeight(message.height);
+      const show = message?.show;
+      if (show === null || (typeof show === 'string' && /^D-\d{1,9}$/.test(show))) onShow?.(show);
     }
     window.addEventListener('message', onMessage);
-    return () => {
-      gone = true;
-      window.removeEventListener('message', onMessage);
-    };
-  }, [id, theme]);
+    return () => window.removeEventListener('message', onMessage);
+  }, [onShow]);
 
   return (
     <div class="ed-screen" data-testid="debate">
@@ -43,16 +52,14 @@ export function Debate({ id, theme, onShow }: { id: string | null; theme: 'light
         <p class="ed-screen-note" role="alert">{error}</p>
       ) : (
         <>
-          {!height && <p class="ed-screen-note">Opening the debate…</p>}
-          <iframe
-            key={theme}
+          {!height && <p class="ed-screen-note" role="status">Opening the debate…</p>}
+          {src && <iframe
             ref={frame}
-            title="Debate"
-            scrolling="no"
+            title="EasyDigest Debate"
             data-testid="debate-frame"
-            src={chrome.runtime.getURL('debate.html')}
-            style={{ height: `${height}px` }}
-          />
+            src={src}
+            style={{ height: `${Math.min(height, 20_000)}px` }}
+          />}
         </>
       )}
     </div>

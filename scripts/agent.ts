@@ -5,9 +5,7 @@
 //   npm run agent -- --models gpt-6-luna       # one model
 //   npm run agent -- --only 2                  # one example
 //
-// The debate examples need the MCP server; the Ask examples don't. Changes are approved or declined as each example says, so
-// give the server a library of its own first:
-//   EASYDIGEST_LIBRARY=/tmp/example-library.json npm run server
+// Run npm run server for Exa research. Debate examples use a scratch library in memory.
 //
 // It uses the extension's own agent loop, tools and harness (src/background/agent.ts).
 // Pages are read in Chromium with the extension's own extractor.
@@ -16,7 +14,9 @@ import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { runAgent } from '../src/background/agent';
-import { connect } from '../src/background/mcp';
+import { localDebateLibrary } from '../src/background/debateLibrary';
+import { researchClient } from '../src/background/mcp';
+import { cachedResearch } from '../src/background/research';
 import type { Msg } from '../src/background/llm/types';
 import { debateAfter } from '../src/ui/chat';
 import { debatePrompt } from '../src/ui/debatePrompt';
@@ -61,7 +61,7 @@ const EXAMPLES: Example[] = [
     question: 'Is this supported in all major browsers today?',
   },
   {
-    // What a click on a suggested question sends: the internet, the local file and the Prefab screen (create).
+    // What a click on a suggested question sends: web research, the local library and the Debate viewer (create).
     tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
@@ -205,19 +205,26 @@ async function main() {
   fs.mkdirSync('logs', { recursive: true });
   const tokens = JSON.parse(fs.readFileSync('server/data/tokens.json', 'utf8'));
 
+  // Reuse the Chrome library implementation without touching any saved user debates.
+  const library: Record<string, unknown> = {};
+  Object.assign(globalThis, { chrome: { storage: { local: {
+    async get(key: string) { return { [key]: structuredClone(library[key]) }; },
+    async set(values: Record<string, unknown>) { Object.assign(library, structuredClone(values)); },
+  } } } });
+
   for (const model of MODELS) {
     /** The debate that is open, as in the Debate tab. */
     let debate: DebateRef | undefined;
     const apiKey = envKey(isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY');
+    const research = cachedResearch(researchClient(tokens.read));
     for (const { n, ex } of examples) {
       const { page, links } = pages.get(ex.url)!;
-      const server = ex.tab === 'debate' ? await connect(ex.readOnly ? 'read' : 'full', tokens) : undefined;
-      if (server && 'problem' in server) throw new Error(server.problem);
       const ctx = {
         page,
         links,
-        exaKey: envKey('EXA_API_KEY'),
-        server,
+        library: ex.tab === 'debate' ? localDebateLibrary(ex.readOnly ? 'read' : 'full', research.readSource, model) : undefined,
+        webResearch: research.client,
+        useProviderThread: true,
         askFirst: !ex.readOnly,
         approve: async () => ex.approve === true,
       };

@@ -1,25 +1,12 @@
 <!doctype html>
-<!-- The debate screen inside the panel. This page is sandboxed: it draws the Prefab screen it is
-     given and can't use the extension or the page around it. See src/ui/Debate.tsx. -->
-<meta charset="utf-8" />
-<title>Debate</title>
-<script>
-  const tell = (message) => parent.postMessage({ easydigest: message }, '*');
-  addEventListener('message', (e) => {
-    if (e.source !== parent || typeof e.data?.html !== 'string') return;
-    document.open();
-    document.write(e.data.html);
-    document.close();
-    // The panel makes the frame as tall as the screen, so there is only one scrollbar.
-    new ResizeObserver(() => tell({ height: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
-    // Links between debates stay in the panel; other links open a tab.
-    addEventListener('click', (click) => {
-      const link = click.target.closest?.('a');
-      const url = link && URL.canParse(link.href) ? new URL(link.href) : null;
-      if (url?.hostname !== '127.0.0.1' || url.pathname !== '/debates') return;
-      click.preventDefault();
-      tell({ show: url.searchParams.get('id') });
-    });
-  });
-  tell({ ready: true });
-</script>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EasyDigest Debate</title>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script src="debate.js"></script>
+  </body>
+</html>

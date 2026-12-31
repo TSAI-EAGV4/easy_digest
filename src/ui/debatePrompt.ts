@@ -1,4 +1,4 @@
-/** What a click on a question sends: it uses the web, the library file and the Prefab screen. */
+/** What a click on a question sends: it uses web research, the local library and the Debate viewer. */
 export const debatePrompt = (question: string, sources: number) =>
   `Debate this question: "${question}" Find ${sources} other sources, including ones that disagree with this page. Save the debate to my library and show it to me.`;
 

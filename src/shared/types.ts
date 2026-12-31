@@ -157,10 +157,10 @@ export const isKnownModel = (model: string) => MODELS.some((m) => m.id === model
 
 export const DEFAULT_SETTINGS: Settings = {
   model: typeof __DEFAULT_MODEL__ === 'string' && __DEFAULT_MODEL__ ? __DEFAULT_MODEL__ : 'gpt-6-luna',
-  effort: 'low',
+  effort: 'medium',
   apiKeyOverride: '',
   theme: 'auto',
-  fastFirstView: true,
+  fastFirstView: false,
   priority: false,
   askModel: 'gpt-6-luna',
   library: 'full',
@@ -180,6 +180,7 @@ export type AskEffort = (typeof ASK_EFFORTS)[number]['id'];
 export const ASK_EFFORT: AskEffort = 'medium';
 
 export type ErrorCode =
+  | 'sign_in'
   | 'no_key'
   | 'bad_key'
   | 'bad_model'

@@ -1,5 +1,4 @@
-// The agent's tools for the page the user is reading, in both tabs. Ask also gets the web tools in
-// web.ts, Debate the MCP server's (mcp.ts). Each has a clear name, a described JSON schema for its
+// The agent's tools for the page the user is reading, in both tabs. Each has a clear name, a JSON schema for its
 // arguments, and returns JSON: {ok: true, data} or {ok: false, error, hint}, where the
 // hint tells the model how to fix its call.
 
@@ -12,7 +11,6 @@ export type ToolOutput = { ok: true; data: unknown } | { ok: false; error: strin
 export interface ToolContext {
   page: PageInput;
   links: PageLink[];
-  exaKey: string;
 }
 
 export interface Tool extends ToolSpec {

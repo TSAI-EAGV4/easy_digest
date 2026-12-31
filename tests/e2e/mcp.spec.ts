@@ -1,5 +1,5 @@
-// End-to-end: the Debate tab with the MCP server: suggested questions, web search, the library of
-// debates, the debate screen and approvals. Real models and a real server on a scratch library. SHOTS=<dir> saves screenshots.
+// End-to-end: the Debate tab, MCP research, browser-local library, bundled viewer and approvals.
+// These tests use real models and the development research server. SHOTS=<dir> saves screenshots.
 
 import { expect, test, type Page } from '@playwright/test';
 import { FIXTURES, launch, setSettings, toggle, toolsRun } from './helpers';
@@ -37,12 +37,12 @@ async function approveUntilAnswer(page: Page, answers = 1) {
   }
 }
 
-/** The Prefab screen inside the panel. */
+/** The bundled Debate viewer inside the panel. */
 const screenOf = (page: Page) => page.frameLocator('[data-testid="debate-frame"]');
 
 for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
   // Its own address, so that the two models don't share the article's one debate.
-  test(`one click on a question uses the web, the file and the Prefab screen (${model})`, async () => {
+  test(`one click on a question uses MCP research, Chrome storage and the bundled viewer (${model})`, async () => {
     const { context, sw, page, ask } = await openTab('debate', { askModel: model }, `article.html?${model}`);
     // The page's own questions are suggested; the model call that found them is behind the scenes.
     await expect(page.getByTestId('topic').first()).toBeVisible({ timeout: READY });
@@ -118,7 +118,7 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     console.log(model, used.join(', '));
 
     // From another page: listed under My debates, and opens with everything behind the scenes.
-    await debate.getByText('See all your debates').click();
+    await debate.getByRole('button', { name: 'All saved debates' }).click();
     await expect(page.getByTestId('saved-debate').filter({ hasText: question })).toContainText('This page');
     await page.goto(`${FIXTURES}/short.html`);
     await toggle(sw, page);
@@ -149,7 +149,7 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     await expect(page.getByTestId('approval')).toContainText('for good?', { timeout: READY });
     await approveUntilAnswer(page, 3);
     // The debate on screen is drawn again after the change.
-    await expect(page.getByTestId('debate').first()).toContainText('This debate was deleted');
+    await expect(debate.getByRole('alert')).toContainText('This debate was deleted');
     await page.getByTestId('all-debates').click();
     await expect(page.getByTestId('my-debates')).toBeVisible();
     await expect(page.getByTestId('saved-debate').filter({ hasText: question })).toHaveCount(0);
@@ -280,8 +280,8 @@ test('turned off: Debate says why and how to go on; Ask still searches the web w
   await tab.getByTestId('ask-send').click();
   await expect(tab.getByTestId('ask-answer')).toBeVisible({ timeout: READY });
   await tab.getByTestId('view-behind').click();
-  await expect(tab.getByTestId('tool-call').filter({ hasText: 'web_search' }).first()).toContainText('Web tool');
-  await expect(tab.getByTestId('inspector-sum')).not.toContainText('MCP server');
+  await expect(tab.getByTestId('tool-call').filter({ hasText: 'web_search' }).first()).toContainText('MCP server');
+  await expect(tab.getByTestId('inspector-sum')).toContainText('MCP server');
   await expect(tab.getByTestId('server-problem')).toHaveCount(0);
   await context.close();
 });

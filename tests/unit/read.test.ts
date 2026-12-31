@@ -33,7 +33,7 @@ describe('PDF', () => {
 
   it('gives Ask page numbers', async () => {
     const page = pdfToPage({ title: 'T', pageCount: 2, pages: [pageOne, pageTwo] }, at);
-    const ctx = { page, links: [], exaKey: '' };
+    const ctx = { page, links: [] };
     const r: any = await runTool('search_page', { query: 'oven crust', max_results: 1 }, ctx);
     expect(r.data.matches[0].where).toBe('p. 2');
   });

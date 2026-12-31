@@ -1,0 +1,269 @@
+"""Firestore adapter tests with an in-process transactional database double."""
+
+import asyncio
+import copy
+from datetime import datetime, timezone
+from threading import RLock
+
+import pytest
+from google.cloud import firestore
+
+import hosted_data
+from analytics import MeasurementProtocol
+from hosted_data import FirestoreServices
+from web import ResearchLimit
+
+BUDGET_DOC = ("easy_digest_research", "app_budget")
+
+
+class Snapshot:
+    def __init__(self, fields):
+        self.fields = fields
+
+    def to_dict(self):
+        return copy.deepcopy(self.fields)
+
+
+class Ref:
+    def __init__(self, db, path):
+        self.db = db
+        self.path = path
+
+    def document(self, name):
+        return Ref(self.db, (*self.path, name))
+
+    def collection(self, name):
+        return Ref(self.db, (*self.path, name))
+
+    def get(self, *, transaction, timeout):
+        assert transaction is None or transaction.data is not None
+        source = transaction.data if transaction else self.db.data
+        return Snapshot(source.get(self.path))
+
+class Transaction:
+    def __init__(self, db, read_only):
+        self.db = db
+        self.read_only = read_only
+        self.data = None
+
+    def set(self, ref, values, merge=False):
+        assert not self.read_only
+        before = self.data.get(ref.path, {}) if merge else {}
+        updates = {
+            key: before.get(key, 0) + value.value if isinstance(value, firestore.Increment) else value
+            for key, value in values.items()
+        }
+        self.data[ref.path] = {**before, **updates}
+
+    def update(self, ref, values):
+        assert not self.read_only
+        record = self.data[ref.path]
+        for key, value in values.items():
+            if value is firestore.DELETE_FIELD:
+                record.pop(key, None)
+            else:
+                record[key] = value
+
+
+class Database:
+    def __init__(self):
+        self.lock = RLock()
+        self.data = {}
+
+    def collection(self, name):
+        return Ref(self, (name,))
+
+    def transaction(self, read_only=False):
+        return Transaction(self, read_only)
+
+
+@pytest.fixture
+def setup(monkeypatch):
+    db = Database()
+    clock = [datetime(2027, 1, 31, 12, tzinfo=timezone.utc)]
+
+    def transactional(call):
+        def run(transaction):
+            with db.lock:
+                transaction.data = copy.deepcopy(db.data)
+                result = call(transaction)
+                if not transaction.read_only:
+                    db.data = transaction.data
+                return result
+        return run
+
+    monkeypatch.setattr(hosted_data.firestore, "transactional", transactional)
+    monkeypatch.setattr(hosted_data, "_utc_now", lambda: clock[0])
+    return db, FirestoreServices(db), clock
+
+
+def test_daily_quota_resets_and_keeps_only_daily_aggregates(setup):
+    db, services, clock = setup
+
+    async def check():
+        initial = await services.usage("member", True)
+        assert initial == {
+            "searches": {"used": 0, "limit": 10}, "source_reads": {"used": 0, "limit": 30},
+            "resets_at": "2027-02-01T00:00:00Z", "available": True,
+        }
+        assert not db.data
+        attempts = await asyncio.gather(
+            *(services.reserve("member", "search") for _ in range(12)),
+            return_exceptions=True,
+        )
+        assert attempts.count(None) == 10
+        assert all(isinstance(r, ResearchLimit) and "daily limit" in str(r) for r in attempts if r is not None)
+        for _ in range(30):
+            await services.reserve("member", "read")
+        with pytest.raises(ResearchLimit, match="30 source-page reads"):
+            await services.reserve("member", "read")
+        assert (await services.usage("member", True))["source_reads"]["used"] == 30
+        assert (await services.usage("other", True))["searches"]["used"] == 0
+        assert db.data[BUDGET_DOC] == {"month_utc": "2027-01", "reserved_usd_mills": 100}
+
+        clock[0] = datetime(2027, 2, 1, 0, tzinfo=timezone.utc)
+        assert (await services.usage("member", True))["source_reads"]["used"] == 0
+        await services.reserve("member", "read")
+        assert db.data[("easy_digest_users", "member")] == {
+            "plan": "free", "usage_day_utc": "2027-02-01", "searches_used": 0, "source_reads_used": 1,
+        }
+        assert db.data[BUDGET_DOC] == {"month_utc": "2027-02", "reserved_usd_mills": 1}
+        days = ("easy_digest_users", "member", "usage_days")
+        assert db.data[(*days, "2027-01-31")] == {
+            "panel_opens": 0, "digest_uses": 0, "ask_uses": 0, "debate_uses": 0,
+            "searches": 10, "source_reads": 30, "expires_at": datetime(2027, 5, 1, tzinfo=timezone.utc),
+        }
+        assert db.data[(*days, "2027-02-01")]["source_reads"] == 1
+
+    asyncio.run(check())
+
+
+def test_monthly_budget_reserves_once_across_accounts(setup):
+    db, services, _ = setup
+    db.data[BUDGET_DOC] = {"month_utc": "2027-01", "reserved_usd_mills": 9_993}
+
+    async def check():
+        attempts = await asyncio.gather(
+            services.reserve("first", "search"),
+            services.reserve("second", "search"),
+            return_exceptions=True,
+        )
+        assert attempts.count(None) == 1
+        assert all(isinstance(r, ResearchLimit) and "monthly web research budget" in str(r) for r in attempts if r is not None)
+        assert db.data[BUDGET_DOC]["reserved_usd_mills"] == 10_000
+        assert not (await services.usage("third", True))["available"]
+        assert ("easy_digest_users", "third") not in db.data
+        assert sum(record["searches"] for path, record in db.data.items() if len(path) == 4) == 1
+
+    asyncio.run(check())
+
+
+def test_feature_counts_are_daily_isolated_and_concurrent(setup):
+    db, services, clock = setup
+    days = ("easy_digest_users", "new-member", "usage_days")
+    existing = ("easy_digest_users", "existing-member")
+    db.data[existing] = {"plan": "existing-plan", "example_preference": True}
+
+    async def record():
+        updates = await asyncio.gather(
+            services.record_usage("new-member", "panel_open"),
+            services.record_usage("new-member", "digest"),
+            services.record_usage("new-member", "ask"),
+            services.record_usage("new-member", "ask"),
+            services.record_usage("new-member", "debate"),
+            services.record_usage("existing-member", "digest"),
+        )
+        assert updates == [True] * len(updates)
+        assert BUDGET_DOC not in db.data
+        assert db.data[("easy_digest_users", "new-member")] == {"plan": "free"}
+        assert db.data[existing] == {"plan": "existing-plan", "example_preference": True}
+        assert db.data[(*days, "2027-01-31")] == {
+            "panel_opens": 1, "digest_uses": 1, "ask_uses": 2, "debate_uses": 1, "searches": 0,
+            "source_reads": 0, "expires_at": datetime(2027, 5, 1, tzinfo=timezone.utc),
+        }
+        assert db.data[(*existing, "usage_days", "2027-01-31")]["ask_uses"] == 0
+
+        clock[0] = datetime(2027, 2, 1, 0, tzinfo=timezone.utc)
+        await services.reserve("new-member", "search")
+        await services.record_usage("new-member", "ask")
+        assert db.data[(*days, "2027-01-31")]["ask_uses"] == 2
+        assert db.data[(*days, "2027-02-01")]["ask_uses"] == 1
+        assert db.data[(*days, "2027-02-01")]["searches"] == 1
+
+    asyncio.run(record())
+
+
+def test_telemetry_cap_does_not_change_research_limits(setup, monkeypatch):
+    db, services, _ = setup
+    monkeypatch.setattr(hosted_data, "DAILY_FEATURE_COUNT_MAX", 2)
+
+    async def record():
+        updates = await asyncio.gather(*(services.record_usage("member", "digest") for _ in range(5)))
+        assert updates.count(True) == 2
+        assert updates.count(False) == 3
+        assert await services.record_usage("member", "ask")
+        await services.reserve("member", "search")
+        stored = db.data[("easy_digest_users", "member", "usage_days", "2027-01-31")]
+        assert stored["digest_uses"] == 2 and stored["ask_uses"] == 1 and stored["searches"] == 1
+
+    asyncio.run(record())
+
+
+def test_analytics_consent_is_account_scoped_and_resets_the_random_identifier(setup, monkeypatch):
+    db, services, _ = setup
+    services.analytics = MeasurementProtocol("G-EXAMPLE1", "mock-secret")
+    member = ("easy_digest_users", "member")
+    db.data[member] = {"plan": "existing-plan", "example_preference": True}
+    sent = []
+
+    async def send(identifier, kind):
+        if identifier:
+            assert db.data[(*member, "usage_days", "2027-01-31")]["ask_uses"] >= 1
+            sent.append((identifier, kind))
+
+    monkeypatch.setattr(services.analytics, "send", send)
+    generated = iter(("1234.5678", "8765.4321"))
+    monkeypatch.setattr(hosted_data, "new_client_id", lambda: next(generated))
+
+    async def check():
+        assert await services.analytics_status("member") == {"enabled": False, "available": True}
+        await services.record_usage("member", "ask")
+        await services.reserve("member", "search")
+        assert not sent
+
+        assert await services.set_analytics("member", True) == {"enabled": True, "available": True}
+        first_id = db.data[member]["analytics_client_id"]
+        assert first_id == "1234.5678"
+        assert await services.set_analytics("member", True) == {"enabled": True, "available": True}
+        assert db.data[member]["analytics_client_id"] == first_id
+        assert await services.analytics_status("other") == {"enabled": False, "available": True}
+        await services.record_usage("member", "ask")
+        await services.reserve("member", "read")
+        assert sent == [(first_id, "ask"), (first_id, "read")]
+
+        assert await services.set_analytics("member", False) == {"enabled": False, "available": True}
+        assert "analytics_client_id" not in db.data[member]
+        await services.record_usage("member", "ask")
+        await services.reserve("member", "search")
+        assert len(sent) == 2
+        assert db.data[member]["plan"] == "existing-plan" and db.data[member]["example_preference"] is True
+        await services.set_analytics("member", True)
+        assert db.data[member]["analytics_client_id"] != first_id
+
+    asyncio.run(check())
+
+
+def test_analytics_unavailable_preserves_opt_out(setup):
+    db, services, _ = setup
+
+    async def check():
+        absent = {"enabled": False, "available": False}
+        assert await services.set_analytics("member", True) == absent
+        assert not db.data
+        member = ("easy_digest_users", "member")
+        db.data[member] = {"plan": "free", "analytics_client_id": "1.2"}
+        assert await services.analytics_status("member") == {"enabled": True, "available": False}
+        assert await services.set_analytics("member", False) == absent
+        assert db.data[member] == {"plan": "free"}
+
+    asyncio.run(check())

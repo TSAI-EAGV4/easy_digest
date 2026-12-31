@@ -1,7 +1,6 @@
-// A hand-written sample digest. Used by unit tests and by the UI preview
-// (open options.html#preview) to check layout and zoom without calling OpenAI.
+// Hand-written digest for tests of zoom levels and response validation.
 
-import type { DeepCache, Digest } from './types';
+import type { DeepCache, Digest } from '../../src/shared/types';
 
 export const SAMPLE_DIGEST: Digest = {
   title: 'Why Deep Work Matters in a Distracted World',

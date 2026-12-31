@@ -20,8 +20,6 @@ await build({
     __OPENAI_API_KEY__: '""',
     __DEFAULT_MODEL__: '"gpt-6-luna"',
     __ANTHROPIC_API_KEY__: '""',
-    __EXA_API_KEY__: '""',
-    __MCP_TOKENS__: '{"full":"","read":""}',
     __TEST_BUILD__: 'false',
     __MCP_PORT__: process.env.EASYDIGEST_PORT || '8765',
   },

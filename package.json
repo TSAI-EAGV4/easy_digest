@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:store": "node scripts/build.mjs --store",
     "build:test": "node scripts/build.mjs --test",
     "watch": "node scripts/build.mjs --watch",
     "icons": "node scripts/make-icons.mjs",
@@ -14,13 +15,14 @@
     "test:e2e": "npm run build:test && playwright test",
     "baseline": "node scripts/baseline.mjs",
     "agent": "node scripts/baseline.mjs agent",
-    "server:setup": "python3 -m venv server/.venv && server/.venv/bin/pip install -r server/requirements.txt",
+    "server:setup": "python3 -m venv server/.venv && server/.venv/bin/pip install -r server/requirements.txt pytest==9.2.0",
     "server": "server/.venv/bin/python server/main.py",
     "server:test": "server/.venv/bin/python -m pytest -q -p no:cacheprovider server"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@mozilla/readability": "^0.6.0",
+    "firebase": "^13.5.1",
     "pdfjs-dist": "^6.5.438",
     "preact": "^11.3.0"
   },

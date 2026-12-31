@@ -48,8 +48,8 @@ export function classify(status: number, code: string, message: string, model: s
 }
 
 export function missingKey(model: string): Fail {
-  const name = isClaude(model) ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY';
-  return fail('no_key', `Paste a key in settings, or set ${name} in .env and rebuild the extension.`);
+  const provider = isClaude(model) ? 'Anthropic' : 'OpenAI';
+  return fail('no_key', `Add your ${provider} API key in EasyDigest Settings.`);
 }
 
 /** Both APIs start to reply within a few seconds, even when the model thinks for long. */

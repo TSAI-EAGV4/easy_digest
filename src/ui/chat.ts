@@ -144,6 +144,11 @@ export class Chat {
     if (!this.state.turns.length) this.set({ ...this.state, model }, false);
   }
 
+  closeRuns() {
+    for (const run of this.runs.values()) run.stop();
+    this.runs.clear();
+  }
+
   /** The Stop button. The question stays, marked as stopped. */
   cancel() {
     this.runs.get(this.state.id)?.stop();

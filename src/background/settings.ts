@@ -1,12 +1,31 @@
 // Settings stored in chrome.storage.local (SPEC §7).
 
 import { DEFAULT_SETTINGS, isClaude, isKnownModel, type Settings } from '../shared/types';
+import { readModelKey, saveModelKey } from './modelKeyVault';
 
 const KEY = 'settings';
 
 type Stored = Partial<Settings> & { envModel?: string };
+let migration: Promise<void> | undefined;
+
+function migratePlaintextKey() {
+  if (__TEST_BUILD__) return Promise.resolve();
+  migration ??= (async () => {
+    const stored = (await chrome.storage.local.get(KEY))[KEY] as Stored | undefined;
+    if (!stored || !('apiKeyOverride' in stored)) return;
+    const { apiKeyOverride, ...settings } = stored;
+    const provider = isClaude(stored.model ?? DEFAULT_SETTINGS.model) ? 'anthropic' : 'openai';
+    if (apiKeyOverride?.trim() && !(await readModelKey(provider))) await saveModelKey(provider, apiKeyOverride.trim());
+    await chrome.storage.local.set({ [KEY]: settings });
+  })().catch((error) => {
+    migration = undefined;
+    throw error;
+  });
+  return migration;
+}
 
 export async function getSettings(): Promise<Settings> {
+  await migratePlaintextKey();
   const stored = { ...((await chrome.storage.local.get(KEY))[KEY] as Stored | undefined) };
   // A model picked in settings wins, until EASYDIGEST_MODEL in .env changes.
   if (stored.envModel !== __DEFAULT_MODEL__) delete stored.model;
@@ -19,7 +38,9 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export async function saveSettings(s: Settings): Promise<void> {
-  await chrome.storage.local.set({ [KEY]: { ...s, envModel: __DEFAULT_MODEL__ } });
+  await migratePlaintextKey();
+  const { apiKeyOverride, ...settings } = s;
+  await chrome.storage.local.set({ [KEY]: { ...settings, ...(__TEST_BUILD__ ? { apiKeyOverride } : {}), envModel: __DEFAULT_MODEL__ } });
 }
 
 /** The key built in from .env for this model's provider. */
@@ -31,7 +52,8 @@ export function envKeyFor(model: string): string {
  * The key for a model: a key pasted in settings belongs to the digest model's provider
  * and wins over the one built in from .env for that provider.
  */
-export function apiKeyFor(s: Settings, model = s.model): string {
+export async function apiKeyFor(s: Settings, model = s.model): Promise<string> {
   const override = s.apiKeyOverride.trim();
-  return (override && isClaude(model) === isClaude(s.model) ? override : '') || envKeyFor(model);
+  if (override && isClaude(model) === isClaude(s.model)) return override;
+  return (await readModelKey(isClaude(model) ? 'anthropic' : 'openai')) || envKeyFor(model);
 }

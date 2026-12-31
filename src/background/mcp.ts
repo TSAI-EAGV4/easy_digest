@@ -1,31 +1,31 @@
 // A small MCP client (protocol version 2026-07-28) for EasyDigest's own server in server/.
 // Every request is one HTTP POST with a JSON-RPC message and a token; there is no session.
 
-import type { LibraryAccess, Result } from '../shared/types';
+import type { AnalyticsPreference, AnalyticsRequest } from '../shared/messages';
+import type { Result } from '../shared/types';
 import { fail } from './llm/harness';
 import type { ToolSpec } from './llm/types';
-import type { ToolOutput } from './tools';
+import { bad, type ToolOutput } from './tools';
 
 export const MCP_URL = `http://127.0.0.1:${__MCP_PORT__}/mcp`;
-/** For this client only: the model never sees it. */
-const PREVIEW = 'preview_change';
-const VERSION = '2026-07-28';
-const LIST_MS = 5_000;
-/** Longer than the server's own limit for a web request. */
-const CALL_MS = 60_000;
 
-export interface ServerTool extends ToolSpec {
-  /** The server says it changes nothing. Any other tool needs the user's approval. */
+export interface HostedConnection {
+  url: string;
+  token: () => Promise<string>;
+}
+
+export type UsageKind = 'panel_open' | 'digest' | 'ask' | 'debate';
+const VERSION = '2026-07-28';
+const CONTROL_MS = 18_000;
+const RESEARCH_MS = 60_000;
+
+export interface AgentTool extends ToolSpec {
   readOnly: boolean;
 }
 
-export interface Server {
-  tools: ServerTool[];
+export interface ResearchClient {
+  tools: AgentTool[];
   call(name: string, args: unknown): Promise<ToolOutput>;
-  /** Checks a change completely without making it. The data is `{before}`: the debate as it is now. */
-  preview(name: string, args: unknown): Promise<ToolOutput>;
-  /** The Prefab screen of one debate, or of all of them, as an HTML page. */
-  screen(id: string | null, theme: 'light' | 'dark'): Promise<Result<string>>;
 }
 
 /** Not connected: why, and what the user can do about it. */
@@ -35,7 +35,8 @@ export interface NoServer {
 
 const NOT_RUNNING = 'The EasyDigest server is not running. Start it with "npm run server" in the EasyDigest folder, then ask again.';
 const BAD_TOKEN = 'The EasyDigest server does not accept this extension\'s token. Run "npm run build", reload the extension on chrome://extensions, then ask again.';
-const TURNED_OFF = 'The EasyDigest server is turned off in the settings (Library access).';
+const HOSTED_UNAVAILABLE = 'EasyDigest research is temporarily unavailable. Try again in a moment.';
+const HOSTED_SIGN_IN = 'Sign in again to connect to EasyDigest research.';
 
 class HttpError extends Error {
   constructor(readonly status: number) {
@@ -45,24 +46,30 @@ class HttpError extends Error {
 
 let lastId = 0;
 
-/** One JSON-RPC request. Throws if there is no usable reply. */
-async function rpc(token: string, method: string, params: Record<string, unknown>, timeoutMs: number): Promise<{ result?: any; error?: { message: string } }> {
-  const res = await fetch(MCP_URL, {
+type RpcResponse = {
+  result?: { content?: { type: string; text?: string }[]; isError?: boolean; structuredContent?: unknown };
+  error?: { message: string };
+};
+
+async function rpc(connection: HostedConnection, name: string, args: unknown, timeoutMs: number): Promise<RpcResponse> {
+  const token = await connection.token().catch(() => { throw new HttpError(401); });
+  const result = await fetch(connection.url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
       authorization: `Bearer ${token}`,
       'mcp-protocol-version': VERSION,
-      'mcp-method': method,
-      ...(params.name ? { 'mcp-name': encodeURIComponent(String(params.name)) } : {}),
+      'mcp-method': 'tools/call',
+      'mcp-name': name,
     },
     body: JSON.stringify({
       jsonrpc: '2.0',
       id: ++lastId,
-      method,
+      method: 'tools/call',
       params: {
-        ...params,
+        name,
+        arguments: args,
         _meta: {
           'io.modelcontextprotocol/protocolVersion': VERSION,
           'io.modelcontextprotocol/clientInfo': { name: 'easydigest', version: '1.0.0' },
@@ -70,67 +77,113 @@ async function rpc(token: string, method: string, params: Record<string, unknown
         },
       },
     }),
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) throw new HttpError(res.status);
-  return res.json();
+  if (!result.ok) throw new HttpError(result.status);
+  return result.json();
 }
 
-/** Asks the server for its tools. Never throws: without a server, Ask still works on the page. */
-export async function connect(access: LibraryAccess, tokens: { full: string; read: string }): Promise<Server | NoServer> {
-  if (access === 'off') return { problem: TURNED_OFF };
-  const token = tokens[access];
-  let tools: ServerTool[];
-  try {
-    const { result } = await rpc(token, 'tools/list', {}, LIST_MS);
-    tools = result.tools.map((t: any) => ({
-      name: t.name,
-      description: t.description ?? '',
-      schema: t.inputSchema,
-      strict: Object.keys(t.inputSchema.properties ?? {}).every((p) => t.inputSchema.required?.includes(p)),
-      readOnly: t.annotations?.readOnlyHint === true,
-    }));
-  } catch (e) {
-    return { problem: e instanceof HttpError && e.status === 401 ? BAD_TOKEN : NOT_RUNNING };
-  }
+const RESEARCH_TOOLS: AgentTool[] = [
+  {
+    name: 'web_search',
+    description: 'Search the web for current information and other sources. Returns titles, URLs, dates and extracts.',
+    schema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 2, maxLength: 400 },
+        num_results: { type: 'integer', minimum: 1, maximum: 8, description: 'Use three to five normally.' },
+      },
+      required: ['query', 'num_results'],
+      additionalProperties: false,
+    },
+    strict: true,
+    readOnly: true,
+  },
+  {
+    name: 'read_url',
+    description: 'Read the main text at a public HTTP or HTTPS source URL.',
+    schema: {
+      type: 'object',
+      properties: { url: { type: 'string', maxLength: 2000 } },
+      required: ['url'],
+      additionalProperties: false,
+    },
+    strict: true,
+    readOnly: true,
+  },
+];
+
+/** The extension can send only research arguments to its MCP server. */
+export function researchClient(localToken: string, hosted?: HostedConnection): ResearchClient {
+  const connection = hosted ?? { url: MCP_URL, token: async () => localToken };
+  const badToken = hosted ? HOSTED_SIGN_IN : BAD_TOKEN;
+  const notRunning = hosted ? HOSTED_UNAVAILABLE : NOT_RUNNING;
   return {
-    tools: tools.filter((t) => t.name !== PREVIEW),
-    call: async (name, args) => (await call(token, tools.find((t) => t.name === name)!, args)).out,
-    preview: async (tool, args) => (await call(token, { name: PREVIEW, description: '', schema: {}, readOnly: true }, { tool, arguments: args })).out,
-    screen: async (id, theme) => {
-      // Asking again each time keeps old chats working: the page's address changes when the server restarts.
-      const { out, page } = await call(token, { name: 'show_debate', description: '', schema: {}, readOnly: true }, id ? { debate_id: id } : {});
-      if (!out.ok) return fail('server', id && out.error.includes('no debate') ? 'This debate was deleted.' : out.error);
-      try {
-        if (!page) return fail('server', 'The EasyDigest server sent no screen.');
-        const res = await fetch(`${page}&theme=${theme}`, { signal: AbortSignal.timeout(CALL_MS) });
-        if (res.ok) return { ok: true, data: await res.text() };
-      } catch {
-        // same advice
+    tools: RESEARCH_TOOLS,
+    async call(name, raw) {
+      const args = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+      let payload: { query: string; num_results: number } | { url: string } | Record<string, never>;
+      if (name === 'web_search' && typeof args.query === 'string' && args.query.trim().length >= 2 && args.query.length <= 400) {
+        const n = typeof args.num_results === 'number' && Number.isInteger(args.num_results) ? args.num_results : 4;
+        payload = { query: args.query.trim(), num_results: Math.min(8, Math.max(1, n)) };
+      } else if (name === 'read_url' && typeof args.url === 'string' && args.url.length <= 2000 && URL.canParse(args.url)) {
+        const url = new URL(args.url);
+        if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) {
+          return { ok: false, error: 'Use a public web address.', hint: 'Choose a public source from web search.' };
+        }
+        url.hash = '';
+        payload = { url: url.href };
+      } else if (hosted && name === 'research_usage') {
+        payload = {};
+      } else {
+        return { ok: false, error: 'This research request is unavailable or has invalid arguments.', hint: 'Use only the listed web tools with their required arguments.' };
       }
-      return fail('server', NOT_RUNNING);
+      return callTool(connection, name, payload, RESEARCH_MS, notRunning, badToken);
     },
   };
 }
 
-async function call(token: string, tool: ServerTool, args: unknown): Promise<{ out: ToolOutput; /** The address of the Prefab screen. */ page?: string }> {
-  const bad = (error: string, hint: string) => ({ out: { ok: false as const, error, hint } });
-  let reply;
+/** Counts one use without sending page, chat, or model data. No automatic retry. */
+export async function recordHostedUsage(connection: HostedConnection, kind: UsageKind): Promise<void> {
+  await rpc(connection, 'record_usage', { kind }, CONTROL_MS);
+}
+
+export async function hostedAnalyticsPreference(
+  connection: HostedConnection,
+  preference: AnalyticsRequest,
+): Promise<Result<AnalyticsPreference>> {
+  const writing = preference.type === 'setAnalytics';
+  const name = writing ? 'set_analytics' : 'analytics_status';
+  const args = writing ? { enabled: preference.enabled } : {};
+  const unavailable = 'Google Analytics preferences are temporarily unavailable. Try again in a moment.';
+  const out = await callTool(connection, name, args, CONTROL_MS, unavailable, HOSTED_SIGN_IN);
+  if (!out.ok || !out.data || typeof out.data !== 'object') return fail('server', unavailable);
+  const data = out.data as Record<string, unknown>;
+  if (typeof data.enabled !== 'boolean' || typeof data.available !== 'boolean') return fail('server', unavailable);
+  return { ok: true, data: { enabled: data.enabled, available: data.available } };
+}
+
+async function callTool(
+  connection: HostedConnection,
+  name: string,
+  args: unknown,
+  timeoutMs: number,
+  unavailable: string,
+  badToken: string,
+): Promise<ToolOutput> {
+  let reply: RpcResponse;
   try {
-    reply = await rpc(token, 'tools/call', { name: tool.name, arguments: args }, CALL_MS);
-  } catch (e) {
-    if (e instanceof HttpError && e.status === 401) return bad(BAD_TOKEN, 'Do not try again. Tell the user.');
-    // A change may have been made before the connection broke, so it is never simply repeated.
-    return tool.readOnly
-      ? bad('The EasyDigest server is not answering.', 'Answer with what you have, and tell the user to start it with "npm run server".')
-      : bad('The EasyDigest server did not confirm the change, so it may or may not have been made.', 'Do not repeat it. Check with list_debates, or tell the user to check.');
+    reply = await rpc(connection, name, args, timeoutMs);
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 401) return bad(badToken, 'Tell the user before trying again.');
+    return bad(unavailable, 'Answer with what you have and explain that web research did not respond.');
   }
   const { result, error } = reply;
-  if (!result) return bad(error?.message ?? 'The server sent no result.', 'Try a different call, or answer with what you have.');
-  const text = (result.content ?? []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n');
-  if (result.isError) return bad(text || `${tool.name} failed.`, 'Follow the advice in the error.');
-  const page = result._meta?.['easydigest/open'];
-  return { out: { ok: true, data: parse(text) }, ...(isOwnPage(page) ? { page } : {}) };
+  if (!result) return bad(error?.message ?? 'The server sent no result.', 'Try another available tool or answer with what you have.');
+  const text = (result.content ?? []).filter((item) => item.type === 'text' && item.text).map((item) => item.text).join('\n');
+  if (result.isError) return bad(text || `${name} failed.`, 'Follow the advice in the error.');
+  return { ok: true, data: text ? parse(text) : result.structuredContent };
 }
 
 function parse(text: string): unknown {
@@ -139,9 +192,4 @@ function parse(text: string): unknown {
   } catch {
     return text;
   }
-}
-
-/** Only the server's own pages are ever shown. */
-function isOwnPage(url: unknown): url is string {
-  return typeof url === 'string' && URL.canParse(url) && new URL(url).origin === new URL(MCP_URL).origin;
 }

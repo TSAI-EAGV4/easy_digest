@@ -478,73 +478,16 @@ scanned and locked files). YouTube depends on the live site, so it is in `script
 
 ## 19. Debates and the MCP server (assignment 4)
 
-**What.** An article gives one point of view; a debate sets it against other sources. It has its own tab with its own chat and
-Behind the scenes. A click on a suggested question sends one visible prompt that uses the web, the library file and the Prefab
-screen. `server/` is a FastMCP server with the web tools, the library (CRUD on one JSON file) and the screen. Debate connects
-to it at the start of every question, so its tools always match what is running. Digest and Ask never use it: `runAgent` ignores
-a server for Ask, and Ask searches the web with its own two tools.
+Digest works with a model key. The Store build also requires a Firebase account for Ask and Debate. The two tabs use the same agent loop and turn to MCP for web searches and public source reads.
 
-**Two agents.** `runAgent` takes a `kind`. Ask and Debate have their own instructions, and Ask has no library tools: it
-points to the Debate tab. Debate is told which debate is open and whether it is about the open page. A question that can't be
-debated is answered with a pointer to Ask, and nothing is saved.
+### Reading content and approvals
 
-**Suggested questions.** `src/background/topics.ts`: one structured call per page and model at low reasoning, cached with the
-digests: up to five yes-or-no questions the page takes a side on, its answer and why. The call is shown behind the scenes.
-**New debate** asks again with every earlier question listed, so it gets others; if there are none, the earlier ones stay.
+The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. The worker performs Debate changes locally, validates source quotes against the fetched text, previews writes, and waits for the user's approval. Library access can be Full, Read only, or Off. The bundled viewer reads saved debates through the worker and renders source links and quotes in the panel.
 
-**In the background.** Opening another chat doesn't stop a running question (`Chat.others` in `src/ui/chat.ts`, for Ask and
-Debate). Each run writes to its own chat, several can run at once, and a bar above the chat says whether one is working, needs
-approval or is ready. Reloading the page still stops them.
+In Chrome, choose **Import a local Debate library** in Options to bring in a JSON library from the original development version.
 
-**A refused change.** When the server answers "Permission denied", the Debate view shows it above the answer with a button to the
-settings. Once Library access is Full, the button sends the change again, which still needs approval.
+### The research service
 
-**Settings** cover the open tab; closing them brings it back at the same place.
+The same Python MCP entry point runs locally with a loopback token or on Cloud Run with Firebase authentication. Ask and Debate call `web_search` and `read_url`. Exa credentials stay in the service. The hosted mode additionally stores account-level allowances, daily totals, the app's Exa budget, and optional Analytics consent in Firestore. Debate drafts and saved records stay outside this service.
 
-**Saved debates.** The start of the tab lists every debate in the library, from all pages. Opening one brings back the chat that
-made it if that is still kept (same id and question), otherwise just the debate.
-
-**A debate.** A yes-or-no question; the article's side, view and 1-5 arguments; 1-8 sources, each with a name, a side, a view and
-replies to arguments (`agrees`, `partly`, `disagrees`, a reason and a quote); and three short texts: common ground, still
-disputed, left out. One debate per question of an article. IDs (`D-1`) are never reused.
-The prompt and the field descriptions ask for everyday words and one sentence of at most 20-25 words per text.
-
-**Sources.** Every source and every reply has a link to its page. A reply's link has a text fragment (`#:~:text=`) with its quote,
-so the browser can scroll to it; PDFs open at the start.
-
-**Quotes.** `read_url` remembers the text of a page. Before a debate is saved or a source added, every quote must be in its
-page's text; only case, punctuation, spacing and markup may differ. A page not read before is read first.
-
-**Protocol.** Streamable HTTP on `127.0.0.1:8765/mcp`, protocol `2026-07-28` (stateless: `tools/list`, then
-`tools/call`). The client is `src/background/mcp.ts`, written without a library. `python server/main.py --stdio`
-serves the same tools to other MCP hosts.
-
-**Access.** Two random tokens in `server/data/tokens.json` (owner-only, git-ignored): `full` and `read`. The build puts
-them in the background worker; the Library access setting picks one. The server lets only `full` change anything and
-answers a read-only caller with an explanation. Requests with a website's `Origin` get 403; extensions are allowed.
-
-**Approval.** A server tool runs without asking only if it says `readOnlyHint: true`. For any other the loop first calls
-`preview_change`, a read-only tool that runs the change with writing turned off. If that fails, the model gets the error and
-the user isn't asked. Otherwise the loop emits an `approval` step (with the current debate for update and delete) and waits for
-`decide` on the `ask` port. The worker is kept awake while it waits. Declining returns an error result to the model; Stop
-aborts the loop, so nothing is sent.
-
-**Schemas.** Tools without optional fields are sent as strict to both providers, so `save_debate` calls always have the right
-shape. Making every tool strict is too much for Claude ("compiled grammar is too large").
-
-**Results.** A failed read says the server isn't answering. A failed change says it may or may not have been made, and
-tells the model to look before repeating it. `show_debate` returns the Prefab view to MCP hosts, and in `_meta` the
-address of the same page; the extension reads only addresses of its own server.
-
-**The screen in the panel.** `server/screen.py` draws it, one column at 350 px and two from 560 px. On top a bar with one block per
-source (yes, it depends, no); after the answers a grid of sources by points, with a Prefab `Tooltip` holding each reason. A grid
-and not a donut: with 3-5 sources a donut only repeats the bar. The fill colors stay apart for color-blind readers and every box has a sign. The worker fetches the page
-(`debateScreen`) and `src/ui/Debate.tsx` hands it to `public/debate.html`, a sandboxed extension page in a frame. The web page
-never sees the server's address or key, and a strict site policy can't block it (checked on GitHub, on `frame-src 'none'` and on
-`require-corp`). The frame reports its height, so there is one scrollbar, and links between debates stay inside. The screen is
-fetched when it first appears and after every approved change. Behind the scenes only hides it, so it is there at once when
-the user comes back, and each view keeps its scroll position.
-
-**Tests.** `server/test_contract.py` (49, no model), `tests/unit/mcp.test.ts` (client, approvals, Stop) and
-`tests/e2e/mcp.spec.ts` (both models: a suggested question, the source buttons, opening a debate from another page, declining, deleting, hidden instructions on a page; and read-only,
-waiting 40 s with the panel closed, Stop, off). They use port 8766, so a server in use isn't touched.
+Cloud and release configuration are described in [the Store checklist](docs/chrome-web-store.md). The original benchmark runs and model traces are listed in [the README](README.md#example-runs-and-logs).

@@ -63,17 +63,16 @@ test('ask about selected text: popover, reasoning steps, answer, follow-up, new 
   expect(await calls.count()).toBeGreaterThan(1);
   const request = calls.nth(1).getByTestId('call-request');
   await request.locator('button').first().click();
-  // The second request holds only the tool result; OpenAI kept the rest, which can be opened too.
+  // The request replays history and tool results from Chrome.
   const entries = request.getByTestId('entry');
-  await expect(entries.first()).toContainText('Tool result');
-  await expect(request.getByTestId('kept')).toContainText('kept by OpenAI');
-  await request.getByTestId('kept').locator('button').first().click();
   await expect(entries.first()).toContainText('selected_text');
+  await expect(request.getByTestId('kept')).toHaveCount(0);
 
   // Exact JSON: a tree that starts with only its top-level keys showing.
   await request.getByTestId('raw-json').click();
   const json = request.getByTestId('json');
-  await expect(json).toContainText('"previous_response_id"');
+  await expect(json).toContainText('"store"');
+  await expect(json).not.toContainText('"previous_response_id"');
   const allTools = json.getByRole('button', { name: /"tools"/ });
   await expect(allTools).toHaveAttribute('aria-expanded', 'false');
   await expect(allTools).toContainText('6 items');
