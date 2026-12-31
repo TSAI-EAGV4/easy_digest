@@ -18,6 +18,8 @@ const namespace = (account?: string) => account ? `account:${encodeURIComponent(
 const indexKey = (account?: string) => namespace(account) + INDEX;
 const bodyKey = (account: string | undefined, id: string) => namespace(account) + BODY + id;
 const tabKey = (tabId: number, url: string, account?: string) => `${TAB}${tabId}:${namespace(account)}${normalizeUrl(url)}`;
+const deletedDebateKey = (account: string | undefined, id: string) => `${namespace(account)}deletedDebate:${id}`;
+const deletedAskKey = (account: string | undefined, id: string) => `${namespace(account)}deletedAsk:${id}`;
 
 // One at a time: tabs share the index.
 let chain: Promise<unknown> = Promise.resolve();
@@ -30,6 +32,10 @@ function locked<T>(fn: () => Promise<T>): Promise<T> {
 const local = async <T>(key: string) => (await chrome.storage.local.get(key))[key] as T | undefined;
 const shownAt = async (key: string) => ((await chrome.storage.session.get(key))[key] as Shown | undefined) ?? { view: 'digest' };
 const index = async (account?: string) => (await local<ChatInfo[]>(indexKey(account))) ?? [];
+const isDeletedAsk = async (account: string | undefined, id: string) => {
+  const key = deletedAskKey(account, id);
+  return (await chrome.storage.session.get(key))[key] === true;
+};
 
 export const loadPage = (tabId: number, url: string, account?: string): Promise<SavedPage> =>
   locked(async () => {
@@ -46,6 +52,11 @@ export const saveView = (tabId: number, url: string, view: SavedPage['view'], ac
 
 export const saveChat = (tabId: number, url: string, chat: AskState, shown = true, account?: string): Promise<void> =>
   locked(async () => {
+    if (chat.kind === 'ask' && await isDeletedAsk(account, chat.id)) return;
+    if (chat.debate) {
+      const key = deletedDebateKey(account, chat.debate.id);
+      if ((await chrome.storage.session.get(key))[key]) return;
+    }
     const begun = chat.turns.length > 0;
     if (shown) {
       const key = tabKey(tabId, url, account);
@@ -73,6 +84,35 @@ export const saveChat = (tabId: number, url: string, chat: AskState, shown = tru
 export const listChats = (kind: ChatKind, account?: string): Promise<ChatInfo[]> => locked(async () => (await index(account)).filter((c) => c.kind === kind));
 
 export const openChat = (id: string, account?: string): Promise<AskState | null> => locked(async () => (await local<AskState>(bodyKey(account, id))) ?? null);
+
+export const deleteAskChat = (id: string, account?: string): Promise<boolean> =>
+  locked(async () => {
+    const all = await index(account);
+    if (!all.some((c) => c.id === id && c.kind === 'ask')) return false;
+    // Other open tabs can still hold this chat. Ignore their queued saves until the browser restarts.
+    const deletedKey = deletedAskKey(account, id);
+    await chrome.storage.session.set({ [deletedKey]: true });
+    const key = bodyKey(account, id);
+    try {
+      await chrome.storage.local.set({ [key]: null, [indexKey(account)]: all.filter((c) => c.id !== id) });
+    } catch (error) {
+      await chrome.storage.session.remove(deletedKey).catch(() => {});
+      throw error;
+    }
+    await chrome.storage.local.remove(key).catch(() => {});
+    return true;
+  });
+
+export const deleteDebateChats = (debateId: string, account?: string): Promise<void> =>
+  locked(async () => {
+    await chrome.storage.session.set({ [deletedDebateKey(account, debateId)]: true });
+    const all = await index(account);
+    const remaining = all.filter((chat) => chat.kind !== 'debate' || chat.debate?.id !== debateId);
+    if (remaining.length === all.length) return;
+    const deleted = all.filter((chat) => !remaining.includes(chat)).map(({ id }) => bodyKey(account, id));
+    await chrome.storage.local.set({ [indexKey(account)]: remaining, ...Object.fromEntries(deleted.map((key) => [key, null])) });
+    await chrome.storage.local.remove(deleted);
+  });
 
 export const clearChats = (account?: string): Promise<number> =>
   locked(async () => {

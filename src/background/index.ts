@@ -5,6 +5,7 @@ import {
   ASK_PORT,
   DIGEST_PORT,
   type AnalyticsRequest,
+  type ContentMessage,
   type AskPortIn,
   type AskPortOut,
   type DigestPortIn,
@@ -14,11 +15,11 @@ import {
   type ResponseMap,
 } from '../shared/messages';
 import type { DebateViewData } from '../shared/debateView';
-import type { AppError, Digest, PageInput, SavedDebate, Settings } from '../shared/types';
+import type { AppError, Digest, SavedDebate, Settings } from '../shared/types';
 import { isAccountRequest, type AccountRequest } from '../shared/account';
 import { isModelKeyRequest, type ModelKeyRequest } from '../shared/modelKeys';
 import { canUseAccountFeatures, handleAccount, hostedTokenProvider, sessionAccountId } from './account';
-import { clearCache, getCached, getTopics, putDeep, putDigest, putLevels, putTopics } from './cache';
+import { cacheKey, clearCache, deleteSavedDigest, getCached, getLatestDigestForUrl, getSavedDigest, getTopics, listSavedDigests, putDeep, putDigest, putLevels, putTopics } from './cache';
 import {
   mergeOverviewLevels,
   mergePointDetails,
@@ -29,7 +30,7 @@ import {
   runPointDetails,
 } from './digest';
 import { runAgent, type AgentContext } from './agent';
-import { clearChats, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
+import { clearChats, deleteAskChat, deleteDebateChats, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
 import { createMenu, onMenuClick } from './menu';
 import { fail, missingKey, stats } from './llm/harness';
 import { localDebateLibrary } from './debateLibrary';
@@ -99,47 +100,40 @@ async function connectResearch(): Promise<ResearchClient | NoServer> {
     : { problem: 'Web research is unavailable in this build.' };
 }
 
+async function notifyPanels(message: ContentMessage) {
+  const tabs = await chrome.tabs.query({});
+  await Promise.allSettled(tabs.flatMap(({ id }) => id === undefined ? [] : [chrome.tabs.sendMessage(id, message)]));
+}
+
 async function closeSignedOutPanels() {
   frameGrants.clear();
-  const tabs = await chrome.tabs.query({});
-  await Promise.allSettled(tabs.flatMap(({ id }) => id === undefined ? [] : [chrome.tabs.sendMessage(id, { type: 'signedOut' })]));
+  await notifyPanels({ type: 'signedOut' });
 }
 
 // ---------- Digest stream (port) ----------
-
-/** Fill in levels -3..-1 and +1 after the first view is on screen, and cache them. */
-async function fillLevels(page: PageInput, digest: Digest, settings: Settings, post: (m: DigestPortOut) => void) {
-  const r = await runLevels(page, digest, settings);
-  if (r.ok) {
-    await putLevels(page, settings.model, r.data);
-    post({ type: 'levels', digest: r.data, done: true });
-  } else {
-    post({ type: 'levelsError', error: r.error });
-  }
-}
 
 async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boolean) {
   const report = await usageReporter();
   const { page, force } = msg;
   const settings = await getSettings();
-  if (__FIREBASE_WEB_CONFIG__ && !(await apiKeyFor(settings))) {
-    post({ type: 'error', error: missingKey(settings.model).error });
-    return;
-  }
-
   if (!force) {
-    const hit = await getCached(page, settings.model);
+    const exact = await getCached(page, settings.model);
+    const hit = exact ? { key: cacheKey(page, settings.model), entry: exact } : await getLatestDigestForUrl(page.url);
     if (hit) {
+      const { key, entry } = hit;
       const shown = post({
         type: 'core',
-        data: { digest: hit.digest, deep: hit.deep, cached: true, model: hit.model, levelsReady: hit.levelsReady ?? true },
+        data: { digest: entry.digest, deep: entry.deep, cached: true, model: entry.model, levelsReady: entry.levelsReady ?? true, cacheKey: key },
       });
       if (shown) report?.('digest');
-      if (hit.levelsReady === false) await fillLevels(page, hit.digest, settings, post);
       return;
     }
   }
 
+  if (__FIREBASE_WEB_CONFIG__ && !(await apiKeyFor(settings))) {
+    post({ type: 'error', error: missingKey(settings.model).error });
+    return;
+  }
   // Levels -3, -2 and the -1 overview need only the page, so they are written at
   // the same time as the first view; each point's gist / detail follows it.
   const overview = runOverviewLevels(page, settings);
@@ -151,7 +145,7 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
   await putDigest(page, settings.model, core.data, false);
   const shown = post({
     type: 'core',
-    data: { digest: core.data, deep: {}, cached: false, model: settings.model, levelsReady: false },
+    data: { digest: core.data, deep: {}, cached: false, model: settings.model, levelsReady: false, cacheKey: cacheKey(page, settings.model) },
   });
   if (shown) report?.('digest');
   let current = core.data;
@@ -164,13 +158,9 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
       if (typeof merge === 'function') post({ type: 'levels', digest: current, done: false });
       return;
     }
-    if (failed) {
-      post({ type: 'levels', digest: current, done: false });
-      post({ type: 'levelsError', error: failed });
-    } else {
-      await putLevels(page, settings.model, current);
-      post({ type: 'levels', digest: current, done: true });
-    }
+    await putLevels(page, settings.model, current, !failed);
+    post({ type: 'levels', digest: current, done: !failed });
+    if (failed) post({ type: 'levelsError', error: failed });
   };
   await Promise.all([
     overview.then((r) => settle(r.ok ? (d) => mergeOverviewLevels(d, r.data) : r.error)),
@@ -232,7 +222,7 @@ function answerOnPort(port: chrome.runtime.Port) {
         signal: stopped.signal,
       };
       const r = await runAgent(
-        { kind: msg.kind, debate: msg.debate, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey, history: msg.history },
+        { kind: msg.kind, debate: msg.debate, newDebateQuestion: msg.newDebateQuestion, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey, history: msg.history },
         ctx,
         (step) => post({ type: 'step', step }),
       );
@@ -303,6 +293,20 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       return { ok: true };
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
+    case 'listSavedDigests':
+      return listSavedDigests();
+    case 'openSavedDigest': {
+      const entry = await getSavedDigest(msg.key);
+      return entry ? { digest: entry.digest, deep: entry.deep, model: entry.model, levelsReady: entry.levelsReady ?? true } : null;
+    }
+    case 'findSavedDigest': {
+      const match = await getLatestDigestForUrl(msg.url);
+      if (!match) return null;
+      const { key, entry } = match;
+      return { digest: entry.digest, deep: entry.deep, model: entry.model, levelsReady: entry.levelsReady ?? true, cacheKey: key };
+    }
+    case 'deleteSavedDigest':
+      return { removed: await deleteSavedDigest(msg.key) };
     case 'openAccountSettings':
       if (tab?.id == null) return fail('unknown', 'Open account settings from a browser tab.');
       // Keep the browser user gesture from the content script's button click.
@@ -333,6 +337,13 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       const account = await sessionAccountId();
       return account === null ? null : openChat(msg.id, account);
     }
+    case 'deleteAskChat': {
+      const account = await sessionAccountId();
+      if (account === null) return signInRequired();
+      const removed = await deleteAskChat(msg.id, account);
+      if (removed) await notifyPanels({ type: 'askChatDeleted', id: msg.id }).catch(() => {});
+      return { ok: true, removed };
+    }
     case 'clearChats': {
       const account = await sessionAccountId();
       return { ok: true, removed: account === null ? 0 : await clearChats(account) };
@@ -356,6 +367,15 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       const library = localDebateLibrary(undefined, account);
       const out = await library.call('list_debates', { limit: 200 });
       return out.ok ? { ok: true, data: (out.data as { debates: SavedDebate[] }).debates } : fail('server', out.error);
+    }
+    case 'deleteDebate': {
+      const account = await sessionAccountId();
+      if (account === null) return signInRequired();
+      const out = await localDebateLibrary(undefined, account).call('delete_debate', { debate_id: msg.id });
+      if (!out.ok && !out.error.startsWith('There is no debate ')) return fail('server', out.error);
+      await deleteDebateChats(msg.id, account);
+      await notifyPanels({ type: 'debateDeleted', id: msg.id }).catch(() => {});
+      return { ok: true, data: { id: msg.id } };
     }
     case 'readLocalPdf': {
       // Only the file open in the tab that asks, never a path from the message.

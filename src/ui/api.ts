@@ -34,6 +34,7 @@ export interface AskRequest {
   kind: ChatKind;
   /** The saved debate that is open. */
   debate?: DebateRef;
+  newDebateQuestion?: string;
   question: string;
   selected: string;
   page: PageInput;

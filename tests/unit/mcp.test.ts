@@ -8,6 +8,8 @@ const answer = { title: 'Done', sections: [{ heading: 'A', body: 'B' }], sources
 const LIBRARY_TOOLS = [
   { name: 'list_debates', description: 'List', schema: { type: 'object', properties: {} }, readOnly: true },
   { name: 'get_debate', description: 'Get', schema: { type: 'object', properties: {} }, readOnly: true },
+  { name: 'save_debate', description: 'Save', schema: { type: 'object', properties: {} }, readOnly: false },
+  { name: 'update_debate', description: 'Edit', schema: { type: 'object', properties: {} }, readOnly: false },
   { name: 'delete_debate', description: 'Delete', schema: { type: 'object', properties: {} }, readOnly: false },
 ];
 const rpcReply = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
@@ -94,7 +96,7 @@ describe('extension research client', () => {
 
 describe('approval', () => {
   /** Runs the agent; the model makes these calls, one per turn. */
-  async function run(calls: Array<[string, unknown]>, { kind = 'debate', debate, ...over }: Partial<AgentContext> & { kind?: 'ask' | 'debate'; debate?: DebateRef } = {}) {
+  async function run(calls: Array<[string, unknown]>, { kind = 'debate', debate, newDebateQuestion, ...over }: Partial<AgentContext> & { kind?: 'ask' | 'debate'; debate?: DebateRef; newDebateQuestion?: string } = {}) {
     const ran: string[] = [];
     const library: NonNullable<AgentContext['library']> = {
       tools: LIBRARY_TOOLS,
@@ -119,19 +121,46 @@ describe('approval', () => {
     }));
     const steps: AskStep[] = [];
     const ctx: AgentContext = { page, links: [], library, approve: vi.fn(async () => true), ...over };
-    const r = await runAgent({ kind, debate, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
+    const r = await runAgent({ kind, debate, newDebateQuestion, question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx, (s) => steps.push(s));
     const tool = (name: string) => steps.find((s) => s.type === 'tool' && s.name === name) as any;
     return { r, ran, steps, ctx, bodies, tool };
   }
 
-  it('runs reading tools at once and asks before a change, showing what it is about', async () => {
-    const { r, ran, steps, ctx, tool } = await run([['list_debates', {}], ['delete_debate', { debate_id: 'D-1' }]]);
+  it('runs reading tools at once and asks before editing or deleting a saved debate', async () => {
+    const { r, ran, steps, ctx, tool } = await run([
+      ['list_debates', {}], ['update_debate', { debate_id: 'D-1' }], ['delete_debate', { debate_id: 'D-1' }],
+    ]);
     expect(r.ok).toBe(true);
-    expect(ctx.approve).toHaveBeenCalledTimes(1);
-    expect(steps.find((s) => s.type === 'approval')).toMatchObject({ name: 'delete_debate', before: { question: 'Old question' } });
-    expect(ran).toEqual(['list_debates', 'preview', 'delete_debate']);
+    expect(ctx.approve).toHaveBeenCalledTimes(2);
+    expect(steps.filter((s) => s.type === 'approval')).toMatchObject([
+      { name: 'update_debate', before: { question: 'Old question' } },
+      { name: 'delete_debate', before: { question: 'Old question' } },
+    ]);
+    expect(ran).toEqual(['list_debates', 'preview', 'update_debate', 'preview', 'delete_debate']);
     expect(tool('delete_debate')).toMatchObject({ approved: true, via: 'extension', result: { ok: true } });
     expect(tool('list_debates')).not.toHaveProperty('approved');
+  });
+
+  it('saves new debates directly through the local library', async () => {
+    const question = 'Should founders stay hands-on?';
+    const { r, ran, steps, ctx, tool } = await run([['save_debate', { question, page_url: page.url }]], { newDebateQuestion: question });
+    expect(r.ok).toBe(true);
+    expect(ctx.approve).not.toHaveBeenCalled();
+    expect(steps.some((s) => s.type === 'approval')).toBe(false);
+    expect(ran).toEqual(['save_debate']);
+    expect(tool('save_debate')).toMatchObject({ via: 'extension', result: { ok: true } });
+  });
+
+  it('only saves the new debate explicitly started on the current page', async () => {
+    const question = 'Should founders stay hands-on?';
+    const draft = { question, page_url: page.url };
+    const unrequested = await run([['save_debate', draft]]);
+    expect(unrequested.ran).toEqual([]);
+    const mismatched = await run([
+      ['save_debate', { ...draft, question: 'A different question' }],
+      ['save_debate', { ...draft, page_url: 'https://elsewhere.example' }],
+    ], { newDebateQuestion: question });
+    expect(mismatched.ran).toEqual([]);
   });
 
   it('a declined change never reaches the library, and the model is told', async () => {

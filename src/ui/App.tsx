@@ -8,6 +8,10 @@ import {
   type DeepCache,
   type DeepLevel,
   type Digest,
+  type DigestResponse,
+  type HistoryTab,
+  type SavedDigest,
+  type SavedDigestData,
   type Level,
   type PageInput,
   type PageLink,
@@ -34,6 +38,7 @@ import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefre
 import { Point } from './Point';
 import { canScroll } from './scroll';
 import { Settings } from './Settings';
+import { SavedDigests } from './SavedDigests';
 import { levelLabel, ZoomControl } from './Zoom';
 
 /** What the overlay needs from the page it is shown on. */
@@ -57,7 +62,7 @@ export interface PageHost {
 }
 
 /** idle = opened on Ask; the digest starts when its tab is first shown. */
-type Status = 'idle' | 'loading' | 'streaming' | 'ready' | 'error' | 'short' | 'empty';
+type Status = 'idle' | 'loading' | 'streaming' | 'ready' | 'error' | 'short' | 'empty' | 'deleted';
 type LevelsStatus = 'pending' | 'ready' | 'error';
 /** What a zoom gesture would change right now: a point id, the whole article, or nothing. */
 type Target = string | 'article' | null;
@@ -79,6 +84,7 @@ interface Loaded {
   digest: Digest;
   model: string;
   cached: boolean;
+  cacheKey?: string;
 }
 
 export interface AppProps {
@@ -93,16 +99,18 @@ export interface AppProps {
   initialSelection?: string;
   /** Receives later selections while the overlay is open. */
   registerAsk?: (fn: (text: string) => void) => void;
+  initialHistory?: HistoryTab;
+  registerHistory?: (fn: (tab: HistoryTab) => void) => void;
 }
 
 export function resolveTheme(choice: ThemeChoice, pageTheme: 'light' | 'dark'): 'light' | 'dark' {
   return choice === 'auto' ? pageTheme : choice;
 }
 
-export function App({ api, host, chats, hostEl, onClose, registerClose, initialSelection = '', registerAsk }: AppProps) {
+export function App({ api, host, chats, hostEl, onClose, registerClose, initialSelection = '', registerAsk, initialHistory, registerHistory }: AppProps) {
   // Reopen where the user left: on Ask or Debate if something is open there.
-  const openOn = initialSelection ? 'ask' : chats.view !== 'digest' && !chats[chats.view].empty ? chats.view : 'digest';
-  const [status, setStatus] = useState<Status>(openOn === 'digest' ? 'loading' : 'idle');
+  const openOn = initialHistory ?? (initialSelection ? 'ask' : chats.view !== 'digest' && !chats[chats.view].empty ? chats.view : 'digest');
+  const [status, setStatus] = useState<Status>(openOn === 'digest' && !initialHistory ? 'loading' : 'idle');
   const [stage, setStage] = useState(0);
   const [page, setPage] = useState<PageInput | null>(null);
   const [partial, setPartial] = useState<Digest | null>(null);
@@ -115,6 +123,11 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const [pending, setPending] = useState<Record<string, true>>({});
   const [deepErrors, setDeepErrors] = useState<Record<string, AppError>>({});
   const [error, setError] = useState<AppError | null>(null);
+  const [digestHistory, setDigestHistory] = useState(initialHistory === 'digest');
+  const [savedDigest, setSavedDigest] = useState<{ item: SavedDigest; data: SavedDigestData } | null>(null);
+  const [savedLevel, setSavedLevel] = useState<Level>(0);
+  const [historyRequest, setHistoryRequest] = useState({ tab: initialHistory, count: initialHistory ? 1 : 0 });
+  const savedLoad = useRef(0);
   const [tab, setTab] = useState<'digest' | ChatKind>(openOn);
   /** Settings cover the open tab; closing them brings it back as it was. */
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -187,6 +200,63 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     }
   }
 
+  function openHistory(next: HistoryTab) {
+    setView(next);
+    setPeek(false);
+    setPopover(null);
+    setHistoryRequest((previous) => ({ tab: next, count: previous.count + 1 }));
+    if (next === 'digest') {
+      savedLoad.current++;
+      setSavedDigest(null);
+      setDigestHistory(true);
+      if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    }
+  }
+
+  async function openSavedDigest(item: SavedDigest) {
+    const id = ++savedLoad.current;
+    const entry = await send({ type: 'openSavedDigest', key: item.key }).catch(() => null);
+    if (id !== savedLoad.current) return;
+    if (!entry) return showToast('This digest is no longer available.');
+    setSavedDigest({ item, data: entry });
+    setSavedLevel(0);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }
+
+  function showCurrentDigest() {
+    savedLoad.current++;
+    setSavedDigest(null);
+    setDigestHistory(false);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }
+
+  function deletedSavedDigest(key: string) {
+    if (data?.cacheKey !== key) return;
+    runId.current++;
+    stopStream.current();
+    setData(null);
+    setPartial(null);
+    setStatus('deleted');
+  }
+
+  function showDigest(r: DigestResponse) {
+    setData({ digest: r.digest, model: r.model, cached: r.cached, cacheKey: r.cacheKey });
+    setPartial(null);
+    setDeep(r.deep ?? {});
+    setLevels(r.levelsReady ? 'ready' : r.cached ? 'error' : 'pending');
+    setLevelsError(r.cached && !r.levelsReady ? { code: 'unknown', message: 'This level was not saved.' } : undefined);
+    setGlobalLevel(0);
+    setPointLevels({});
+    setPending({});
+    setDeepErrors({});
+    setStatus('ready');
+    requestAnimationFrame(() => {
+      const f: Record<string, boolean> = {};
+      for (const pt of r.digest.points) f[pt.id] = host.canLocate(pt.source_quote);
+      setFound(f);
+    });
+  }
+
   async function run(force: boolean, allowShort = false) {
     const id = ++runId.current;
     stopStream.current();
@@ -197,8 +267,12 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     setStage(0);
     const p = await loadPage(id);
     if (!p) return;
-    if (p.wordCount === 0) return setStatus('empty');
-    if (p.wordCount < MIN_WORDS && !allowShort) return setStatus('short');
+    if (p.wordCount === 0 || (p.wordCount < MIN_WORDS && !allowShort)) {
+      const saved = !force && await send({ type: 'findSavedDigest', url: p.url }).catch(() => null);
+      if (id !== runId.current) return;
+      if (saved) return showDigest({ ...saved, cached: true });
+      return setStatus(p.wordCount === 0 ? 'empty' : 'short');
+    }
 
     const live = () => id === runId.current;
     stopStream.current = api.digest(p, force, {
@@ -209,22 +283,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
       },
       onCore(r) {
         if (!live()) return;
-        setData({ digest: r.digest, model: r.model, cached: r.cached });
-        setPartial(null);
-        setDeep(r.deep ?? {});
-        setLevels(r.levelsReady ? 'ready' : 'pending');
-        setLevelsError(undefined);
-        setGlobalLevel(0);
-        setPointLevels({});
-        setPending({});
-        setDeepErrors({});
-        setStatus('ready');
-        // Which points can jump to their source? Checked after paint.
-        setTimeout(() => {
-          const f: Record<string, boolean> = {};
-          for (const pt of r.digest.points) f[pt.id] = host.canLocate(pt.source_quote);
-          setFound(f);
-        }, 0);
+        showDigest(r);
       },
       onLevels(d, done) {
         if (!live()) return;
@@ -261,6 +320,17 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   }
 
   useEffect(() => {
+    const removed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local') return;
+      const wasRemoved = (key: string) => changes[key]?.oldValue && !changes[key]?.newValue;
+      if (data?.cacheKey && wasRemoved(data.cacheKey)) deletedSavedDigest(data.cacheKey);
+      if (savedDigest && wasRemoved(savedDigest.item.key)) setSavedDigest(null);
+    };
+    chrome.storage?.onChanged.addListener(removed);
+    return () => chrome.storage?.onChanged.removeListener(removed);
+  }, [data?.cacheKey, savedDigest]);
+
+  useEffect(() => {
     const stops = [chats.ask.subscribe(setAskState), chats.debate.subscribe(setDebateState)];
     return () => stops.forEach((stop) => stop());
   }, []);
@@ -290,12 +360,13 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
 
   // Opened on another tab: the digest waits until its tab is shown.
   useEffect(() => {
-    if (status === 'idle' && view === 'digest') run(false);
-  }, [status, view]);
+    if (status === 'idle' && view === 'digest' && !digestHistory) run(false);
+  }, [status, view, digestHistory]);
 
   useEffect(() => {
-    if (openOn !== 'digest') loadPage(++runId.current);
+    if (openOn !== 'digest' || initialHistory) loadPage(++runId.current);
     else run(false);
+    registerHistory?.(openHistory);
     registerAsk?.((text) => {
       setSelection(text);
       setPopover(null);
@@ -356,7 +427,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   }
 
   useEffect(() => {
-    if (status !== 'ready' || !data) return;
+    if (status !== 'ready' || !data || digestHistory || view !== 'digest') return;
     const missing = missingDeep(data.digest, global, pointLevels, deep).filter(
       (m) => !pending[`${m.level}:${m.id}`] && !deepErrors[`${m.level}:${m.id}`],
     );
@@ -364,7 +435,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
       const ids = missing.filter((m) => m.level === level).map((m) => m.id);
       if (ids.length) requestDeep(level, ids);
     }
-  }, [status, data, global, pointLevels, deep, pending, deepErrors]);
+  }, [status, data, global, pointLevels, deep, pending, deepErrors, digestHistory, view]);
 
   // ---------- Zoom ----------
 
@@ -483,8 +554,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   }
 
   // Latest state for the native listeners below (registered once).
-  const latest = useRef({ closing, global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover });
-  latest.current = { closing, global, status, view, peek, zoomPoint, setGlobal, close, unpeek, target, popover };
+  const latest = useRef({ closing, global, status, view, digestHistory, peek, zoomPoint, setGlobal, close, unpeek, target, popover });
+  latest.current = { closing, global, status, view, digestHistory, peek, zoomPoint, setGlobal, close, unpeek, target, popover };
 
   useEffect(() => registerClose(() => latest.current.close()), []);
 
@@ -507,7 +578,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
       }
 
       e.preventDefault(); // stop the browser's own page zoom
-      if (L.view !== 'digest' || L.status !== 'ready') return;
+      if (L.view !== 'digest' || L.digestHistory || L.status !== 'ready') return;
 
       const now = performance.now();
       const gap = now - s.last;
@@ -573,7 +644,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
         else L.close();
         return;
       }
-      if (L.peek || L.view !== 'digest' || L.status !== 'ready') return;
+      if (L.peek || L.view !== 'digest' || L.digestHistory || L.status !== 'ready') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.composedPath()[0] as HTMLElement | undefined;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
@@ -683,6 +754,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     page,
     links: () => host.links(),
     visible: view === kind && !peek,
+    historyRequest: historyRequest.tab === kind ? historyRequest.count : undefined,
     onModelChange: (model) => changeAskModel(kind, model),
     theme,
     wide: widthBefore !== null,
@@ -692,9 +764,9 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
 
   const zoomedCount = Object.keys(pointLevels).length;
   const shown = data?.digest ?? partial;
-  const title = shown?.title || page?.title || document.title || 'This page';
+  const title = view === 'digest' && digestHistory ? savedDigest?.item.title || 'Previous Digests' : shown?.title || page?.title || document.title || 'This page';
   const kbd = host.isMac ? '⌘' : 'Ctrl';
-  const ready = status === 'ready' && view === 'digest' && !!data;
+  const ready = status === 'ready' && view === 'digest' && !digestHistory && !!data;
   const targetIndex =
     data && target && target !== 'article' ? data.digest.points.findIndex((p) => p.id === target) : -1;
 
@@ -772,7 +844,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               ))}
             </div>
             <span class="ed-spacer" />
-            {tab === 'digest' && (
+            {tab === 'digest' && !digestHistory && (
               <>
                 <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
                 <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
@@ -796,7 +868,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           <h1 class="ed-title" title={title}>
             {title}
           </h1>
-          <div class="ed-meta" hidden={tab !== 'digest'}>
+          <div class="ed-meta" hidden={tab !== 'digest' || digestHistory}>
             {page?.siteName && <span>{page.siteName}</span>}
             {page?.source && !page.source.problem && (
               <>
@@ -825,13 +897,24 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           </div>
         </header>
 
+        {view === 'digest' && (
+          <div class="ed-history-bar">
+            <button class="ed-btn is-small" data-testid="digest-previous" aria-expanded={digestHistory}
+              onClick={() => digestHistory ? showCurrentDigest() : openHistory('digest')}>
+              {digestHistory ? 'Current page' : 'Previous Digests'}
+            </button>
+            {savedDigest && digestHistory && (
+              <button class="ed-btn is-small" data-testid="back-to-digest-history" onClick={() => openHistory('digest')}>Back to Previous Digests</button>
+            )}
+          </div>
+        )}
         <div
           class="ed-body"
           ref={bodyRef}
           data-testid="body"
           onPointerMove={ready ? onPointerMove : undefined}
           onPointerLeave={() => setTarget(null)}
-          onMouseUp={view === 'digest' && (status === 'ready' || status === 'streaming') ? onSelectText : undefined}
+          onMouseUp={view === 'digest' && !digestHistory && (status === 'ready' || status === 'streaming') ? onSelectText : undefined}
           onScroll={popover ? () => setPopover(null) : undefined}
           hidden={inChat}
         >
@@ -845,6 +928,19 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                   setThemePreview(null);
                 }}
               />
+            </div>
+          ) : digestHistory ? (
+            <div class="ed-content">
+              {savedDigest ? (
+                <SavedDigestBody key={savedDigest.item.key} entry={savedDigest} level={savedLevel} onLevel={setSavedLevel} />
+              ) : (
+                <SavedDigests onOpen={openSavedDigest} />
+              )}
+            </div>
+          ) : status === 'deleted' ? (
+            <div class="ed-content">
+              <Notice icon={<IconLeaf />} title="Digest removed" text="You can generate a new summary for this page."
+                actions={<button class="ed-btn is-primary" onClick={() => run(false, true)}>Digest this page</button>} />
             </div>
           ) : status === 'loading' ? (
             <div class="ed-content">
@@ -1048,6 +1144,42 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
         </button>
       )}
     </div>
+  );
+}
+
+function SavedDigestBody({ entry, level, onLevel }: {
+  entry: { item: SavedDigest; data: SavedDigestData };
+  level: Level;
+  onLevel: (level: Level) => void;
+}) {
+  const { item, data: { digest, deep } } = entry;
+  const savedLevels: Level[] = [];
+  if (digest.takeaway) savedLevels.push(-3);
+  if (digest.three_bullets.length) savedLevels.push(-2);
+  if (digest.overview_short) savedLevels.push(-1);
+  savedLevels.push(0);
+  if (digest.points.some((point) => point.detail)) savedLevels.push(1);
+  if (digest.points.length && !missingDeep(digest, 2, {}, deep).length) savedLevels.push(2);
+  if (digest.points.length && !missingDeep(digest, 3, {}, deep).length) savedLevels.push(3);
+  const noop = () => {};
+  return (
+    <article class="ed-article" data-testid="saved-digest-body">
+      <p class="ed-elsewhere">
+        {/^(https?:|file:)/i.test(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer">Open source page</a>}
+        <span> · {item.model}</span>
+      </p>
+      {savedLevels.length > 1 && (
+        <label class="ed-history-level">
+          Reading level{' '}
+          <select class="ed-input" value={level} onChange={(event) => onLevel(Number(event.currentTarget.value) as Level)}>
+            {savedLevels.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
+          </select>
+        </label>
+      )}
+      <DigestBody digest={digest} streaming={false} global={level} pointLevels={{}} deep={deep} pending={{}}
+        deepErrors={{}} found={{}} page={null} levels="ready" target={null} zoomKey={false} flash={null}
+        interactive={false} zoomHint="" onZoom={noop} onJump={noop} onReset={noop} onRetry={noop} onRetryLevels={noop} />
+    </article>
   );
 }
 

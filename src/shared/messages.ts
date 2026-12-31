@@ -17,6 +17,9 @@ import type {
   DeepResult,
   Digest,
   DigestResponse,
+  HistoryTab,
+  SavedDigest,
+  SavedDigestData,
   PageInput,
   PageLink,
   Result,
@@ -46,6 +49,10 @@ export type Request =
   | { type: 'getSettings' }
   | { type: 'saveSettings'; settings: Settings }
   | { type: 'clearCache' }
+  | { type: 'listSavedDigests' }
+  | { type: 'openSavedDigest'; key: string }
+  | { type: 'findSavedDigest'; url: string }
+  | { type: 'deleteSavedDigest'; key: string }
   | { type: 'openAccountSettings' }
   /** Inject pdf-reader.js into the sender's tab. */
   | { type: 'loadPdfReader' }
@@ -59,12 +66,14 @@ export type Request =
   /** Past chats from every page. */
   | { type: 'listChats'; kind: ChatKind }
   | { type: 'openChat'; id: string }
+  | { type: 'deleteAskChat'; id: string }
   | { type: 'clearChats' }
   /** Questions the page takes a side on. */
   /** `besides`: find new questions, other than the ones suggested before and these. */
   | { type: 'topics'; page: PageInput; besides?: string[] }
   /** Every saved debate from the Chrome profile's local library. */
-  | { type: 'listDebates' };
+  | { type: 'listDebates' }
+  | { type: 'deleteDebate'; id: string };
 
 export interface ResearchUsage {
   searches: { used: number; limit: number };
@@ -92,6 +101,10 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   getSettings: SettingsView;
   saveSettings: { ok: true };
   clearCache: { ok: true; removed: number };
+  listSavedDigests: SavedDigest[];
+  openSavedDigest: SavedDigestData | null;
+  findSavedDigest: SavedDigestData | null;
+  deleteSavedDigest: { removed: boolean };
   openAccountSettings: { ok: true };
   loadPdfReader: { ok: true };
   readLocalPdf: Result<string>;
@@ -100,9 +113,11 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   saveChat: { ok: true };
   listChats: ChatInfo[];
   openChat: AskState | null;
+  deleteAskChat: { ok: true; removed: boolean } | { ok: false; error: AppError };
   clearChats: { ok: true; removed: number };
   topics: Result<Topics>;
   listDebates: Result<SavedDebate[]>;
+  deleteDebate: Result<{ id: string }>;
   accountFeatures: { allowed: boolean };
 }
 
@@ -128,7 +143,7 @@ export const ASK_PORT = 'ask';
 /** UI → worker: a question, with the chat so far; then a decision for each step that needs approval. */
 export type AskPortIn = { type: 'decide'; id: string; approved: boolean } | AskQuestion;
 
-export type AskQuestion = { type: 'ask'; kind: ChatKind; /** The saved debate that is open. */ debate?: DebateRef; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
+export type AskQuestion = { type: 'ask'; kind: ChatKind; /** The saved debate that is open. */ debate?: DebateRef; newDebateQuestion?: string; question: string; selected: string; page: PageInput; links: PageLink[]; model: string; effort: AskEffort; history: Msg[] };
 
 /** Worker → UI: reasoning steps as they happen, then the answer or an error. */
 export type AskPortOut =
@@ -137,7 +152,7 @@ export type AskPortOut =
   | { type: 'error'; error: AppError };
 
 /** Message sent from the background worker to the page. */
-export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'ask'; selected: string };
+export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'openHistory'; tab: HistoryTab } | { type: 'askChatDeleted'; id: string } | { type: 'debateDeleted'; id: string } | { type: 'ask'; selected: string };
 
 /** Async, so that a lost connection to the extension is always a rejection: Chrome itself throws at once. */
 export async function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {

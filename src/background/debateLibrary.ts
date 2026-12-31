@@ -373,7 +373,7 @@ export function localDebateLibrary(readSource?: (url: string) => Promise<ToolOut
   const key = keyFor(account);
   let lastPreview: { request: string; before: string } | undefined;
 
-  async function run(name: string, args: unknown, previewing: boolean): Promise<ToolOutput> {
+  async function run(name: string, args: unknown, previewing: boolean, signal?: AbortSignal): Promise<ToolOutput> {
     const tool = tools.find((tool) => tool.name === name);
     if (!tool) return bad('There is no tool named ' + name + '.', 'Use one of the listed tools.');
     if (previewing && tool.readOnly) return bad('This tool needs no preview.', 'Preview only a library change.');
@@ -398,6 +398,7 @@ export function localDebateLibrary(readSource?: (url: string) => Promise<ToolOut
         if (lastPreview?.request === request && lastPreview.before !== JSON.stringify(before)) {
           throw new LibraryError('This debate changed in another tab. Review the current version before trying again.');
         }
+        if (signal?.aborted) throw new LibraryError('The debate was stopped before saving.');
         await chrome.storage.local.set({ [key]: after });
         lastPreview = undefined;
         return { ok: true, data };
@@ -409,7 +410,7 @@ export function localDebateLibrary(readSource?: (url: string) => Promise<ToolOut
 
   return {
     tools,
-    call: (name: string, args: unknown) => run(name, args, false),
+    call: (name: string, args: unknown, signal?: AbortSignal) => run(name, args, false, signal),
     preview: (name: string, args: unknown) => run(name, args, true),
   };
 }

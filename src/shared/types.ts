@@ -199,9 +199,22 @@ export interface DigestResponse {
   deep: DeepCache;
   cached: boolean;
   model: string;
+  cacheKey?: string;
   /** False until the background call for levels -3..-1 and +1 has finished. */
   levelsReady: boolean;
 }
+
+export interface SavedDigest {
+  key: string;
+  title: string;
+  url: string;
+  model: string;
+  createdAt: number;
+}
+
+export type SavedDigestData = Pick<DigestResponse, 'digest' | 'deep' | 'levelsReady' | 'model' | 'cacheKey'>;
+
+export type HistoryTab = 'digest' | ChatKind;
 
 // ---------- Ask agent ----------
 

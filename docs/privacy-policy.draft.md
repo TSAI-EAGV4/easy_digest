@@ -8,7 +8,7 @@ EasyDigest reads the open page, selected text, PDF or available YouTube transcri
 
 Your API key is saved in your Chrome profile. EasyDigest sends it to the selected model provider when testing the key or making a model request. Your model provider processes these requests under your account and its applicable terms. Your chosen model provider is the only external recipient of your model key.
 
-Chrome stores settings, cached digests, chat history and saved debates on your device. Ask and Debate history and saved debates are scoped to the account that used them within that Chrome profile. They do not sync to another device. Use Settings to clear caches and chats or remove your saved key. Removing the extension clears its browser-local storage. Delete any exported chat logs separately.
+Chrome stores settings, cached digests, chat history and saved debates on your device. Ask and Debate history and saved debates are scoped to the account that used them within that Chrome profile. They do not sync to another device. Delete individual items in Previous Digests, Previous Chats, or My Debates. Use Settings to clear caches and chats or remove your saved key. Removing the extension clears its browser-local storage. Delete any exported chat logs separately.
 
 ## Account, usage and research
 
@@ -26,7 +26,7 @@ Analytics events exclude your Firebase account ID, email, page addresses, page c
 
 ## Web research and saved debates
 
-When you use hosted research, EasyDigest sends your research query or source URL to its service on Google Cloud Run. The service may share that query or URL with Exa to find sources or retrieve their text. An EasyDigest account identifier lets the service apply your usage limits. Chrome validates proposed debate changes locally using retrieved source text. If you approve a save, the question, article title and URL, arguments, source links, and quotes stay in your Chrome profile.
+When you use hosted research, EasyDigest sends your research query or source URL to its service on Google Cloud Run. The service may share that query or URL with Exa to find sources or retrieve their text. An EasyDigest account identifier lets the service apply your usage limits. EasyDigest validates quotes locally using retrieved source text and automatically saves new debates in your Chrome profile. The saved record includes the question, article title and URL, arguments, source links, and quotes. Edits and deletions of saved debates require your approval.
 
 Google Cloud processes network requests and may retain operational data, such as request timestamps, response status and IP addresses, for service reliability and security. Confirm the retention period for these records in the final policy.
 

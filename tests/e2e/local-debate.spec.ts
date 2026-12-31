@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { FIXTURES, launch, setSettings, toggle } from './helpers';
+import { apiCalls, FIXTURES, launch, setSettings, toggle } from './helpers';
 
 test.skip(!!process.env.EASYDIGEST_AUTH_EMULATOR_URL, 'Uses the local MCP connection in the unconfigured development build.');
 
-test('approves and saves Debate in Chrome despite a retired library setting', async () => {
+test('automatically saves Debate in Chrome despite a retired library setting', async () => {
   const { context, sw } = await launch();
   try {
     await setSettings(sw, { apiKeyOverride: 'local-model-fixture' });
@@ -82,21 +82,33 @@ test('approves and saves Debate in Chrome despite a retired library setting', as
     await page.getByTestId('tab-debate').click();
     await page.getByTestId('ask-input').fill(question);
     await page.getByTestId('ask-send').click();
-    await expect(page.getByTestId('approval')).toContainText('Save this debate?');
     const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('debateLibrary')).debateLibrary);
-    expect(await stored()).toBeUndefined();
-    await page.getByTestId('approve').click();
+    await expect(page.getByTestId('debate-saved')).toHaveText('Saved to My Debates');
+    await expect(page.getByTestId('approval')).toHaveCount(0);
     await expect(page.getByTestId('ask-answer')).toBeVisible();
     await expect.poll(stored).toMatchObject({ debates: [{ id: 'D-1', question }] });
     expect(await sw.evaluate(() => (globalThis as any).testResearchRequests)).toEqual([{ name: 'read_url', args: { url: source } }]);
 
     const secondPage = await context.newPage();
     await secondPage.goto(`${FIXTURES}/short.html?reopen-local-library`);
-    await toggle(sw, secondPage);
-    await secondPage.getByTestId('tab-debate').click();
-    await secondPage.getByTestId('list-saved').click();
+    const callsBeforeHistory = await apiCalls(sw);
+    await secondPage.bringToFront();
+    await sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await (globalThis as any).easyDigestMenuClick({ menuItemId: 'history-debate' }, tab);
+    });
     await secondPage.getByTestId('saved-debate').filter({ hasText: question }).click();
     await expect(secondPage.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
+    await secondPage.getByTestId('all-debates').click();
+    const row = secondPage.getByRole('listitem').filter({ hasText: question });
+    await row.getByTestId('delete-saved-debate').click();
+    await row.getByTestId('cancel-delete-saved-debate').click();
+    await expect(row).toBeVisible();
+    await row.getByTestId('delete-saved-debate').click();
+    await row.getByTestId('confirm-delete-saved-debate').click();
+    await expect(row).toHaveCount(0);
+    await expect.poll(stored).toMatchObject({ debates: [] });
+    expect(await apiCalls(sw)).toBe(callsBeforeHistory);
   } finally {
     await context.close();
   }

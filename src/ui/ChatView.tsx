@@ -18,6 +18,7 @@ export interface ChatProps {
   page: PageInput | null;
   links: () => PageLink[];
   visible: boolean;
+  historyRequest?: number;
   onModelChange: (model: string) => void;
   copy: (text: string) => void;
   theme: 'light' | 'dark';
@@ -123,6 +124,24 @@ function shownDebate(t: Turn): string | null | undefined {
   return s?.type === 'tool' ? ((s.args as { debate_id?: string }).debate_id ?? null) : undefined;
 }
 
+function autoSavedId(step: AskStep): string | undefined {
+  if (step.type !== 'tool' || step.name !== 'save_debate' || step.via !== 'extension' || step.approved !== undefined || !step.result.ok) return;
+  return (step.result.data as { saved?: { id: string } } | null)?.saved?.id;
+}
+
+function hasAutoSave(steps: AskStep[]) {
+  let savedId: string | undefined;
+  for (const step of steps) {
+    const created = autoSavedId(step);
+    if (created) savedId = created;
+    if (step.type === 'tool' && step.name === 'delete_debate' && step.result.ok) {
+      const deleted = (step.result.data as { deleted?: { id: string } } | null)?.deleted?.id;
+      if (deleted === savedId) savedId = undefined;
+    }
+  }
+  return !!savedId;
+}
+
 /** A chat that went on while another one was opened. */
 function Away({ chat, onOpen }: { chat: AskState; onOpen: () => void }) {
   const t = chat.turns[chat.turns.length - 1];
@@ -213,8 +232,16 @@ export function ChatView(
   const running = state.turns.some((t) => t.running);
   const effortAt = ASK_EFFORTS.findIndex((e) => e.id === state.effort);
   const atHome = !state.turns.length && !state.debate;
+  const lastTurn = state.turns.at(-1);
+  const turnKey = `${state.id}-${state.turns.length}`;
+  const liveTurn = useRef('');
+  useLayoutEffect(() => {
+    if (liveTurn.current !== turnKey) liveTurn.current = lastTurn?.running ? turnKey : '';
+  }, [turnKey, lastTurn?.running]);
   /** Counts the changes made, so the debate on screen is drawn again after each. */
-  const changes = state.turns.flatMap((t) => t.steps).filter((s) => s.type === 'tool' && s.approved && s.result.ok).length;
+  const changes = state.turns.flatMap((t) => t.steps).filter((s) =>
+    s.type === 'tool' && s.result.ok && (s.approved || autoSavedId(s))
+  ).length;
   /** Only the newest debate is drawn; the one before it may show an older state. */
   const debateTurn = state.turns.findLastIndex((t) => shownDebate(t) !== undefined);
   const debate = (id: string | null) => <Debate key={`${id}-${changes}`} id={id} theme={props.theme} onShow={props.onShowDebate} />;
@@ -392,6 +419,8 @@ export function ChatView(
         )}
         {state.turns.map((t, i) => {
           const waiting = t.running && pendingApproval(t.steps);
+          const showSaveStatus = !behind && props.chat.kind === 'debate' && t === lastTurn;
+          const saved = showSaveStatus && liveTurn.current === turnKey && hasAutoSave(t.steps);
           return (
             <div class="ed-turn" key={`${state.id}-${i}`} data-testid="ask-turn">
               <div class="ed-question">
@@ -402,6 +431,11 @@ export function ChatView(
               {behind
                 ? inspect(t.steps, { earlier: state.turns.slice(0, i).flatMap((x) => x.steps), running: t.running, answerTitle: t.answer?.title })
                 : t.running && !waiting && <Progress steps={t.steps} />}
+              {showSaveStatus && (
+                <div class="ed-saved" role="status" data-testid={saved ? 'debate-saved' : undefined}>
+                  {saved ? 'Saved to My Debates' : ''}
+                </div>
+              )}
               {t.answer && (
                 <div hidden={behind}>
                   <Answer answer={t.answer} onAsk={props.onAsk}>

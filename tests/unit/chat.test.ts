@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearChats, forgetTab, KEEP, listChats, loadPage, openChat, saveChat, saveView } from '../../src/background/chats';
+import { clearChats, deleteAskChat, forgetTab, KEEP, listChats, loadPage, openChat, saveChat, saveView } from '../../src/background/chats';
 import type { AskStep } from '../../src/shared/types';
 import type { AskStream } from '../../src/ui/api';
 import { Chat, debateAfter, type AskState } from '../../src/ui/chat';
@@ -109,6 +109,28 @@ describe('Chat', () => {
     expect(chat.others).toEqual([]); // the first was finished when it was left
   });
 
+  it('discards an active or background chat without writing it back or processing late replies', async () => {
+    const active = old({ id: 'active' });
+    const { chat, api, save, stop, stream } = setup(undefined, [active]);
+    chat.ask('background', '', page, []);
+    const background = chat.state.id;
+    expect(await chat.open(active.id)).toBe(true);
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    save.mockClear();
+
+    chat.discard(background);
+    expect(stop).toHaveBeenCalledOnce();
+    stream().onStep(model);
+    stream().onAnswer(answer, [], { input: 1, cached: 0, written: 0, output: 1 });
+    expect(chat.others).toEqual([]);
+    expect(await chat.open(background)).toBe(false);
+
+    chat.discard(active.id);
+    expect(chat.empty).toBe(true);
+    expect(await chat.open(active.id)).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('switching the model starts a new chat, on the same debate', () => {
     const debate = { id: 'D-1', question: 'Q?', page_title: 'T', page_url: 'https://x.org/a' };
     const { chat } = setup(old({ kind: 'debate', debate }));
@@ -162,6 +184,27 @@ describe('chats of all pages', () => {
     await saveChat(1, 'https://x.org/a', old({ id: 'back' }), false);
     expect(await loadPage(1, 'https://x.org/a')).toMatchObject({ ask: { id: 'front' } });
     expect((await listChats('ask')).map((c) => c.id).sort()).toEqual(['back', 'front']);
+  });
+
+  it('deletes just the named Ask chat from one account, ignoring late saves from other tabs', async () => {
+    const url = 'https://x.org/a';
+    const target = old({ id: 'target' });
+    await saveChat(1, url, target, true, 'first');
+    await saveChat(2, url, old({ id: 'other' }), true, 'first');
+    await saveChat(1, url, old({ id: 'debate', kind: 'debate' }), true, 'first');
+    await saveChat(3, url, target, true, 'second');
+
+    const removing = deleteAskChat('target', 'first');
+    const lateSave = saveChat(1, url, target, true, 'first');
+    expect(await removing).toBe(true);
+    await lateSave;
+
+    expect(await deleteAskChat('target', 'first')).toBe(false);
+    expect(await deleteAskChat('debate', 'first')).toBe(false);
+    expect(await openChat('target', 'first')).toBeNull();
+    expect(await loadPage(1, url, 'first')).toMatchObject({ ask: null, debate: { id: 'debate' } });
+    expect((await listChats('ask', 'first')).map((chat) => chat.id)).toEqual(['other']);
+    expect(await openChat('target', 'second')).toMatchObject({ id: 'target' });
   });
 
   it('a new, empty chat is not listed; two saves at once lose nothing', async () => {

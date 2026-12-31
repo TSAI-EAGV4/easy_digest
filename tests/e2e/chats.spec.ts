@@ -20,7 +20,9 @@ test('earlier chats can be opened and continued; reasoning is medium until moved
   };
 
   await expect(effort).toHaveText('Medium');
-  await expect(page.getByTestId('ask-previous')).toBeDisabled();
+  await page.getByTestId('ask-previous').click();
+  await expect(page.getByText('No previous chats yet.')).toBeVisible();
+  await page.getByTestId('ask-previous').click();
   await ask('How hot should the oven be? Reply in one sentence.', 1);
   await page.getByTestId('ask-effort').press('ArrowLeft');
   await expect(effort).toHaveText('Low');

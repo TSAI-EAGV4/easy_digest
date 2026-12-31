@@ -8,6 +8,7 @@ import { normalizeUrl } from '../shared/util';
 import { SIDES } from './Approval';
 import { ChatView, isElsewhere, type ChatProps } from './ChatView';
 import { debatePrompt, questionIn } from './debatePrompt';
+import { HistoryItem } from './HistoryItem';
 
 const LOST: Result<never> = { ok: false, error: { code: 'unknown', message: 'EasyDigest was updated or reloaded. Refresh this page and try again.' } };
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -20,14 +21,34 @@ export function DebateTab(props: ChatProps) {
   const [count, setCount] = useState(3);
   const [saved, setSaved] = useState<Result<SavedDebate[]> | null>(null);
   const [topics, setTopics] = useState<Result<Topics> | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState('');
+  const savedHeading = useRef<HTMLHeadingElement>(null);
+  const savedRequest = useRef(0);
   /** The start has two parts: questions for a new debate, and the saved ones. */
-  const [list, setList] = useState<'new' | 'saved'>('new');
+  const [list, setList] = useState<'new' | 'saved'>(() => props.historyRequest === undefined ? 'new' : 'saved');
+  const lastHistoryRequest = useRef<number | undefined>(undefined);
+  const openingHistory = props.historyRequest !== undefined && props.historyRequest !== lastHistoryRequest.current;
   const atHome = !state.turns.length && !state.debate;
   const running = state.turns.some((t) => t.running);
   const debates = saved?.ok ? saved.data : [];
   const here = (d: DebateRef) => !!page && normalizeUrl(d.page_url) === normalizeUrl(page.url);
 
-  const loadSaved = () => send({ type: 'listDebates' }).then(setSaved, () => setSaved(LOST));
+  async function loadSaved() {
+    const request = ++savedRequest.current;
+    const result = await send({ type: 'listDebates' }).catch(() => LOST);
+    if (request === savedRequest.current) setSaved(result);
+  }
+
+  async function deleteSaved(id: string): Promise<boolean> {
+    const result = await send({ type: 'deleteDebate', id }).catch(() => LOST);
+    if (!result.ok) return false;
+    setDeleteNotice('Debate deleted.');
+    setSaved((previous) => previous?.ok ? { ...previous, data: previous.data.filter((d) => d.id !== id) } : previous);
+    savedHeading.current?.focus();
+    void loadSaved();
+    return true;
+  }
+
   const finding = useRef(false);
   /** `fresh`: other questions than before. */
   function loadTopics(fresh = false) {
@@ -43,15 +64,21 @@ export function DebateTab(props: ChatProps) {
 
   useEffect(() => {
     if (props.visible && atHome) loadSaved();
-  }, [props.visible, atHome, finished]);
+  }, [props.visible, atHome, finished, props.historyRequest]);
   useEffect(() => {
-    if (props.visible && atHome && !topics) loadTopics();
-  }, [props.visible, atHome, page?.url]);
+    if (!openingHistory) return;
+    lastHistoryRequest.current = props.historyRequest;
+    if (atHome) setList('saved');
+    else home();
+  }, [props.historyRequest]);
+  useEffect(() => {
+    if (props.visible && atHome && list === 'new' && !openingHistory && !topics) loadTopics();
+  }, [props.visible, atHome, list, openingHistory, page?.url]);
 
   function start(question: string) {
     if (!page || running) return;
     setDraft('');
-    chat.ask(debatePrompt(question, count), '', page, props.links());
+    chat.ask(debatePrompt(question, count), '', page, props.links(), question);
   }
 
   function ask(question: string) {
@@ -107,7 +134,7 @@ export function DebateTab(props: ChatProps) {
       actions={
         <>
           <button class="ed-btn is-small" data-testid="all-debates" disabled={atHome} onClick={home}>
-            All debates
+            My Debates
           </button>
           <button class="ed-btn is-small" data-testid="new-debate" disabled={atHome || !page} onClick={another}>
             New debate
@@ -139,7 +166,7 @@ export function DebateTab(props: ChatProps) {
               New debate
             </button>
             <button data-testid="list-saved" aria-pressed={list === 'saved'} onClick={() => setList('saved')}>
-              My debates{debates.length > 0 && ` (${debates.length})`}
+              My Debates{debates.length > 0 && ` (${debates.length})`}
             </button>
           </div>
           {list === 'new' && (
@@ -196,20 +223,23 @@ export function DebateTab(props: ChatProps) {
             )}
           </section>
           )}
+          {list === 'saved' && !saved && <p role="status">Loading your debates…</p>}
           {list === 'saved' && saved?.ok && (
             <section data-testid="my-debates">
-              <h3>My debates</h3>
+              <h3 tabIndex={-1} ref={savedHeading}>My Debates</h3>
               <p>{debates.length ? 'Every debate you saved, from any page.' : 'Nothing saved yet. Debates are kept here, whichever page you are on.'}</p>
+              {deleteNotice && <p role="status">{deleteNotice}</p>}
               <ul class="ed-saved-list">
                 {debates.map((d) => (
-                  <li key={d.id}>
-                    <button data-testid="saved-debate" onClick={() => open(d)}>
-                      <b>{d.question}</b>
-                      <span>
-                        {here(d) ? 'This page' : `${d.page_title}, ${site(d.page_url)}`} · {d.sources.length} source{d.sources.length === 1 ? '' : 's'} · {day(d.updated)}
-                      </span>
-                    </button>
-                  </li>
+                  <HistoryItem
+                    key={d.id}
+                    title={d.question}
+                    meta={`${here(d) ? 'This page' : `${d.page_title}, ${site(d.page_url)}`} · ${d.sources.length} source${d.sources.length === 1 ? '' : 's'} · ${day(d.updated)}`}
+                    testId="saved-debate"
+                    deleteTestId="delete-saved-debate"
+                    onOpen={() => open(d)}
+                    onDelete={() => deleteSaved(d.id)}
+                  />
                 ))}
               </ul>
             </section>

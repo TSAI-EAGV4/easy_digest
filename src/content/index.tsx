@@ -7,6 +7,7 @@ import { App, type PageHost } from '../ui/App';
 import { backgroundApi } from '../ui/api';
 import { PageChats } from '../ui/chat';
 import { send, type ContentMessage } from '../shared/messages';
+import type { HistoryTab } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
 import { extractLinks } from './extract';
 import { canLocate, clearHighlight, jumpTo } from './locate';
@@ -17,6 +18,8 @@ import { detectPageTheme } from './theme';
 const TAG = 'easydigest-root';
 
 let hostEl: HTMLElement | null = null;
+let initialHistory: HistoryTab | undefined;
+let openHistory: ((tab: HistoryTab) => void) | null = null;
 let requestClose: (() => void) | null = null;
 /** Text to ask about, from the right-click menu: read by the overlay when it opens… */
 let firstSelection = '';
@@ -102,6 +105,8 @@ function unmount() {
   requestClose = null;
   askAbout = null;
   firstSelection = '';
+  initialHistory = undefined;
+  openHistory = null;
   squeezePage(0);
   clearHighlight();
 }
@@ -149,6 +154,8 @@ function mount() {
       onClose={unmount}
       registerClose={(fn) => (requestClose = fn)}
       initialSelection={firstSelection}
+      initialHistory={initialHistory}
+      registerHistory={(fn) => (openHistory = fn)}
       registerAsk={(fn) => (askAbout = fn)}
     />,
     container,
@@ -180,9 +187,25 @@ function onMessage(msg: ContentMessage, _sender: unknown, sendResponse: (r: unkn
     if (askAbout) askAbout(msg.selected);
     else {
       firstSelection = msg.selected;
+      initialHistory = undefined;
       if (!hostEl) mount();
     }
     sendResponse({ ok: true, opened: !wasOpen && !!hostEl });
+  } else if (msg.type === 'openHistory') {
+    const wasOpen = !!hostEl;
+    if (openHistory) openHistory(msg.tab);
+    else {
+      firstSelection = '';
+      initialHistory = msg.tab;
+      if (!hostEl) mount();
+    }
+    sendResponse({ ok: true, opened: !wasOpen && !!hostEl });
+  } else if (msg.type === 'askChatDeleted') {
+    for (const page of chats.values()) page.ask.discard(msg.id);
+    sendResponse({ ok: true });
+  } else if (msg.type === 'debateDeleted') {
+    for (const page of chats.values()) page.debate.discardDebate(msg.id);
+    sendResponse({ ok: true });
   } else if (msg.type === 'signedOut') {
     unmount();
     for (const page of chats.values()) {

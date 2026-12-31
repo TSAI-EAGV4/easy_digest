@@ -10,9 +10,8 @@
 // argument of give_answer, validated against its schema.
 //
 // Three tools read the page. Ask may also use web search and page reads. Debate gets all
-// its library tools in Chrome. A library tool that isn't
-// marked read-only runs only after the user approves that call. The question is in code,
-// not in the prompt, so no text on a page can talk the model past it.
+// its library tools in Chrome. Starting a debate authorizes saving it after source validation.
+// Edits and deletions still require a separate approval.
 
 import { ASK_EFFORT, type AppError, type AskAnswer, type AskEffort, type AskStep, type ChatKind, type DebateRef, type PageInput, type Result } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
@@ -122,11 +121,11 @@ A new debate:
 1. In the first round, call read_page and list_debates with the page's URL. A page can have several debates, each on its own question. If one of them already asks this question, don't make a second one: add the new sources with update_debate.
 2. Debate the question the user gives, and use it word for word when you save. Find the page's 2-4 main arguments about it. In one round, run 2-3 different web searches: at least one for the opposite view and one for independent evidence. Use specific search words, not the question itself.
 3. Read the most promising pages with read_url, in one round. Choose pages by different authors and organizations that really discuss the question, not copies of one story. If a page can't be read, take another.
-4. Every side is the answer to the exact question: read it again before you write yes or no. Check what you are unsure of first, then save everything with one save_debate call: every further change asks the user again. Judge each source only by its own text. Copy quotes word for word from what read_url returned. Write everything else for someone new to the topic: short sentences, everyday words, no jargon, one idea each. Say the point itself ("Stepping in too often slows the team down"), not that the source discusses it. Reply only to arguments the source speaks to.
+4. Every side is the answer to the exact question: read it again before you write yes or no. Check what you are unsure of first, then save the finished new debate with one save_debate call. Judge each source only by its own text. Copy quotes word for word from what read_url returned. Write everything else for someone new to the topic: short sentences, everyday words, no jargon, one idea each. Say the point itself ("Stepping in too often slows the team down"), not that the source discusses it. Reply only to arguments the source speaks to.
 5. Then call show_debate with the id. The user sees the debate right below your answer, so don't repeat it: give one section of 1-2 short sentences with the most important difference.
 - Never invent or exaggerate a disagreement. If the sources mostly agree with the page, say exactly that.
 - If you find fewer good sources than asked, use those and say so.
-- If saving is declined, still give the short answer from what you read.
+- If the debate cannot be saved, still give the short answer from what you read.
 
 When a debate is open, the question is about that debate:
 - Start with get_debate. To answer a question, use what it says, and read_url on its sources when you need more. Change nothing and don't show it again.
@@ -134,7 +133,7 @@ When a debate is open, the question is about that debate:
 - To change it, call update_debate, then show_debate so the user sees the new version.
 
 Library:
-- Save, change or delete only when the question asks for it. The user is asked to approve each change by itself, so call the tool directly instead of asking in text. If they decline, accept it: don't try again or in another way, and say in the answer that nothing was changed.
+- Save, change or delete only when the question asks for it. For a new debate, pass the exact requested question and current page URL to save_debate. The extension saves it after validating its sources and asks for approval before editing or deleting a saved debate. If the user declines a change, accept their choice and report the outcome.
 - Never say something was saved, changed, deleted or shown unless its tool result says so.
 
 End every reply with give_answer, called exactly once. ${ANSWER_RULES}
@@ -146,6 +145,7 @@ export interface AskInput {
   kind: ChatKind;
   /** The saved debate that is open. */
   debate?: DebateRef;
+  newDebateQuestion?: string;
   question: string;
   selected: string;
   page: PageInput;
@@ -166,7 +166,7 @@ export interface AgentContext extends ToolContext {
   /** Local Debate tools. The standalone benchmark may supply its scratch-file adapter. */
   library?: {
     tools: AgentTool[];
-    call(name: string, args: unknown): Promise<ToolOutput>;
+    call(name: string, args: unknown, signal?: AbortSignal): Promise<ToolOutput>;
     preview(name: string, args: unknown): Promise<ToolOutput>;
   };
   webResearch?: ResearchClient | NoServer;
@@ -195,12 +195,19 @@ const json = (v: unknown) => JSON.stringify(v);
 const STOPPED = fail('unknown', 'Stopped.');
 const DECLINED: ToolOutput = { ok: false, error: 'The user declined this change. Nothing was changed.', hint: 'Do not try it again. Finish the rest, and say in the answer that this was not done.' };
 
+function matchesNewDebate(input: AskInput, args: unknown): boolean {
+  if (input.kind !== 'debate' || !input.newDebateQuestion || !args || typeof args !== 'object') return false;
+  const draft = args as { question?: unknown; page_url?: unknown };
+  return draft.question === input.newDebateQuestion && typeof draft.page_url === 'string'
+    && normalizeUrl(draft.page_url) === normalizeUrl(input.page.url);
+}
+
 export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: AskStep) => void): Promise<Result<AskOutput>> {
   if (!input.apiKey) return missingKey(input.model);
   const connection = ctx.webResearch;
   const server = connection && !('problem' in connection) ? connection : null;
   const library = input.kind === 'debate' ? ctx.library : undefined;
-  const libraryTools = library?.tools ?? [];
+  const libraryTools = library?.tools.filter((tool) => tool.name !== 'save_debate' || input.newDebateQuestion) ?? [];
   const researchTools = server?.tools.filter((tool) => tool.readOnly && WEB_TOOL_NAMES.has(tool.name)) ?? [];
   if (connection) onStep({ type: 'server', tools: researchTools.length, ...('problem' in connection ? { problem: connection.problem } : {}) });
   const messages: Msg[] = [...input.history, { role: 'user', content: questionJson(input, connection) }];
@@ -285,8 +292,12 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
           ? { ok: false as const, error: `The answer doesn't match the schema: ${errors.join('; ')}`, hint: 'Call give_answer again with every field filled in.' }
           : { ok: true as const, data: { shown_to_user: true } };
         if (!errors.length) answer = call.args as AskAnswer;
+      } else if (call.name === 'save_debate' && !matchesNewDebate(input, call.args)) {
+        out = { ok: false, error: 'This save does not match the requested new debate.', hint: 'Only save the question and page the user selected to start this debate.' };
       } else if (library && libraryTool) {
-        const check = libraryTool.readOnly ? null : await library.preview(call.name, call.args);
+        const needsApproval = !libraryTool.readOnly && call.name !== 'save_debate';
+        const check = needsApproval ? await library.preview(call.name, call.args) : null;
+        if (ctx.signal?.aborted) return STOPPED;
         if (check && !check.ok) {
           out = check;
         } else {
@@ -298,7 +309,8 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
             t0 = Date.now();
           }
           if (approved === false) out = DECLINED;
-          else out = await library.call(call.name, call.args);
+          else out = await library.call(call.name, call.args, ctx.signal);
+          if (ctx.signal?.aborted) return STOPPED;
         }
       } else if (server && researchTool) {
         out = await server.call(call.name, call.args);

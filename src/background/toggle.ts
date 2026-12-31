@@ -47,7 +47,7 @@ export async function sendToOverlay(tab: chrome.tabs.Tab, message: ContentMessag
     if (reply?.opened) report?.('panel_open');
   };
   // Open the connection to OpenAI now, while the page is injected and read.
-  preconnect();
+  if (message.type !== 'openHistory') preconnect();
   try {
     await deliver();
     return 'sent';

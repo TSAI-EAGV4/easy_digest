@@ -2095,15 +2095,49 @@
 .ed-older button:hover {
   background: var(--hover);
 }
-.ed-older-title {
-  display: block;
-  overflow: hidden;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .ed-older-meta {
   display: block;
   font-size: 12px;
   color: var(--muted);
+}
+
+.ed-history-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px 0;
+}
+.ed-history-row,
+.ed-history-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ed-history-row .ed-history-open {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ed-saved-list .ed-history-action,
+.ed-older .ed-history-action {
+  flex: none;
+  width: auto;
+  padding: 4px 9px;
+}
+.ed-history-action.is-danger {
+  color: var(--danger);
+}
+.ed-history-confirm {
+  flex-wrap: wrap;
+  margin: 0 8px 10px;
+}
+.ed-history-confirm span {
+  flex: 1;
+}
+.ed-history-level {
+  display: block;
+  margin: 0 0 16px;
+}
+.ed-history-level select {
+  margin-left: 4px;
 }

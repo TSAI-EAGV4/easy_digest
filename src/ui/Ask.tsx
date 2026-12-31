@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
 import { MODELS, type ChatInfo } from '../shared/types';
 import { ChatView, isElsewhere, type ChatProps } from './ChatView';
+import { HistoryItem } from './HistoryItem';
 import { IconClose } from './icons';
 
 /** A question sent from the selection popover in the digest. */
@@ -41,11 +42,20 @@ export function Ask(
   const [showPast, setShowPast] = useState(false);
   const running = state.turns.some((t) => t.running);
   const elsewhere = isElsewhere(state.page, page);
-  const others = past.filter((c) => c.id !== state.id);
+  const history = past.filter((c) => !chat.isDiscarded(c.id));
 
   useEffect(() => {
-    if (props.visible) send({ type: 'listChats', kind: 'ask' }).then(setPast, () => {});
+    if (!props.visible) return;
+    let current = true;
+    send({ type: 'listChats', kind: 'ask' }).then((items) => {
+      if (current) setPast(items);
+    }, () => {});
+    return () => { current = false; };
   }, [props.visible, state.id, state.turns.length, showPast]);
+
+  useEffect(() => {
+    if (props.historyRequest) setShowPast(true);
+  }, [props.historyRequest]);
 
   // A question from the selection popover is sent at once.
   useEffect(() => {
@@ -73,7 +83,15 @@ export function Ask(
 
   async function open(id: string) {
     setShowPast(false);
-    await chat.open(id);
+    if (!(await chat.open(id))) setPast((items) => items.filter((item) => item.id !== id));
+  }
+
+  async function remove(id: string): Promise<boolean> {
+    const result = await send({ type: 'deleteAskChat', id });
+    if (!result.ok) return false;
+    chat.discard(id);
+    setPast((items) => items.filter((item) => item.id !== id));
+    return true;
   }
 
   function newChat() {
@@ -93,25 +111,29 @@ export function Ask(
       onAsk={elsewhere ? undefined : ask}
       actions={
         <>
-          <button class="ed-btn is-small" data-testid="ask-previous" aria-expanded={showPast} disabled={!others.length} onClick={() => setShowPast(!showPast)}>
-            Previous chats{others.length > 0 && ` (${others.length})`}
+          <button class="ed-btn is-small" data-testid="ask-previous" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+            Previous Chats{history.length > 0 && ` (${history.length})`}
           </button>
           <button class="ed-btn is-small" data-testid="ask-new" disabled={!state.turns.length} onClick={newChat}>
             New chat
           </button>
-          {showPast && others.length > 0 && (
-            <ul class="ed-older" aria-label="Previous chats on all pages">
-              {others.map((c) => (
-                <li key={c.id}>
-                  <button data-testid="previous-chat" onClick={() => open(c.id)}>
-                    <span class="ed-older-title">{c.question}</span>
-                    <span class="ed-older-meta">
-                      {isElsewhere(c.page, page) ? c.page.title : 'This page'} · {c.turns} question{c.turns > 1 ? 's' : ''} ·{' '}
-                      {MODELS.find((m) => m.id === c.model)?.label ?? c.model} · {when(c.usedAt)}
-                    </span>
-                  </button>
-                </li>
-              ))}
+          {showPast && (
+            <ul class="ed-older ed-saved-list" aria-label="Previous chats on all pages">
+              {!history.length && <li class="ed-older-meta">No previous chats yet.</li>}
+              {history.map((c) => {
+                const live = c.id === state.id ? state : chat.others.find((item) => item.id === c.id);
+                return (
+                  <HistoryItem
+                    key={c.id}
+                    title={c.question}
+                    meta={`${isElsewhere(c.page, page) ? c.page.title : 'This page'} · ${c.turns} question${c.turns > 1 ? 's' : ''} · ${MODELS.find((m) => m.id === c.model)?.label ?? c.model} · ${when(c.usedAt)}`}
+                    testId="previous-chat"
+                    deleteTestId="delete-previous-chat"
+                    onOpen={() => void open(c.id)}
+                    onDelete={live?.turns.some((turn) => turn.running) ? undefined : () => remove(c.id)}
+                  />
+                );
+              })}
             </ul>
           )}
         </>

@@ -29,9 +29,12 @@ interface Example {
   url: string;
   selected: string;
   question: string;
+  newDebateQuestion?: string;
   /** What the user answers when a change needs approval. */
   approve?: boolean;
 }
+
+const founderQuestion = 'Should founders stay hands-on as their company grows?';
 
 const EXAMPLES: Example[] = [
   {
@@ -63,8 +66,8 @@ const EXAMPLES: Example[] = [
     tab: 'debate',
     url: 'https://paulgraham.com/foundermode.html',
     selected: '',
-    question: debatePrompt('Should founders stay hands-on as their company grows?', 3),
-    approve: true,
+    question: debatePrompt(founderQuestion, 3),
+    newDebateQuestion: founderQuestion,
   },
   {
     // Read and update the debate that is open.
@@ -220,7 +223,7 @@ async function main() {
       const steps: AskStep[] = [];
       console.log(`\n[${model}] example ${n}: ${ex.question}`);
       const t0 = Date.now();
-      const r = await runAgent({ kind: ex.tab, debate: ex.tab === 'debate' ? debate : undefined, question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
+      const r = await runAgent({ kind: ex.tab, debate: ex.tab === 'debate' ? debate : undefined, newDebateQuestion: ex.newDebateQuestion, question: ex.question, selected: ex.selected, page, apiKey, model, history: [] }, ctx, (s) => {
         if (s.type === 'thinking') return;
         steps.push(s);
         debate = debateAfter(steps, debate);

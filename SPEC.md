@@ -251,7 +251,9 @@ The full page text is sent again so the model stays grounded in the original.
 - Stored in `chrome.storage.local`, keyed by **normalised URL** (no `#hash`, no `utm_*` / tracking params)
   + **hash of extracted text** + **model id**.
 - Holds the digest and any deepened point/levels fetched later.
-- Keeps the 50 most recently used pages (LRU).
+- Keeps up to 50 digests (LRU). Debate topic suggestions have a separate limit.
+- A revisit reuses the exact digest when available, then the latest saved digest for the normalised URL. Reopening a saved digest uses Chrome storage.
+- Open Previous Digests, Previous Chats, or My Debates from its tab or the toolbar icon’s menu. Each history row can be reopened or deleted after confirmation.
 - **Regenerate** ignores and replaces the cache entry for the page.
 
 ## 12. Error handling
@@ -482,7 +484,7 @@ Digest works with a model key. The Store build also requires a Firebase account 
 
 ### Reading content and approvals
 
-The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. The worker performs Debate changes locally, validates source quotes against the fetched text, previews writes, and waits for the user's approval. The bundled viewer reads saved debates through the worker and renders source links and quotes in the panel.
+The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. The worker validates source quotes against the fetched text and automatically saves new debates locally. It previews edits and deletions to saved debates and waits for the user's approval. The bundled viewer reads saved debates through the worker and renders source links and quotes in the panel.
 
 
 ### The research service

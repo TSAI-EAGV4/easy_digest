@@ -10,7 +10,7 @@ A Chrome extension that turns any web page, PDF or YouTube video into a calm, **
 - **Debate**: suggests questions the page takes a side on. One click finds other sources, also ones that disagree, and sets
   their arguments against the article's. Every argument has a button to its source.
 - **Web research**: Ask and Debate search and read sources through the MCP server. It keeps the Exa key on the server.
-- **Private reading history**: Digest summaries, Ask chats, and approved debates stay in the user's Chrome profile.
+- **Private reading history**: Digest summaries, Ask chats, and saved debates stay in the user's Chrome profile.
 - **Side by side**: the page moves over to make room, so you can use both at once.
 
 [Watch the demo on YouTube](https://youtu.be/HkybRokvkZo) (recorded before the Ask agent was added) ·
@@ -22,6 +22,8 @@ Full design: [SPEC.md](SPEC.md) · TSAI EAG V4: Session 1, extended in Session 3
 > including ones that disagree with this page. Save the debate to my library and show it to me.
 
 It is one click in the **Debate** tab: pick one of the suggested questions.
+
+Open **Previous Digests**, **Previous Chats**, or **My Debates** from the matching tab or the EasyDigest toolbar icon’s right-click menu. Each lets you reopen or delete individual items stored in Chrome. Reopening history uses the saved result without another model call. Digest also reuses the saved summary when you revisit its page. Select **Regenerate** for a fresh summary.
 
 ## Contents
 
@@ -201,13 +203,12 @@ An article gives one point of view. The **Debate** tab shows what others say.
 
 1. **Pick a question.** The tab lists up to five questions the page takes a side on, or type your own.
 2. The agent searches the web for other sources, also for the opposite view, and reads them.
-3. You see who says yes and who says no, and **approve** or **decline** saving it. The card waits as long as you need, even
-   with the panel closed.
+3. EasyDigest checks the quotes and saves the finished debate in Chrome. **Saved to My Debates** confirms the local save.
 4. **The debate opens in the panel.** Click **Side by side** for a wider panel with your article on the left and the replies on
    the right.
 
 **Every argument leads to its source.** **Read the source** opens the page, and **Read it in the source** opens it at the quoted
-sentence when the browser finds it there (not in PDFs). Every quote is checked against its source's page before you are asked, so
+sentence when the browser finds it there (not in PDFs). Every quote is checked against its source's page before saving, so
 an invented quote can't get in. If the sources mostly agree with the article, the agent says so.
 
 **Go on with it.** Ask about the open debate, or change it: *"add a source from an economist"*, *"remove the second source"*,
@@ -354,15 +355,14 @@ sequenceDiagram
   W->>L: Look for existing local debates
   W->>S: Search and read external sources
   S-->>W: Return sources and extracts
-  W-->>U: Verify quotes and preview the proposed change
-  U->>W: Approve or decline
-  opt User approves
-    W->>L: Save the debate locally
-    L-->>U: Show it in the bundled viewer
+  W->>W: Verify quotes against the source extracts
+  opt Validation passes
+    W->>L: Save the finished debate locally
+    W-->>U: Confirm the save and open the bundled viewer
   end
 ```
 
-EasyDigest validates the change and checks the quotes before asking for approval. The extension checks the local record again before applying an approved change, in case another tab has changed it. You can open another debate while research or approval is pending.
+For updates and deletes, EasyDigest validates the proposed change before asking for approval. It checks the local record again before applying the approved change, in case another tab has changed it. You can open another debate while research or approval is pending.
 
 ## Conversations and caching
 
@@ -383,14 +383,14 @@ Ask and Debate keep chat history in Chrome and send the context needed for each 
 | `list_page_links` | Extension | Page | Lists the page's links |
 | `web_search` | MCP server | **Internet** | Searches the web: title, URL, date and an extract |
 | `read_url` | MCP server | **Internet** | Reads the main text of a web page |
-| `save_debate` | Extension | **Chrome storage**: create | Saves a debate: the article's arguments and what each source replies. *Needs approval* |
+| `save_debate` | Extension | **Chrome storage**: create | Automatically saves the article's arguments and the sources' replies after validating the quotes |
 | `list_debates` | Extension | **Chrome storage**: read | Lists saved debates, by words or by article |
 | `get_debate` | Extension | **Chrome storage**: read | Reads one debate in full, with all quotes |
 | `update_debate` | Extension | **Chrome storage**: update | Adds, removes or replaces sources, and rewrites the summary. *Needs approval* |
 | `delete_debate` | Extension | **Chrome storage**: delete | Deletes one debate. *Needs approval* |
 | `show_debate` | Extension | **Bundled viewer** | Shows one debate, or all of them, as an interactive screen in the panel |
 
-The extension previews and validates library changes before asking the user to approve them.
+The extension previews updates and deletes before asking the user to approve them.
 
 `give_answer` ends the loop with the final answer. It must fit a schema; if not, the model gets the errors and tries again.
 
@@ -419,7 +419,7 @@ The original assignment’s test output is archived in [logs/contract-tests.txt]
 |  |  | Claude Haiku 5.5 | list_page_links, read_url, search_page, give_answer | 10.1 s | $0.0013 | [md](logs/example-3-claude-haiku-5-5.md) · [json](logs/example-3-claude-haiku-5-5.json) |
 | 4 | MDN *HTTP caching*, selected "stale-while-revalidate": *supported in all major browsers today?* | GPT-6 Luna | search_page, web_search, read_url ×2, give_answer | 14.6 s | $0.0011 | [md](logs/example-4-gpt-6-luna.md) · [json](logs/example-4-gpt-6-luna.json) |
 |  |  | Claude Haiku 5.5 | search_page, web_search, give_answer | 9.2 s | $0.0014 | [md](logs/example-4-claude-haiku-5-5.md) · [json](logs/example-4-claude-haiku-5-5.json) |
-| 5 | **The one prompt** (a click on a suggested question) on Paul Graham *Founder Mode*. The save is approved | GPT-6 Luna | read_page, list_debates, web_search ×3, read_url ×3, save_debate, show_debate, give_answer | 30.7 s | $0.0035 | [md](logs/example-5-gpt-6-luna.md) · [json](logs/example-5-gpt-6-luna.json) |
+| 5 | **The one prompt** (a click on a suggested question) on Paul Graham *Founder Mode*. Recorded before automatic saving | GPT-6 Luna | read_page, list_debates, web_search ×3, read_url ×3, save_debate, show_debate, give_answer | 30.7 s | $0.0035 | [md](logs/example-5-gpt-6-luna.md) · [json](logs/example-5-gpt-6-luna.json) |
 |  |  | Claude Haiku 5.5 | read_page, list_debates, web_search ×3, read_url ×3, save_debate, show_debate, give_answer | 25.2 s | $0.0056 | [md](logs/example-5-claude-haiku-5-5.md) · [json](logs/example-5-claude-haiku-5-5.json) |
 | 6 | **Update.** *Add one more source to this debate, from someone who studies management.* Approved | GPT-6 Luna | get_debate, web_search, read_url, update_debate ×2, show_debate, give_answer | 24.8 s | $0.0019 | [md](logs/example-6-gpt-6-luna.md) · [json](logs/example-6-gpt-6-luna.json) |
 |  |  | Claude Haiku 5.5 | get_debate, web_search ×2, read_url ×2, update_debate, show_debate, give_answer | 17.0 s | $0.0036 | [md](logs/example-6-claude-haiku-5-5.md) · [json](logs/example-6-claude-haiku-5-5.json) |

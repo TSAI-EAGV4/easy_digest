@@ -87,6 +87,6 @@ Validate the six allowlisted events through Google’s validation endpoint befor
 
 1. Install in a fresh Chrome profile. Check the first-run defaults and enter and test the model key. Continue without signing in.
 2. Open a public article and invoke the toolbar button. Generate a Digest and change the zoom level while signed out. Confirm Ask and Debate show a sign-in prompt. Restart Chrome and verify the model key still works.
-3. Open Debate in a verified account. Try a Debate question, approve a save, then reopen it from the library. Check that the source links work.
+3. Open Debate in a verified account. Ask a Debate question and check that it saves after its quotes pass validation. Reopen it from My Debates and check the source links. Ask to edit or delete the saved debate and check that it prompts for approval.
 4. Verify the Google sign-in path, and check that a distinct account cannot access the first account's local saved debate. Check that signing in to the same account in a different Chrome profile shows no saved debates. With a test account close to its limit, verify that hosted research stops at the limit and that page-only Ask still works.
 5. Check that the account’s daily usage document records feature totals. Sign out and verify reopening the panel still gives access to Digest while Ask and Debate require sign-in. Sign back in, remove the saved model key, and check that the next model action asks for it.

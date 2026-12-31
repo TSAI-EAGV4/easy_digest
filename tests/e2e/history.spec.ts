@@ -2,7 +2,7 @@
 // of the Ask tab. Real model. SHOTS=<dir> also saves screenshots.
 
 import { expect, test, type Locator } from '@playwright/test';
-import { FIXTURES, launch, overlay, toggle } from './helpers';
+import { apiCalls, FIXTURES, launch, overlay, toggle } from './helpers';
 
 const READY = 120_000;
 const top = (l: Locator) => l.evaluate((e) => e.scrollTop);
@@ -67,8 +67,70 @@ test('chat survives closing (even mid-answer), reloading, and its tab; past chat
   await other.getByTestId('clear-chats').click();
   await expect(other.getByTestId('settings')).toContainText('Deleted 1 past chat');
   await other.getByTestId('tab-ask').click();
-  await expect(other.getByTestId('ask-previous')).toBeDisabled();
+  await other.getByTestId('ask-previous').click();
+  await expect(other.getByText('No previous chats yet.')).toBeVisible();
   await context.close();
+});
+
+test('saved Ask chats open and delete individually without model calls', async () => {
+  const { context, sw } = await launch();
+  try {
+    const articleUrl = `${FIXTURES}/article.html`;
+    const page = await context.newPage();
+    const other = await context.newPage();
+    await page.goto(articleUrl);
+    await other.goto(`${FIXTURES}/short.html`);
+
+    await sw.evaluate(async (url) => {
+      const page = { title: 'Sourdough', url };
+      const first = { id: 'first', kind: 'ask', page, question: 'What is the first step?', turns: 1, model: 'gpt-6-luna', usedAt: 2 };
+      const second = { ...first, id: 'second', question: 'What is the second step?', usedAt: 1 };
+      const body = (chat: typeof first) => ({
+        ...chat,
+        effort: 'medium',
+        turns: [{
+          question: chat.question,
+          selected: '',
+          steps: [],
+          running: false,
+          answer: { title: 'Saved answer', sections: [], sources: [], follow_ups: [], from_page: true },
+        }],
+        history: [],
+      });
+      await chrome.storage.local.set({ chatIndex: [first, second], 'chat:first': body(first), 'chat:second': body(second) });
+    }, articleUrl);
+
+    const openHistory = async (tab: typeof page) => {
+      await tab.bringToFront();
+      await sw.evaluate(async () => {
+        const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        await (globalThis as any).easyDigestMenuClick({ menuItemId: 'history-ask' }, active);
+      });
+    };
+
+    await openHistory(page);
+    await page.getByTestId('previous-chat').filter({ hasText: 'What is the first step?' }).click();
+    await expect(page.getByTestId('ask-answer')).toContainText('Saved answer');
+    await page.getByTestId('close').click();
+    await expect(overlay(page)).toHaveCount(0);
+
+    await openHistory(other);
+    const firstRow = other.getByRole('listitem').filter({ hasText: 'What is the first step?' });
+    await firstRow.getByTestId('delete-previous-chat').click();
+    await firstRow.getByTestId('cancel-delete-previous-chat').click();
+    await expect(firstRow).toBeVisible();
+    await firstRow.getByTestId('delete-previous-chat').click();
+    await firstRow.getByTestId('confirm-delete-previous-chat').click();
+    await expect(firstRow).toHaveCount(0);
+    await expect(other.getByTestId('previous-chat')).toHaveText(/What is the second step/);
+
+    await openHistory(page);
+    await expect(page.getByTestId('ask-turn')).toHaveCount(0);
+    await expect(page.getByTestId('previous-chat')).toHaveText(/What is the second step/);
+    expect(await apiCalls(sw)).toBe(0);
+  } finally {
+    await context.close();
+  }
 });
 
 test('the wheel scrolls the chat, the cards and the boxes inside them, not the page', async () => {

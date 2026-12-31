@@ -38,12 +38,10 @@ describe('local Debate library', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('previews then saves locally and reloads the same profile library', async () => {
+  it('checks quotes, saves locally, and reloads the same profile library', async () => {
     const writer = localDebateLibrary(readSource);
-    expect(await writer.preview('save_debate', draft())).toEqual({ ok: true, data: { before: null } });
-    expect(set).not.toHaveBeenCalled();
     expect(await writer.call('save_debate', draft())).toMatchObject({ ok: true, data: { saved: { id: 'D-1', question: draft().question } } });
-    expect(readSource.mock.calls).toEqual([[reference], [reference]]);
+    expect(readSource.mock.calls).toEqual([[reference]]);
 
     const reopened = localDebateLibrary();
     expect(await reopened.call('list_debates', { query: 'pensions retirees', page_url: article + '/#later' }))
@@ -69,6 +67,18 @@ describe('local Debate library', () => {
     const correct = draft();
     correct.sources[0].replies[0].quote = 'THE independent committee … review of the plan';
     expect(await writer.call('save_debate', correct)).toMatchObject({ ok: true });
+  });
+
+  it('stops before writing when cancelled during quote validation', async () => {
+    const controller = new AbortController();
+    readSource.mockImplementationOnce(async () => {
+      controller.abort();
+      return { ok: true, data: { text: quote } };
+    });
+    const writer = localDebateLibrary(readSource);
+    expect(await writer.call('save_debate', draft(), controller.signal))
+      .toMatchObject({ ok: false, error: 'The debate was stopped before saving.' });
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('serializes writes, blocks duplicates across tabs, and rejects stale approvals', async () => {

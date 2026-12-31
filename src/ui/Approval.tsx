@@ -1,4 +1,4 @@
-// The card that asks the user before the agent changes the library of debates. The server has
+// The card that asks the user before the agent edits or deletes a saved debate. The extension has
 // already checked the change; the card shows what it will do, from the call's own arguments.
 
 import type { ComponentChildren } from 'preact';
@@ -50,20 +50,6 @@ const Voices = ({ sources }: { sources: SourceLike[] }) => (
 function describe({ name, args, before }: ApprovalStep): [string, ComponentChildren] {
   const a = args as any;
   const old = before as { question: string; sources: SourceLike[] } | undefined;
-  if (name === 'save_debate') {
-    return [
-      'Save this debate?',
-      <>
-        <blockquote>{a.question}</blockquote>
-        <ul>
-          <Voice side={a.page_side} position={a.page_position}>
-            <b>Your article</b>
-          </Voice>
-          <Voices sources={a.sources} />
-        </ul>
-      </>,
-    ];
-  }
   if (name === 'delete_debate' && old) {
     return [`Delete debate ${a.debate_id} for good?`, <blockquote>{`${old.question} (${plural(old.sources.length)})`}</blockquote>];
   }

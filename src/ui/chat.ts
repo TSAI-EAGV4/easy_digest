@@ -91,6 +91,7 @@ export class Chat {
   private runs = new Map<string, AskRun>();
   /** Chats that were left while a question was running, until they are opened again. */
   private away = new Map<string, AskState>();
+  private discarded = new Set<string>();
   private listeners = new Set<(s: AskState) => void>();
 
   constructor(
@@ -184,10 +185,11 @@ export class Chat {
 
   /** Opens a past chat, from this page or another. False if it is gone. */
   async open(id: string): Promise<boolean> {
+    if (this.isDiscarded(id)) return false;
     if (id === this.state.id) return true;
     const chat = this.away.has(id) ? null : await this.deps.load(id);
     const live = this.away.get(id);
-    if (!chat && !live) return false;
+    if (this.isDiscarded(id) || (!chat && !live)) return false;
     this.leave();
     if (live) {
       this.away.delete(id);
@@ -196,6 +198,26 @@ export class Chat {
     }
     this.set(cutOff(chat!, 'The page was closed'));
     return true;
+  }
+
+  isDiscarded(id: string): boolean {
+    return this.discarded.has(id);
+  }
+
+  /** Forget a deleted chat without writing any state back to the worker. */
+  discard(id: string) {
+    if (this.isDiscarded(id)) return;
+    this.discarded.add(id);
+    this.runs.get(id)?.stop();
+    this.runs.delete(id);
+    this.away.delete(id);
+    this.set(this.state.id === id ? this.fresh(this.state.model, this.state.effort) : { ...this.state }, false);
+  }
+
+  discardDebate(id: string) {
+    for (const chat of [this.state, ...this.away.values()]) {
+      if (chat.debate?.id === id) this.discard(chat.id);
+    }
   }
 
   /** Opens a saved debate whose own chat is gone. */
@@ -209,14 +231,15 @@ export class Chat {
     if (this.running) this.away.set(this.state.id, this.state);
   }
 
-  ask(question: string, selected: string, page: PageInput, links: PageLink[]) {
+  ask(question: string, selected: string, page: PageInput, links: PageLink[], newDebateQuestion?: string) {
     if (this.running) return;
     const started = Date.now();
     const { id } = this.state;
     // Works on this chat, also when another one is on screen by then.
-    const now = () => (this.state.id === id ? this.state : this.away.get(id)!);
+    const now = () => this.isDiscarded(id) ? undefined : (this.state.id === id ? this.state : this.away.get(id));
     const update = (change: Partial<Turn>, more: Partial<AskState> = {}, save = true) => {
       const chat = now();
+      if (!chat) return;
       this.put({ ...chat, ...more, turns: [...chat.turns.slice(0, -1), { ...chat.turns[chat.turns.length - 1], ...change }] }, save);
     };
     const finished = () => ({ running: false, seconds: (Date.now() - started) / 1000 });
@@ -228,12 +251,13 @@ export class Chat {
       turns: [...this.state.turns, { question, selected, steps: [], running: true }],
     });
     const run = this.deps.api.ask(
-      { kind: this.kind, debate, question, selected, page, links, model, effort, history },
+      { kind: this.kind, debate, question, selected, page, links, model, effort, history, ...(newDebateQuestion ? { newDebateQuestion } : {}) },
       {
         // Steps are only saved with the answer: each carries a full request.
         onStep: (step) => {
           if (step.type === 'thinking') return;
           const chat = now();
+          if (!chat) return;
           const steps = [...chat.turns[chat.turns.length - 1].steps, step];
           const open = debateAfter(steps, chat.debate);
           update({ steps }, open ? { debate: open } : {}, false);
