@@ -109,7 +109,7 @@ function fail(message: string): Result<AccountStatus> {
   return { ok: false, error: { code: 'unknown', message } };
 }
 
-export async function handleAccount(request: AccountRequest): Promise<Result<AccountStatus>> {
+export async function handleAccount(request: AccountRequest, sourceTabId?: number): Promise<Result<AccountStatus>> {
   try {
     const auth = getAccountAuth();
     if (!auth) {
@@ -128,6 +128,8 @@ export async function handleAccount(request: AccountRequest): Promise<Result<Acc
       }
       case 'accountGoogle': {
         if (!googleAvailable()) return fail('Google sign-in is unavailable in this build.');
+        // A side panel has no sender tab. Capture its article before Chrome can open sign-in UI.
+        const tabId = sourceTabId ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []))[0]?.id;
         const result = await chrome.identity.getAuthToken({ interactive: true }).catch(() => undefined);
         if (!result?.token) return fail('Google sign-in did not finish. Check that you’re signed into Chrome and try again.');
         try {
@@ -135,6 +137,10 @@ export async function handleAccount(request: AccountRequest): Promise<Result<Acc
         } catch (error) {
           await chrome.identity.removeCachedAuthToken({ token: result.token }).catch(() => {});
           throw error;
+        }
+        if (tabId != null) {
+          const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => undefined);
+          if (tab) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
         }
         break;
       }

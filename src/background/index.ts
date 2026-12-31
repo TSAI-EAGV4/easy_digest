@@ -407,7 +407,7 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
       sendResponse(fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.'));
       return;
     }
-    const result = isAccountRequest(msg) ? handleAccount(msg).then(async (response) => {
+    const result = isAccountRequest(msg) ? handleAccount(msg, sender.tab?.id).then(async (response) => {
       if (msg.type === 'accountSignOut' && response.ok) await closeSignedOutPanels().catch(() => {});
       return response;
     }) : isModelKeyRequest(msg) ? handleModelKey(msg) : handleAnalytics(msg);
