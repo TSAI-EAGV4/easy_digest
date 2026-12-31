@@ -14,7 +14,7 @@ Chrome stores settings, cached digests, chat history and saved debates on your d
 
 An EasyDigest account is required for Ask and Debate. Digest works with a model key without an account. Google Firebase Authentication manages your email address, account identifier, verification status, sign-in credentials and session. Google sign-in may supply basic profile information to Firebase. Firebase handles email passwords and sends password reset or verification messages at your request.
 
-EasyDigest stores your sign-in email and a lowercase lookup value in the Firestore account record. Authorized EasyDigest administrators use those fields to locate your account and its usage records for account management and support.
+EasyDigest stores your sign-in email in the Firestore account record. Authorized EasyDigest administrators use it to locate your account and its usage records for account management and support.
 
 When you are signed in, EasyDigest stores daily totals for your account for opening the panel, viewing a digest, receiving an Ask or Debate answer, making web searches, and reading sources. The totals help EasyDigest understand feature usage and apply research allowances. Prompts, page text, page URLs, answers, and model keys are excluded from these records. Daily totals are eligible for automatic deletion after 90 days once the Firestore retention policy is active.
 

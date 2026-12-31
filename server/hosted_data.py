@@ -40,12 +40,7 @@ def _read(ref: firestore.DocumentReference, transaction=None) -> dict:
 
 def _email_updates(account: dict, email: str | None) -> dict[str, str]:
     email = (email or "").strip()
-    if not email:
-        return {}
-    normalized = email.lower()
-    if account.get("email") == email and account.get("email_normalized") == normalized:
-        return {}
-    return {"email": email, "email_normalized": normalized}
+    return {"email": email} if email and account.get("email") != email else {}
 
 
 def _utc_now() -> datetime:

@@ -43,7 +43,7 @@ draft_zip="$PWD/easydigest-store-draft.zip"
 
 ## Find an account in Firestore
 
-In **easy_digest_users**, filter `email_normalized` by the full lowercase sign-in email. Account documents use the Firebase Authentication user ID. The server records the email from the signed-in account alongside its usage and preference fields.
+In **easy_digest_users**, filter `email` by the exact sign-in email. Account documents use the Firebase Authentication user ID. The server records the email from the signed-in account alongside its usage and preference fields.
 
 ## Connect Google Analytics
 

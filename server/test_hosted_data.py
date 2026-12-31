@@ -208,17 +208,15 @@ def test_email_refreshes_only_the_authenticated_account_document(setup):
     member = ("easy_digest_users", "member")
     other = ("easy_digest_users", "other")
     db.data[member] = {"plan": "existing-plan", "analytics_declined": True}
-    db.data[other] = {"plan": "free", "email": "Other@example.org", "email_normalized": "other@example.org"}
+    db.data[other] = {"plan": "free", "email": "Other@example.org"}
     other_before = db.data[other].copy()
 
     async def check():
         assert await services.record_usage("member", "ask", email="  First@Example.org  ")
         assert db.data[member]["email"] == "First@Example.org"
-        assert db.data[member]["email_normalized"] == "first@example.org"
 
         await services.reserve("member", "search", email="Second@Example.org")
         assert db.data[member]["email"] == "Second@Example.org"
-        assert db.data[member]["email_normalized"] == "second@example.org"
 
         status = await services.set_analytics("member", False, email="Third@Example.org")
         assert status == {"enabled": False, "available": False, "consentRequired": False}
@@ -227,12 +225,11 @@ def test_email_refreshes_only_the_authenticated_account_document(setup):
         assert db.data[member] == {
             "plan": "existing-plan", "analytics_declined": True, "usage_day_utc": "2027-01-31",
             "searches_used": 1, "source_reads_used": 1, "email": "Third@Example.org",
-            "email_normalized": "third@example.org",
         }
         assert db.data[other] == other_before
         daily = db.data[(*member, "usage_days", "2027-01-31")]
         assert daily["ask_uses"] == daily["digest_uses"] == daily["searches"] == daily["source_reads"] == 1
-        assert {"email", "email_normalized"}.isdisjoint(daily)
+        assert "email" not in daily
         assert db.data[BUDGET_DOC] == {"month_utc": "2027-01", "reserved_usd_mills": 8}
 
     asyncio.run(check())
