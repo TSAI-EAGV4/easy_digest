@@ -36,11 +36,11 @@ TOOL_NAMES = {"web_search", "read_url", "research_usage", "record_usage", "analy
 
 
 class HostedServices(Protocol):
-    async def reserve(self, uid: str, kind: RESEARCH_KIND) -> None: ...
+    async def reserve(self, uid: str, kind: RESEARCH_KIND, *, email: str | None = None) -> None: ...
     async def usage(self, uid: str, research_enabled: bool) -> dict: ...
-    async def record_usage(self, uid: str, kind: USAGE_KIND) -> bool: ...
+    async def record_usage(self, uid: str, kind: USAGE_KIND, *, email: str | None = None) -> bool: ...
     async def analytics_status(self, uid: str) -> dict: ...
-    async def set_analytics(self, uid: str, enabled: bool) -> dict: ...
+    async def set_analytics(self, uid: str, enabled: bool, *, email: str | None = None) -> dict: ...
 
 
 class ResearchLog(Middleware):
@@ -92,7 +92,7 @@ def create_server(token_verifier: TokenVerifier, *, services: HostedServices | N
             raise web.ResearchLimit("Verify your email in EasyDigest Settings to unlock free web research.")
         if not os.environ.get("EXA_API_KEY"):
             raise web.ResearchLimit("EasyDigest web research is temporarily unavailable.")
-        await services.reserve(caller.client_id, kind)
+        await services.reserve(caller.client_id, kind, email=caller.claims.get("email"))
 
     @server.tool(annotations=WEB)
     async def web_search(
@@ -124,7 +124,8 @@ def create_server(token_verifier: TokenVerifier, *, services: HostedServices | N
     @server.tool(annotations=CHANGES)
     async def record_usage(kind: USAGE_KIND) -> dict:
         """For EasyDigest: increment one feature count for the signed-in account's UTC day."""
-        return {"recorded": await services.record_usage(require_caller().client_id, kind)}
+        caller = require_caller()
+        return {"recorded": await services.record_usage(caller.client_id, kind, email=caller.claims.get("email"))}
 
     @server.tool(annotations=READ_ONLY)
     async def analytics_status() -> dict:
@@ -134,7 +135,8 @@ def create_server(token_verifier: TokenVerifier, *, services: HostedServices | N
     @server.tool(annotations=CHANGES)
     async def set_analytics(enabled: StrictBool) -> dict:
         """For EasyDigest: enable or disable Analytics for the signed-in account."""
-        return await services.set_analytics(require_caller().client_id, enabled)
+        caller = require_caller()
+        return await services.set_analytics(caller.client_id, enabled, email=caller.claims.get("email"))
 
     return server
 

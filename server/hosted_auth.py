@@ -29,12 +29,16 @@ class FirebaseTokenVerifier(TokenVerifier):
         provider = claims.get("firebase", {}).get("sign_in_provider")
         if not isinstance(uid, str) or not uid or provider not in ("google.com", "password"):
             return None
+        identity: dict[str, bool | str] = {"email_verified": claims.get("email_verified") is True}
+        email = claims.get("email")
+        if isinstance(email, str):
+            identity["email"] = email
         return AccessToken(
             token=token,
             client_id=uid,
             scopes=[RESEARCH],
             expires_at=claims["exp"],
-            claims={"email_verified": claims.get("email_verified") is True},
+            claims=identity,
         )
 
 

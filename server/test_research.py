@@ -205,18 +205,18 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
         async def usage(self, uid, enabled):
             return {"account": uid, "available": enabled}
 
-        async def reserve(self, uid, kind):
-            quota.append((uid, kind))
+        async def reserve(self, uid, kind, *, email):
+            quota.append((uid, kind, email))
 
-        async def record_usage(self, uid, kind):
-            usage_calls.append((uid, kind))
+        async def record_usage(self, uid, kind, *, email):
+            usage_calls.append((uid, kind, email))
             return True
 
         async def analytics_status(self, uid):
             return {"enabled": False, "available": True}
 
-        async def set_analytics(self, uid, enabled):
-            assert uid == "alice"
+        async def set_analytics(self, uid, enabled, *, email):
+            assert (uid, email) == ("alice", "alice@example.test")
             return {"enabled": enabled, "available": True}
 
     def verify(token, **_):
@@ -224,6 +224,7 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
             raise auth.InvalidIdTokenError("sample failure")
         return {
             "uid": token, "firebase": {"sign_in_provider": "password"}, "exp": 4_000_000_000,
+            "email": f"{token}@example.test",
             "email_verified": token != "unverified",
         }
 
@@ -263,12 +264,14 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
         assert json.loads(result("unverified", "record_usage", {"kind": "ask"})["content"][0]["text"]) == {"recorded": True}
         assert result("alice", "record_usage", {"kind": "search"})["isError"]
         assert result("alice", "record_usage", {"kind": "digest", "prompt": "private input marker"})["isError"]
-        assert usage_calls == [("unverified", "ask")]
+        assert result("alice", "record_usage", {"kind": "digest", "email": "other@example.test"})["isError"]
+        assert usage_calls == [("unverified", "ask", "unverified@example.test")]
         assert json.loads(result("alice", "analytics_status")["content"][0]["text"]) == {"enabled": False, "available": True}
         assert json.loads(result("alice", "set_analytics", {"enabled": True})["content"][0]["text"]) == {"enabled": True, "available": True}
         assert result("alice", "set_analytics", {"enabled": "true"})["isError"]
         assert result("alice", "set_analytics", {"enabled": True, "client_id": "107.42"})["isError"]
         assert not result("alice", "web_search", {"query": "remote work"})["isError"]
         assert not result("bob", "read_url", {"url": "https://example.org/study"})["isError"]
-        assert quota == [("alice", "search"), ("bob", "read")]
+        assert quota == [("alice", "search", "alice@example.test"), ("bob", "read", "bob@example.test")]
     assert "private input marker" not in caplog.text
+    assert "@example.test" not in caplog.text

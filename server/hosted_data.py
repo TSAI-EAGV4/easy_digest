@@ -38,6 +38,16 @@ def _read(ref: firestore.DocumentReference, transaction=None) -> dict:
     return ref.get(transaction=transaction, timeout=READ_TIMEOUT).to_dict() or {}
 
 
+def _email_updates(account: dict, email: str | None) -> dict[str, str]:
+    email = (email or "").strip()
+    if not email:
+        return {}
+    normalized = email.lower()
+    if account.get("email") == email and account.get("email_normalized") == normalized:
+        return {}
+    return {"email": email, "email_normalized": normalized}
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -71,7 +81,7 @@ class FirestoreServices:
             "consentRequired": not enabled and account.get("analytics_declined") is not True,
         }
 
-    async def set_analytics(self, uid: str, enabled: bool) -> dict:
+    async def set_analytics(self, uid: str, enabled: bool, *, email: str | None = None) -> dict:
         available = self.analytics.available
         if enabled and not available:
             return await self.analytics_status(uid)
@@ -80,7 +90,9 @@ class FirestoreServices:
         @firestore.transactional
         def set_preference(transaction):
             account = _read(user, transaction)
-            updates = {} if "plan" in account else {"plan": "free"}
+            updates: dict = _email_updates(account, email)
+            if "plan" not in account:
+                updates["plan"] = "free"
             if enabled:
                 if client_id(account) is None:
                     updates["analytics_client_id"] = new_client_id()
@@ -97,7 +109,7 @@ class FirestoreServices:
         await asyncio.to_thread(set_preference, self.db.transaction())
         return {"enabled": enabled, "available": available, "consentRequired": False}
 
-    async def record_usage(self, uid: str, kind: str) -> bool:
+    async def record_usage(self, uid: str, kind: str, *, email: str | None = None) -> bool:
         field = FEATURE_FIELDS[kind]
         user = self.users.document(_account_id(uid))
 
@@ -109,8 +121,11 @@ class FirestoreServices:
             current = _read(day_record, transaction)
             if current.get(field, 0) >= DAILY_FEATURE_COUNT_MAX:
                 return False, None
+            updates = _email_updates(account, email)
             if not account:
-                transaction.set(user, {"plan": "free"}, merge=True)
+                updates["plan"] = "free"
+            if updates:
+                transaction.set(user, updates, merge=True)
             _increment_usage(transaction, day_record, day, field)
             return True, client_id(account)
 
@@ -118,7 +133,7 @@ class FirestoreServices:
         await self.analytics.send(identifier, kind)
         return recorded
 
-    async def reserve(self, uid: str, kind: ResearchKind) -> None:
+    async def reserve(self, uid: str, kind: ResearchKind, *, email: str | None = None) -> None:
         user = self.users.document(_account_id(uid))
         cost = EXA_COST[kind]
 
@@ -138,7 +153,9 @@ class FirestoreServices:
             if spent >= MONTHLY_BUDGET or spent + cost > MONTHLY_BUDGET:
                 raise ResearchLimit("EasyDigest has reached its monthly web research budget. Try again next month.")
             counts[field] += 1
-            transaction.set(user, {"plan": account.get("plan", "free"), "usage_day_utc": day, **counts}, merge=True)
+            transaction.set(user, {
+                "plan": account.get("plan", "free"), "usage_day_utc": day, **counts, **_email_updates(account, email),
+            }, merge=True)
             transaction.set(self.budget, {"month_utc": month, "reserved_usd_mills": spent + cost})
             _increment_usage(transaction, _usage_day(user, day), day, RESEARCH_FIELDS[kind])
             return client_id(account)

@@ -41,6 +41,10 @@ draft_zip="$PWD/easydigest-store-draft.zip"
 (cd "$draft_dir" && zip -q -X -r "$draft_zip" manifest.json icons)
 ```
 
+## Find an account in Firestore
+
+In **easy_digest_users**, filter `email_normalized` by the full lowercase sign-in email. Account documents use the Firebase Authentication user ID. The server records the email from the signed-in account alongside its usage and preference fields.
+
 ## Connect Google Analytics
 
 Use the **Easy Digest Chrome Extension** web stream linked to the Easy Digest Firebase project. In Analytics, open the stream’s **Measurement Protocol API secrets** and have the property owner review the data collection acknowledgement. After acknowledgement, create an **Easy Digest Cloud Run** API secret for the stream. Store it with the Exa key in the `easy-digest-secret` Secret Manager entry as a JSON object with string fields `EXA_API_KEY` and `EASYDIGEST_GA_API_SECRET`. Grant the `easy-digest-runtime` service account Secret Accessor on that entry and run the Cloud Run service as that identity. [Measurement Protocol setup](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events) · [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
