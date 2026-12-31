@@ -177,6 +177,21 @@ def dev_verifier(token: str) -> StaticTokenVerifier:
     return StaticTokenVerifier({token: {"client_id": "easydigest-dev", "scopes": []}})
 
 
+def hosted_api_keys() -> tuple[str, str]:
+    raw = os.environ.get("EASYDIGEST_SECRETS")
+    if raw is None and not os.environ.get("K_SERVICE"):
+        return os.environ.get("EXA_API_KEY", ""), os.environ.get("EASYDIGEST_GA_API_SECRET", "")
+
+    names = ("EXA_API_KEY", "EASYDIGEST_GA_API_SECRET")
+    try:
+        data = json.loads(raw or "")
+    except ValueError:
+        raise RuntimeError("EASYDIGEST_SECRETS must contain a JSON object.") from None
+    if not isinstance(data, dict) or not all(isinstance(data.get(name), str) and data[name].strip() for name in names):
+        raise RuntimeError("EASYDIGEST_SECRETS must contain nonempty EXA_API_KEY and EASYDIGEST_GA_API_SECRET values.")
+    return data[names[0]].strip(), data[names[1]].strip()
+
+
 def run_hosted() -> None:
     from firebase_admin import firestore
 
@@ -187,11 +202,13 @@ def run_hosted() -> None:
     project_id = os.environ.get("EASYDIGEST_FIREBASE_PROJECT", "").strip()
     if not project_id:
         sys.exit("Set EASYDIGEST_FIREBASE_PROJECT before starting EasyDigest on Cloud Run.")
+    exa_api_key, analytics_api_secret = hosted_api_keys()
+    os.environ["EXA_API_KEY"] = exa_api_key
     options = http_options(hosted=True)
     app = initialize(project_id)
     analytics = MeasurementProtocol(
         os.environ.get("EASYDIGEST_GA_MEASUREMENT_ID", ""),
-        os.environ.get("EASYDIGEST_GA_API_SECRET", ""),
+        analytics_api_secret,
     )
     server = create_server(FirebaseTokenVerifier(app), services=FirestoreServices(firestore.client(app=app), analytics))
     port = int(os.environ.get("PORT", "8080"))

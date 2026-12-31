@@ -43,14 +43,14 @@ draft_zip="$PWD/easydigest-store-draft.zip"
 
 ## Connect Google Analytics
 
-Use the **Easy Digest Chrome Extension** web stream linked to the Easy Digest Firebase project. In Analytics, open the stream’s **Measurement Protocol API secrets** and have the property owner review the data-collection acknowledgement. After acknowledgement, create an **Easy Digest Cloud Run** API secret for this stream and store it in the `easy-digest-ga-measurement-protocol` Secret Manager secret. Grant the `easy-digest-runtime` service account Secret Accessor on that secret and use that identity for the Cloud Run service. [Google's Chrome extension Analytics guidance](https://developer.chrome.com/docs/extensions/how-to/integrate/google-analytics), [Measurement Protocol setup](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events)
+Use the **Easy Digest Chrome Extension** web stream linked to the Easy Digest Firebase project. In Analytics, open the stream’s **Measurement Protocol API secrets** and have the property owner review the data collection acknowledgement. After acknowledgement, create an **Easy Digest Cloud Run** API secret for the stream. Store it with the Exa key in the `easy-digest-secret` Secret Manager entry as a JSON object with string fields `EXA_API_KEY` and `EASYDIGEST_GA_API_SECRET`. Grant the `easy-digest-runtime` service account Secret Accessor on that entry and run the Cloud Run service as that identity. [Measurement Protocol setup](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events) · [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
 
 Configure these only on Cloud Run:
 
 | Setting | Value |
 | --- | --- |
-| `EASYDIGEST_GA_MEASUREMENT_ID` | The linked web stream’s measurement ID |
-| `EASYDIGEST_GA_API_SECRET` | Secret Manager reference for the stream’s Measurement Protocol API secret |
+| `EASYDIGEST_SECRETS` | The `easy-digest-secret` JSON value mounted as an environment variable. Pin a numbered version. |
+| `EASYDIGEST_GA_MEASUREMENT_ID` | The linked web stream’s public measurement ID, set separately as a regular environment variable. |
 
 Validate the six allowlisted events through Google’s validation endpoint before forwarding any production data. These events support feature counts in the Events report. The extension does not supply page-view, session attribution, or engagement-time data. Check that a fresh account sends no events, that a consenting account sends the expected test events, and that turning consent off stops new events without disabling EasyDigest or resetting Firestore research allowances. [Validate Measurement Protocol events](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events)
 
