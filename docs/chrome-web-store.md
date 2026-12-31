@@ -69,6 +69,7 @@ Validate the six allowlisted events through Google’s validation endpoint befor
 | --- | --- |
 | `activeTab` and `scripting` | Read and show the panel on the tab the user invokes using the toolbar, shortcut or context menu. |
 | `contextMenus` | Offer the page and selected-text Ask actions. |
+| `sidePanel` | Open EasyDigest account and model settings alongside the current tab. |
 | `storage` and `unlimitedStorage` | Remember app settings, preserve browser-local digest and chat history and store the information needed to resume a session. |
 | `identity` | Start Google sign-in when requested by the user. |
 | OpenAI and Anthropic hosts | Send model requests and test the API key the user provided. |

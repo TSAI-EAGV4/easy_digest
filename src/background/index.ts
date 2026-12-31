@@ -305,8 +305,10 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       return { ok: true };
     case 'clearCache':
       return { ok: true, removed: await clearCache() };
-    case 'openOptions':
-      await chrome.runtime.openOptionsPage();
+    case 'openAccountSettings':
+      if (tab?.id == null) return fail('unknown', 'Open account settings from a browser tab.');
+      // Keep the browser user gesture from the content script's button click.
+      await chrome.sidePanel.open({ tabId: tab.id });
       return { ok: true };
     case 'loadPdfReader':
       await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, files: ['pdf-reader.js'] });

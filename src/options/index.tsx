@@ -1,4 +1,4 @@
-// Full-page settings. Account credentials are entered only on this extension page.
+// Extension-owned settings for the side panel, onboarding, and Chrome's options entry.
 
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
@@ -28,6 +28,10 @@ style.textContent =
   .ed-account { margin-bottom: 36px; }
   .ed-account .ed-settings-actions { flex-wrap: wrap; }
   .ed-key-actions { flex-wrap: wrap; margin-top: 10px; padding-top: 0; border-top: 0; }
+  @media (max-width: 480px) {
+    .ed-options { padding: 24px 16px; }
+    .ed-options .ed-settings-actions { flex-wrap: wrap; }
+  }
   `;
 document.head.appendChild(style);
 document.body.classList.add('ed');

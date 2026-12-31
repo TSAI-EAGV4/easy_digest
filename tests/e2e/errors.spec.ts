@@ -70,3 +70,37 @@ test('settings: the two models, effort and save', async () => {
   expect(saved2).toMatchObject({ effort: 'medium', model: 'gpt-6-luna' });
   await context.close();
 });
+
+test('settings: opens account and model settings beside the current page', async () => {
+  const { context, sw } = await launch();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${FIXTURES}/short.html`);
+    await toggle(sw, page);
+    await page.getByTestId('settings-btn').click();
+
+    const { tabId, tabCount, panelPath } = await sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const tabs = await chrome.tabs.query({});
+      const panel = await chrome.sidePanel.getOptions({ tabId: tab.id });
+      // Headless Chromium cannot show the browser's panel chrome. Record the API call.
+      const panelCalls: chrome.sidePanel.OpenOptions[] = [];
+      Object.assign(globalThis, { panelCalls });
+      chrome.sidePanel.open = async (options) => { panelCalls.push(options); };
+      return { tabId: tab.id, tabCount: tabs.length, panelPath: panel.path };
+    });
+
+    await page.getByTestId('open-extension-settings').click();
+    await expect.poll(() => sw.evaluate(() => (globalThis as any).panelCalls)).toEqual([{ tabId }]);
+    expect(panelPath).toBe('options.html');
+    expect(await sw.evaluate(async () => (await chrome.tabs.query({})).length)).toBe(tabCount);
+    const [activeTabId] = await sw.evaluate(async () => {
+      return (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).map((tab) => tab.id);
+    });
+    expect(activeTabId).toBe(tabId);
+    await expect(page.getByTestId('settings')).toBeVisible();
+    await expect(page).toHaveURL(`${FIXTURES}/short.html`);
+  } finally {
+    await context.close();
+  }
+});

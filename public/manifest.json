@@ -19,7 +19,7 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["activeTab", "contextMenus", "scripting", "storage", "unlimitedStorage"],
+  "permissions": ["activeTab", "contextMenus", "sidePanel", "scripting", "storage", "unlimitedStorage"],
   "host_permissions": ["https://api.openai.com/*", "https://api.anthropic.com/*", "http://127.0.0.1:8765/*", "file:///*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
@@ -31,6 +31,9 @@
     "matches": ["https://*/*", "http://*/*", "file:///*"]
   }],
   "options_page": "options.html",
+  "side_panel": {
+    "default_path": "options.html"
+  },
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+D" },

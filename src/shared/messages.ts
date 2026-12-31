@@ -45,7 +45,7 @@ export type Request =
   | { type: 'getSettings' }
   | { type: 'saveSettings'; settings: Settings }
   | { type: 'clearCache' }
-  | { type: 'openOptions' }
+  | { type: 'openAccountSettings' }
   /** Inject pdf-reader.js into the sender's tab. */
   | { type: 'loadPdfReader' }
   /** Read the local PDF open in the sender's tab; returns base64. */
@@ -92,7 +92,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   getSettings: SettingsView;
   saveSettings: { ok: true };
   clearCache: { ok: true; removed: number };
-  openOptions: { ok: true };
+  openAccountSettings: { ok: true };
   loadPdfReader: { ok: true };
   readLocalPdf: Result<string>;
   loadPage: SavedPage;

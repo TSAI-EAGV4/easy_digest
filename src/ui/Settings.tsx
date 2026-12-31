@@ -113,8 +113,8 @@ export function Settings(props: {
     }
   }, true);
 
-  const openOptions = () => run(async () => {
-    const result = await send({ type: 'openOptions' });
+  const openAccountSettings = () => run(async () => {
+    const result = await send({ type: 'openAccountSettings' });
     if (result.ok !== true) throw new Error('Extension settings could not be opened');
   });
 
@@ -218,7 +218,7 @@ export function Settings(props: {
           {keyAction && feedback}
         </div>
       </> : <div class="ed-field">
-        <button class="ed-btn" data-testid="open-extension-settings" disabled={busy} onClick={openOptions}>Open account and model settings</button>
+        <button class="ed-btn" data-testid="open-extension-settings" disabled={busy} onClick={openAccountSettings}>Open account and model settings</button>
       </div>}
 
       {!onboarding && <>

@@ -975,7 +975,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               title={accountFeatures === 'signIn' ? 'Sign in to use Ask and Debate' : accountFeatures === 'error' ? 'Couldn’t check sign-in' : 'Checking sign-in…'}
               text="Use Google or email and password. Digest remains available without an account."
               actions={accountFeatures !== 'checking' && (
-                <button class="ed-btn is-primary" onClick={() => void send({ type: 'openOptions' })}>Open account settings</button>
+                <button class="ed-btn is-primary" onClick={() => void send({ type: 'openAccountSettings' })}>Open account settings</button>
               )}
             />
           </div>
@@ -1250,7 +1250,7 @@ function ErrorNotice({ error, onRetry, onSettings }: { error: AppError; onRetry:
       actions={
         <>
           {needsSettings && (
-            <button class="ed-btn is-primary" data-testid="open-settings" onClick={error.code === 'sign_in' ? () => void send({ type: 'openOptions' }) : onSettings}>
+            <button class="ed-btn is-primary" data-testid="open-settings" onClick={error.code === 'sign_in' ? () => void send({ type: 'openAccountSettings' }) : onSettings}>
               Open settings
             </button>
           )}
