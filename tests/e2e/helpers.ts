@@ -6,8 +6,9 @@ import fs from 'node:fs';
 export const FIXTURES = 'http://localhost:4317';
 const EXT = path.resolve('dist-test');
 
-export async function launch(): Promise<{ context: BrowserContext; sw: Worker }> {
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easydigest-'));
+export async function launch(
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'easydigest-')),
+): Promise<{ context: BrowserContext; sw: Worker }> {
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
     headless: true,

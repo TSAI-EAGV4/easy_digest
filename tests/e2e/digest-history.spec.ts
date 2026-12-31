@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiCalls, FIXTURES, launch, overlay, toggle } from './helpers';
+import { apiCalls, FIXTURES, launch, overlay, setSettings, toggle } from './helpers';
 
 test('reopens previous digests and revisits the same URL without a provider call', async () => {
   const { context, sw } = await launch();
@@ -51,5 +51,81 @@ test('reopens previous digests and revisits the same URL without a provider call
     expect(await apiCalls(sw)).toBe(0);
   } finally {
     await context.close();
+  }
+});
+
+
+test('reuses a generated Digest after Chromium restarts on the same profile', async ({}, testInfo) => {
+  const profile = testInfo.outputPath('digest-restart-profile');
+  const url = `${FIXTURES}/article.html`;
+  const overview = 'Sourdough uses wild yeast and lactic acid bacteria.';
+  const first = await launch(profile);
+  try {
+    await setSettings(first.sw, { model: 'gpt-6-luna', apiKeyOverride: 'fixture-only-model-key' });
+    await first.sw.evaluate((overview) => {
+      const original = globalThis.fetch.bind(globalThis);
+      globalThis.fetch = async (input, init) => {
+        if (/^https:\/\/api\.(openai|anthropic)\.com\/.*models$/.test(String(input))) {
+          return new Response(null, { status: 204 });
+        }
+        if (String(input) !== 'https://api.openai.com/v1/responses') return original(input, init);
+        const { name, schema } = JSON.parse(String(init?.body)).text.format;
+        let output;
+        switch (name) {
+          case 'easydigest_core':
+            output = {
+              title: 'How sourdough works', overview, conclusion: 'Give fermentation enough time.',
+              points: Array.from({ length: schema.properties.points.minItems }, (_, i) => ({
+                heading: `Fermentation point ${i + 1}`, summary: 'A starter needs time.',
+                source_quote: 'A sourdough starter is a stable community of wild yeasts and lactic acid bacteria.',
+              })),
+            };
+            break;
+          case 'easydigest_overview_levels':
+            output = { takeaway: overview, three_bullets: ['Flour', 'Water', 'Time'], overview_short: overview };
+            break;
+          case 'easydigest_point_details':
+            output = { points: schema.properties.points.items.properties.id.enum.map((id: string) => ({
+              id, gist: 'Give the starter time.', detail: 'The starter ferments as it sits.',
+            })) };
+            break;
+          default:
+            return new Response(null, { status: 400 });
+        }
+        const event = {
+          type: 'response.completed',
+          response: { output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(output) }] }] },
+        };
+        return new Response(`data: ${JSON.stringify(event)}\n\n`);
+      };
+    }, overview);
+
+    const page = await first.context.newPage();
+    await page.goto(url);
+    await toggle(first.sw, page);
+    await expect(page.getByTestId('overview')).toHaveText(overview);
+    await expect(page.getByTestId('levels-pending')).toHaveCount(0);
+    expect(await apiCalls(first.sw)).toBe(3);
+  } finally {
+    await first.context.close();
+  }
+
+  const restarted = await launch(profile);
+  try {
+    // Guard against contacting a live model even if the cache check regresses.
+    await restarted.sw.evaluate(() => {
+      const original = globalThis.fetch.bind(globalThis);
+      globalThis.fetch = (input, init) => /^https:\/\/api\.(openai|anthropic)\.com\//.test(String(input))
+        ? Promise.resolve(new Response(null, { status: init?.method === 'HEAD' ? 204 : 503 }))
+        : original(input, init);
+    });
+    const page = await restarted.context.newPage();
+    await page.goto(url);
+    await toggle(restarted.sw, page);
+    await expect(page.getByTestId('overview')).toHaveText(overview);
+    await expect(page.getByTestId('model-meta')).toContainText('from cache');
+    expect(await apiCalls(restarted.sw)).toBe(0);
+  } finally {
+    await restarted.context.close();
   }
 });
