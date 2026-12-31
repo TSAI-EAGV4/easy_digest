@@ -48,11 +48,12 @@ describe('MCP client', () => {
   });
 
   it('uses the authenticated control path for Analytics status and opt-out', async () => {
-    const fetch = vi.fn(async (_url: string, _init: RequestInit) => rpcReply(text({ enabled: false, available: true })));
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => rpcReply(text({ enabled: false, available: true })))
+      .mockResolvedValueOnce(rpcReply(text({ enabled: false, available: true, consentRequired: true })));
     vi.stubGlobal('fetch', fetch);
     const connection = { url: 'https://easydigest.example.com/mcp', token: async () => 'firebase-session-token' };
     await expect(hostedAnalyticsPreference(connection, { type: 'analyticsStatus' })).resolves
-      .toEqual({ ok: true, data: { enabled: false, available: true } });
+      .toEqual({ ok: true, data: { enabled: false, available: true, consentRequired: true } });
     await expect(hostedAnalyticsPreference(connection, { type: 'setAnalytics', enabled: false })).resolves
       .toEqual({ ok: true, data: { enabled: false, available: true } });
     expect(fetch.mock.calls.map(([, init]) => {

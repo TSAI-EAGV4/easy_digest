@@ -18,7 +18,7 @@ When you are signed in, EasyDigest stores daily totals for your account for open
 
 ## Optional Google Analytics
 
-You can enable or disable Google Analytics in EasyDigest Settings. The default is off. If enabled, the hosted service sends Google Analytics fixed events for panel opens, digest views, Ask and Debate answers, web searches, and source reads. Events include a random, resettable Analytics identifier. EasyDigest keeps the active identifier on the account to honor this preference across devices. Turning Analytics off stops new reporting and removes the identifier from the account. Turning it back on creates a new identifier.
+The Google Analytics switch is selected by default in EasyDigest Settings. Sharing starts after you choose **Start sharing**. You can turn the switch off at any time. When sharing is active, the hosted service sends Google Analytics fixed events for panel opens, digest views, Ask and Debate answers, web searches, and source reads. Events include a random, resettable Analytics identifier. EasyDigest saves your choice on the account so it applies across devices. Turning Analytics off stops new reporting and removes the identifier from the account. Turning it back on creates a new identifier.
 
 Analytics events exclude your Firebase account ID, email, page addresses, page content, prompts, answers, saved debates, and model keys. EasyDigest disables advertising data use and personalized advertising in these requests. The Google Analytics choice is separate from the daily usage counts that EasyDigest keeps in Firestore. [Google’s privacy policy](https://policies.google.com/privacy)
 

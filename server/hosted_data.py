@@ -64,7 +64,12 @@ class FirestoreServices:
     async def analytics_status(self, uid: str) -> dict:
         user = self.users.document(_account_id(uid))
         account = await asyncio.to_thread(_read, user)
-        return {"enabled": client_id(account) is not None, "available": self.analytics.available}
+        enabled = client_id(account) is not None
+        return {
+            "enabled": enabled,
+            "available": self.analytics.available,
+            "consentRequired": not enabled and account.get("analytics_declined") is not True,
+        }
 
     async def set_analytics(self, uid: str, enabled: bool) -> dict:
         available = self.analytics.available
@@ -75,14 +80,22 @@ class FirestoreServices:
         @firestore.transactional
         def set_preference(transaction):
             account = _read(user, transaction)
-            if enabled and client_id(account) is None:
-                defaults = {} if "plan" in account else {"plan": "free"}
-                transaction.set(user, {**defaults, "analytics_client_id": new_client_id()}, merge=True)
-            elif not enabled and "analytics_client_id" in account:
-                transaction.update(user, {"analytics_client_id": firestore.DELETE_FIELD})
+            updates = {} if "plan" in account else {"plan": "free"}
+            if enabled:
+                if client_id(account) is None:
+                    updates["analytics_client_id"] = new_client_id()
+                clear = "analytics_declined"
+            else:
+                if account.get("analytics_declined") is not True:
+                    updates["analytics_declined"] = True
+                clear = "analytics_client_id"
+            if clear in account:
+                updates[clear] = firestore.DELETE_FIELD
+            if updates:
+                transaction.set(user, updates, merge=True)
 
         await asyncio.to_thread(set_preference, self.db.transaction())
-        return {"enabled": enabled, "available": available}
+        return {"enabled": enabled, "available": available, "consentRequired": False}
 
     async def record_usage(self, uid: str, kind: str) -> bool:
         field = FEATURE_FIELDS[kind]

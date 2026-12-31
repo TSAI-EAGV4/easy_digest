@@ -161,7 +161,9 @@ export async function hostedAnalyticsPreference(
   if (!out.ok || !out.data || typeof out.data !== 'object') return fail('server', unavailable);
   const data = out.data as Record<string, unknown>;
   if (typeof data.enabled !== 'boolean' || typeof data.available !== 'boolean') return fail('server', unavailable);
-  return { ok: true, data: { enabled: data.enabled, available: data.available } };
+  const status: AnalyticsPreference = { enabled: data.enabled, available: data.available };
+  if (typeof data.consentRequired === 'boolean') status.consentRequired = data.consentRequired;
+  return { ok: true, data: status };
 }
 
 async function callTool(

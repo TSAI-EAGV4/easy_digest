@@ -48,21 +48,15 @@ class Transaction:
 
     def set(self, ref, values, merge=False):
         assert not self.read_only
-        before = self.data.get(ref.path, {}) if merge else {}
-        updates = {
-            key: before.get(key, 0) + value.value if isinstance(value, firestore.Increment) else value
-            for key, value in values.items()
-        }
-        self.data[ref.path] = {**before, **updates}
-
-    def update(self, ref, values):
-        assert not self.read_only
-        record = self.data[ref.path]
+        record = dict(self.data.get(ref.path, {})) if merge else {}
         for key, value in values.items():
             if value is firestore.DELETE_FIELD:
                 record.pop(key, None)
+            elif isinstance(value, firestore.Increment):
+                record[key] = record.get(key, 0) + value.value
             else:
                 record[key] = value
+        self.data[ref.path] = record
 
 
 class Database:
@@ -226,29 +220,36 @@ def test_analytics_consent_is_account_scoped_and_resets_the_random_identifier(se
     monkeypatch.setattr(hosted_data, "new_client_id", lambda: next(generated))
 
     async def check():
-        assert await services.analytics_status("member") == {"enabled": False, "available": True}
+        pending = {"enabled": False, "available": True, "consentRequired": True}
+        opted_in = {"enabled": True, "available": True, "consentRequired": False}
+        opted_out = {"enabled": False, "available": True, "consentRequired": False}
+        assert await services.analytics_status("member") == pending
         await services.record_usage("member", "ask")
         await services.reserve("member", "search")
         assert not sent
 
-        assert await services.set_analytics("member", True) == {"enabled": True, "available": True}
+        assert await services.set_analytics("member", True) == opted_in
         first_id = db.data[member]["analytics_client_id"]
         assert first_id == "1234.5678"
-        assert await services.set_analytics("member", True) == {"enabled": True, "available": True}
+        assert await services.analytics_status("member") == opted_in
+        assert await services.set_analytics("member", True) == opted_in
         assert db.data[member]["analytics_client_id"] == first_id
-        assert await services.analytics_status("other") == {"enabled": False, "available": True}
+        assert await services.analytics_status("other") == pending
         await services.record_usage("member", "ask")
         await services.reserve("member", "read")
         assert sent == [(first_id, "ask"), (first_id, "read")]
 
-        assert await services.set_analytics("member", False) == {"enabled": False, "available": True}
+        assert await services.set_analytics("member", False) == opted_out
+        assert db.data[member]["analytics_declined"] is True
         assert "analytics_client_id" not in db.data[member]
         await services.record_usage("member", "ask")
         await services.reserve("member", "search")
         assert len(sent) == 2
+        assert await services.analytics_status("member") == opted_out
         assert db.data[member]["plan"] == "existing-plan" and db.data[member]["example_preference"] is True
-        await services.set_analytics("member", True)
+        assert await services.set_analytics("member", True) == opted_in
         assert db.data[member]["analytics_client_id"] != first_id
+        assert "analytics_declined" not in db.data[member]
 
     asyncio.run(check())
 
@@ -257,13 +258,20 @@ def test_analytics_unavailable_preserves_opt_out(setup):
     db, services, _ = setup
 
     async def check():
-        absent = {"enabled": False, "available": False}
-        assert await services.set_analytics("member", True) == absent
+        pending = {"enabled": False, "available": False, "consentRequired": True}
+        opted_out = {"enabled": False, "available": False, "consentRequired": False}
+        assert await services.set_analytics("member", True) == pending
         assert not db.data
         member = ("easy_digest_users", "member")
-        db.data[member] = {"plan": "free", "analytics_client_id": "1.2"}
-        assert await services.analytics_status("member") == {"enabled": True, "available": False}
-        assert await services.set_analytics("member", False) == absent
-        assert db.data[member] == {"plan": "free"}
+        assert await services.set_analytics("member", False) == opted_out
+        assert await services.set_analytics("member", True) == opted_out
+        assert db.data[member] == {"plan": "free", "analytics_declined": True}
+
+        legacy = ("easy_digest_users", "legacy")
+        db.data[legacy] = {"plan": "free", "analytics_client_id": "1.2"}
+        assert await services.analytics_status("legacy") == {"enabled": True, "available": False, "consentRequired": False}
+        assert db.data[legacy] == {"plan": "free", "analytics_client_id": "1.2"}
+        assert await services.set_analytics("legacy", False) == opted_out
+        assert db.data[legacy] == {"plan": "free", "analytics_declined": True}
 
     asyncio.run(check())

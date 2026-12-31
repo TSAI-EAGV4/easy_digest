@@ -30,6 +30,7 @@ export type AnalyticsRequest = { type: 'analyticsStatus' } | { type: 'setAnalyti
 export interface AnalyticsPreference {
   enabled: boolean;
   available: boolean;
+  consentRequired?: boolean;
 }
 
 export type Request =

@@ -42,17 +42,20 @@ export function AnalyticsSettings() {
     return () => { mounted.current = false; };
   }, []);
 
+  const awaitingConsent = status?.available === true && status.consentRequired === true;
+  const checked = status?.enabled === true || awaitingConsent;
+
   return (
     <div class="ed-field">
       <label class="ed-check">
         <input
           type="checkbox"
           aria-describedby="ed-analytics-detail"
-          checked={status?.enabled === true}
+          checked={checked}
           disabled={busy || !status || (!status.available && !status.enabled)}
           onChange={(event) => {
             const enabled = event.currentTarget.checked;
-            event.currentTarget.checked = status?.enabled === true;
+            event.currentTarget.checked = checked;
             void update(enabled);
           }}
         />
@@ -60,7 +63,9 @@ export function AnalyticsSettings() {
       </label>
       <p id="ed-analytics-detail" class="ed-field-help">
         When enabled, Google Analytics receives feature events and a resettable identifier while you’re signed in. EasyDigest keeps separate daily feature and research counts for your account.
+        {awaitingConsent && ' Sharing starts when you choose Start sharing.'}
       </p>
+      {awaitingConsent && <button class="ed-btn" disabled={busy} onClick={() => void update(true)}>Start sharing</button>}
       {busy && <p class="ed-field-help" role="status">{status ? 'Saving Analytics preference…' : 'Checking Analytics availability…'}</p>}
       {status && !status.available && <p class="ed-field-help" role="status">Google Analytics is currently unavailable.</p>}
       {error && <p class="ed-field-help" role="alert">{error}</p>}
