@@ -129,19 +129,6 @@ function autoSavedId(step: AskStep): string | undefined {
   return (step.result.data as { saved?: { id: string } } | null)?.saved?.id;
 }
 
-function hasAutoSave(steps: AskStep[]) {
-  let savedId: string | undefined;
-  for (const step of steps) {
-    const created = autoSavedId(step);
-    if (created) savedId = created;
-    if (step.type === 'tool' && step.name === 'delete_debate' && step.result.ok) {
-      const deleted = (step.result.data as { deleted?: { id: string } } | null)?.deleted?.id;
-      if (deleted === savedId) savedId = undefined;
-    }
-  }
-  return !!savedId;
-}
-
 /** A chat that went on while another one was opened. */
 function Away({ chat, onOpen }: { chat: AskState; onOpen: () => void }) {
   const t = chat.turns[chat.turns.length - 1];
@@ -159,18 +146,27 @@ function Away({ chat, onOpen }: { chat: AskState; onOpen: () => void }) {
 }
 
 /** `children`: the debate, which lists its own sources. Without `onAsk` there are no follow-ups. */
-function Answer({ answer, onAsk, children }: { answer: AskAnswer; onAsk?: (q: string) => void; children?: ComponentChildren }) {
+function Answer({ answer, onAsk, children, showSummary = true }: {
+  answer: AskAnswer;
+  onAsk?: (q: string) => void;
+  children?: ComponentChildren;
+  showSummary?: boolean;
+}) {
   return (
     <div class="ed-answer" data-testid="ask-answer">
-      <h3>{answer.title}</h3>
-      {answer.sections.map((s, i) => (
-        <section key={i}>
-          <h4>{s.heading}</h4>
-          <RichText text={s.body} />
-        </section>
-      ))}
+      {showSummary && (
+        <>
+          <h3>{answer.title}</h3>
+          {answer.sections.map((s, i) => (
+            <section key={i}>
+              <h4>{s.heading}</h4>
+              <RichText text={s.body} />
+            </section>
+          ))}
+        </>
+      )}
       {children}
-      {!children && (answer.sources.length > 0 || answer.from_page) && (
+      {showSummary && !children && (answer.sources.length > 0 || answer.from_page) && (
         <div class="ed-sources">
           <span class="ed-sources-label">Sources</span>
           {answer.from_page && <span class="ed-chip is-static">This page</span>}
@@ -232,12 +228,6 @@ export function ChatView(
   const running = state.turns.some((t) => t.running);
   const effortAt = ASK_EFFORTS.findIndex((e) => e.id === state.effort);
   const atHome = !state.turns.length && !state.debate;
-  const lastTurn = state.turns.at(-1);
-  const turnKey = `${state.id}-${state.turns.length}`;
-  const liveTurn = useRef('');
-  useLayoutEffect(() => {
-    if (liveTurn.current !== turnKey) liveTurn.current = lastTurn?.running ? turnKey : '';
-  }, [turnKey, lastTurn?.running]);
   /** Counts the changes made, so the debate on screen is drawn again after each. */
   const changes = state.turns.flatMap((t) => t.steps).filter((s) =>
     s.type === 'tool' && s.result.ok && (s.approved || autoSavedId(s))
@@ -419,8 +409,8 @@ export function ChatView(
         )}
         {state.turns.map((t, i) => {
           const waiting = t.running && pendingApproval(t.steps);
-          const showSaveStatus = !behind && props.chat.kind === 'debate' && t === lastTurn;
-          const saved = showSaveStatus && liveTurn.current === turnKey && hasAutoSave(t.steps);
+          const id = shownDebate(t);
+          const newlySaved = typeof id === 'string' && t.steps.some((step) => autoSavedId(step) === id);
           return (
             <div class="ed-turn" key={`${state.id}-${i}`} data-testid="ask-turn">
               <div class="ed-question">
@@ -431,15 +421,10 @@ export function ChatView(
               {behind
                 ? inspect(t.steps, { earlier: state.turns.slice(0, i).flatMap((x) => x.steps), running: t.running, answerTitle: t.answer?.title })
                 : t.running && !waiting && <Progress steps={t.steps} />}
-              {showSaveStatus && (
-                <div class="ed-saved" role="status" data-testid={saved ? 'debate-saved' : undefined}>
-                  {saved ? 'Saved to My Debates' : ''}
-                </div>
-              )}
               {t.answer && (
                 <div hidden={behind}>
-                  <Answer answer={t.answer} onAsk={props.onAsk}>
-                    {i === debateTurn && debate(shownDebate(t)!)}
+                  <Answer answer={t.answer} onAsk={props.onAsk} showSummary={!newlySaved}>
+                    {i === debateTurn && id !== undefined && debate(id)}
                   </Answer>
                 </div>
               )}

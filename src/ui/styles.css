@@ -995,12 +995,6 @@
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
-.ed-saved {
-  font-size: 13px;
-  color: var(--accent);
-  font-weight: 600;
-}
-
 /* Dark theme: the accent is light, so text on it must be dark. */
 .ed.is-dark .ed-btn.is-primary,
 .ed.is-dark .ed-peek-pill,

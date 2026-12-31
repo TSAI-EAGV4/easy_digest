@@ -203,7 +203,7 @@ An article gives one point of view. The **Debate** tab shows what others say.
 
 1. **Pick a question.** The tab lists up to five questions the page takes a side on, or type your own.
 2. The agent searches the web for other sources, also for the opposite view, and reads them.
-3. EasyDigest checks the quotes and saves the finished debate in Chrome. **Saved to My Debates** confirms the local save.
+3. EasyDigest checks the quotes and saves the finished debate in Chrome. Open it again from **My Debates**.
 4. **The debate opens in the panel.** Click **Side by side** for a wider panel with your article on the left and the replies on
    the right.
 

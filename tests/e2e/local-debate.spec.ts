@@ -57,8 +57,8 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
           output = [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ topics: [] }) }] }];
         } else {
           const answer = {
-            title: 'Overnight fermentation',
-            sections: [{ heading: 'What changes', body: 'Time and temperature both matter.' }],
+            title: 'Debate saved and shown',
+            sections: [{ heading: 'Done', body: 'Saved to My Debates' }],
             sources: [{ title: 'Cool fermentation', url: source }],
             from_page: true,
             follow_ups: ['How long is enough?', 'How cold is too cold?', 'How should beginners try this?'],
@@ -83,9 +83,11 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
     await page.getByTestId('ask-input').fill(question);
     await page.getByTestId('ask-send').click();
     const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('debateLibrary')).debateLibrary);
-    await expect(page.getByTestId('debate-saved')).toHaveText('Saved to My Debates');
+    const rendered = page.getByTestId('ask-answer');
+    await expect(rendered).toBeVisible();
+    await expect(page.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
+    await expect(page.getByTestId('ask-turn')).not.toContainText(/Debate saved and shown|Saved to My Debates/i);
     await expect(page.getByTestId('approval')).toHaveCount(0);
-    await expect(page.getByTestId('ask-answer')).toBeVisible();
     await expect.poll(stored).toMatchObject({ debates: [{ id: 'D-1', question }] });
     expect(await sw.evaluate(() => (globalThis as any).testResearchRequests)).toEqual([{ name: 'read_url', args: { url: source } }]);
 
@@ -99,6 +101,7 @@ test('automatically saves Debate in Chrome despite a retired library setting', a
     });
     await secondPage.getByTestId('saved-debate').filter({ hasText: question }).click();
     await expect(secondPage.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
+    await expect(secondPage.getByTestId('ask-turn')).not.toContainText(/Debate saved and shown|Saved to My Debates/i);
     await secondPage.getByTestId('all-debates').click();
     const row = secondPage.getByRole('listitem').filter({ hasText: question });
     await row.getByTestId('delete-saved-debate').click();

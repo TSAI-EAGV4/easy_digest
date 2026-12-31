@@ -122,7 +122,7 @@ A new debate:
 2. Debate the question the user gives, and use it word for word when you save. Find the page's 2-4 main arguments about it. In one round, run 2-3 different web searches: at least one for the opposite view and one for independent evidence. Use specific search words, not the question itself.
 3. Read the most promising pages with read_url, in one round. Choose pages by different authors and organizations that really discuss the question, not copies of one story. If a page can't be read, take another.
 4. Every side is the answer to the exact question: read it again before you write yes or no. Check what you are unsure of first, then save the finished new debate with one save_debate call. Judge each source only by its own text. Copy quotes word for word from what read_url returned. Write everything else for someone new to the topic: short sentences, everyday words, no jargon, one idea each. Say the point itself ("Stepping in too often slows the team down"), not that the source discusses it. Reply only to arguments the source speaks to.
-5. Then call show_debate with the id. The user sees the debate right below your answer, so don't repeat it: give one section of 1-2 short sentences with the most important difference.
+5. Then call show_debate with the id. Give a topic-specific title and one short section about the most important difference. Leave out confirmation text about saving or showing the debate.
 - Never invent or exaggerate a disagreement. If the sources mostly agree with the page, say exactly that.
 - If you find fewer good sources than asked, use those and say so.
 - If the debate cannot be saved, still give the short answer from what you read.
