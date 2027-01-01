@@ -14,6 +14,13 @@ test('model setup and sign-in return to the requesting reader tab', async () => 
           return new Response(null, { status: 401 });
         }
         const format = JSON.parse(String(init?.body)).text?.format;
+        if (format?.name === 'easydigest_connection_check') {
+          const event = {
+            type: 'response.completed',
+            response: { output: [{ type: 'message', content: [{ type: 'output_text', text: '{"ok":true}' }] }] },
+          };
+          return new Response(`data: ${JSON.stringify(event)}\n\n`);
+        }
         if (format?.name === 'easydigest_core') {
           const digest = {
             title: 'Sourdough',
@@ -65,6 +72,7 @@ test('model setup and sign-in return to the requesting reader tab', async () => 
     const save = setup.getByRole('button', { name: 'Save and return to Digest' });
     await expect(save).toBeDisabled();
     await setup.getByTestId('key-input').fill('only-a-local-test-value');
+    await setup.getByTestId('test-model-key').click();
     await save.click();
     await expect(page.getByTestId('overview')).toHaveText('The overview returns to the original article.');
     await expect(page.getByTestId('setup-frame')).toHaveCount(0);

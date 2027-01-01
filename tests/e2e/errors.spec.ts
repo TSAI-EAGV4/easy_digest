@@ -3,18 +3,30 @@
 import { expect, test } from '@playwright/test';
 import { activeBadge, apiCalls, FIXTURES, launch, overlay, toggle } from './helpers';
 
-test('invalid key shows "rejected" with a settings button, then recovers', async () => {
+test('a key rejected after saving opens model setup', async () => {
   const { context, sw } = await launch();
   await sw.evaluate(() => {
     const original = globalThis.fetch.bind(globalThis);
-    globalThis.fetch = (input, init) => String(input) === 'https://api.openai.com/v1/responses'
-      ? Promise.resolve(new Response(null, { status: 401 }))
-      : original(input, init);
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== 'https://api.openai.com/v1/responses') return original(input, init);
+      if (JSON.parse(String(init?.body)).text?.format?.name !== 'easydigest_connection_check') {
+        return new Response(null, { status: 401 });
+      }
+      const event = {
+        type: 'response.completed',
+        response: { output: [{ type: 'message', content: [{ type: 'output_text', text: '{"ok":true}' }] }] },
+      };
+      return new Response(`data: ${JSON.stringify(event)}\n\n`);
+    };
   });
   const options = await context.newPage();
   await options.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
-  await options.getByTestId('key-input').fill('sk-invalid-easydigest-test-key');
-  await options.getByRole('button', { name: 'Save key', exact: true }).click();
+  await options.getByTestId('key-input').fill('temporary-fixture-key');
+  const save = options.getByRole('button', { name: 'Save key', exact: true });
+  await expect(save).toBeDisabled();
+  await options.getByTestId('test-model-key').click();
+  await expect(save).toBeEnabled();
+  await save.click();
   await expect(options.getByText('OpenAI API key saved.')).toBeVisible();
   const page = await context.newPage();
   await page.goto(`${FIXTURES}/article.html`);
@@ -43,6 +55,13 @@ test('first-use model setup returns to the open Digest', async () => {
           return new Response(null, { status: 401 });
         }
         const { name, schema } = JSON.parse(String(init?.body)).text.format;
+        if (name === 'easydigest_connection_check') {
+          const event = {
+            type: 'response.completed',
+            response: { output: [{ type: 'message', content: [{ type: 'output_text', text: '{"ok":true}' }] }] },
+          };
+          return new Response(`data: ${JSON.stringify(event)}\n\n`);
+        }
         if (name !== 'easydigest_core') return new Response(null, { status: 400 });
         const digest = {
           title: 'Digest after saving the key',
@@ -76,7 +95,32 @@ test('first-use model setup returns to the open Digest', async () => {
     await expect(settings.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
     const save = settings.getByRole('button', { name: 'Save and return to Digest' });
     await expect(save).toBeDisabled();
-    await settings.getByTestId('key-input').fill(key);
+    const input = settings.getByTestId('key-input');
+    const testKey = settings.getByTestId('test-model-key');
+    await input.fill('rejected-fixture-key');
+    await expect(save).toBeDisabled();
+    await testKey.click();
+    await expect(settings.getByRole('alert')).toContainText('mistyped');
+    await expect(save).toBeDisabled();
+    await input.fill(key);
+    await expect(save).toBeDisabled();
+    await testKey.click();
+    await expect(save).toBeEnabled();
+
+    const model = settings.getByTestId('model-select');
+    await model.selectOption('claude-haiku-5-5');
+    await expect(save).toBeDisabled();
+    await model.selectOption('gpt-6-luna');
+    await input.fill(key);
+    await expect(save).toBeDisabled();
+    await testKey.click();
+    await expect(save).toBeEnabled();
+    await input.fill(key + '-changed');
+    await expect(save).toBeDisabled();
+    await input.fill(key);
+    await expect(save).toBeDisabled();
+    await testKey.click();
+    await expect(save).toBeEnabled();
     await save.click();
     await expect(page.getByTestId('setup-frame')).toHaveCount(0);
     await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');

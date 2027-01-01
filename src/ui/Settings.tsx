@@ -38,6 +38,7 @@ export function Settings(props: {
   const [environmentModel, setEnvironmentModel] = useState<string | null>(null);
   const [storedKeys, setStoredKeys] = useState<KeyStatus>({ openai: false, anthropic: false });
   const [key, setKey] = useState('');
+  const [keyTested, setKeyTested] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [status, setStatus] = useState('');
@@ -62,6 +63,8 @@ export function Settings(props: {
   const provider = anthropic ? 'Anthropic' : 'OpenAI';
   const hasKey = storedKeys[anthropic ? 'anthropic' : 'openai'];
   const hasEnvKey = environmentModel !== null && isClaude(environmentModel) === anthropic;
+  const typedKey = key.trim();
+  const canSave = !busy && (typedKey ? keyTested : !keySetup || hasKey || hasEnvKey);
 
   const update = (patch: Partial<SettingsT>) => {
     setSettings({ ...settings, ...patch });
@@ -96,9 +99,11 @@ export function Settings(props: {
   };
 
   const save = (forKey = false) => run(async () => {
-    if (key.trim()) {
-      if (!acceptKeyResponse(await send({ type: 'modelKeySave', model: settings.model, key: key.trim() }))) return;
+    if (!canSave) return;
+    if (typedKey) {
+      if (!acceptKeyResponse(await send({ type: 'modelKeySave', model: settings.model, key: typedKey }))) return;
       setKey('');
+      setKeyTested(false);
     }
     const next = onboarding ? { ...settings, askModel: settings.model } : settings;
     const result = await send({ type: 'saveSettings', settings: next });
@@ -109,14 +114,18 @@ export function Settings(props: {
   }, forKey || keySetup);
 
   const testKey = () => run(async () => {
-    const typedKey = key.trim();
+    setKeyTested(false);
     const result = await send({ type: 'modelKeyTest', model: settings.model, ...(typedKey ? { key: typedKey } : {}) });
-    if (acceptKeyResponse(result)) setStatus(`${provider} API key works with this model.`);
+    if (acceptKeyResponse(result)) {
+      setKeyTested(!!typedKey);
+      setStatus(`${provider} API key works with this model.`);
+    }
   }, true);
 
   const removeKey = () => run(async () => {
     if (acceptKeyResponse(await send({ type: 'modelKeyRemove', model: settings.model }))) {
       setKey('');
+      setKeyTested(false);
       setStatus(`${provider} API key removed.`);
     }
   }, true);
@@ -145,12 +154,12 @@ export function Settings(props: {
       <h2>{keySetup ? 'Set up your model' : props.embedded ? 'Model and reading preferences' : 'Settings'}</h2>
       {onboarding && (
         <p class="ed-settings-sub">
-          Choose a model and save its API key. Digest works without an account. Sign in to EasyDigest to use Ask and Debate.
+          Choose a model, test its API key, then save it. Digest works without an account. Sign in to EasyDigest to use Ask and Debate.
           Your chosen model provider receives page content and questions and bills you for API usage.
         </p>
       )}
       {props.embedded?.requireKey && (
-        <p class="ed-settings-sub">Choose a model and save its API key. Your provider receives the content needed for model requests and bills you for usage.</p>
+        <p class="ed-settings-sub">Choose a model, test its API key, then save it. Your provider receives the content needed for model requests and bills you for usage.</p>
       )}
 
       <div class="ed-field">
@@ -163,6 +172,7 @@ export function Settings(props: {
           disabled={busy}
           onChange={(e) => {
             setKey('');
+            setKeyTested(false);
             update({ model: e.currentTarget.value });
           }}
         >
@@ -189,22 +199,24 @@ export function Settings(props: {
           disabled={busy}
           onInput={(event) => {
             setKey(event.currentTarget.value);
+            setKeyTested(false);
             setStatus('');
             setError('');
           }}
         />
         <p class="ed-field-help">Your key stays with this Chrome profile and is sent directly to {provider} with model requests. Testing may count toward your usage.</p>
         <div class="ed-settings-actions ed-key-actions">
-          <button class="ed-btn" data-testid="test-model-key" disabled={busy || (!key.trim() && !hasKey && !hasEnvKey)} onClick={testKey}>
+          <button class="ed-btn" data-testid="test-model-key" disabled={busy || (!typedKey && !hasKey && !hasEnvKey)} onClick={testKey}>
             Test key
           </button>
           {!keySetup && !props.embedded && (
-            <button class="ed-btn" disabled={busy || !key.trim()} onClick={() => save(true)}>
+            <button class="ed-btn" disabled={!typedKey || !canSave} onClick={() => save(true)}>
               Save key
             </button>
           )}
           {hasKey && <button class="ed-btn" data-testid="remove-model-key" disabled={busy} onClick={removeKey}>Remove saved key</button>}
         </div>
+        {typedKey && !keyTested && !busy && <p class="ed-field-help">Run Test key before saving.</p>}
         {keyAction && busy && <p class="ed-field-help" role="status">Working…</p>}
         {keyAction && feedback}
       </div>
@@ -272,7 +284,7 @@ export function Settings(props: {
         <button
           class="ed-btn is-primary"
           data-testid="save-settings"
-          disabled={busy || (keySetup && !key.trim() && !hasKey && !hasEnvKey)}
+          disabled={!canSave}
           onClick={() => save()}
         >
           {props.embedded?.saveLabel ?? (onboarding ? 'Save and continue' : 'Save')}
