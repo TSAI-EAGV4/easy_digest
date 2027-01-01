@@ -62,7 +62,7 @@ export type Request =
   | { type: 'debateData'; id: string | null; grant: string }
   | { type: 'setupFrameGrant' }
   | { type: 'setupFrameClaim'; grant: string }
-  | { type: 'submitFeedback'; submissionId: string; message: string; category?: FeedbackCategory }
+  | { type: 'submitFeedback'; accountId: string; submissionId: string; message: string; category?: FeedbackCategory }
   | { type: 'researchUsage' }
   | { type: 'accountFeatures' }
   | { type: 'digestModelReady' }

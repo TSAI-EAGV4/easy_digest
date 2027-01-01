@@ -423,7 +423,8 @@ async function handleFeedback(msg: Extract<Request, { type: 'submitFeedback' }>,
   if (msg.category !== undefined && !FEEDBACK_CATEGORIES.includes(msg.category)) {
     return fail('unknown', 'Choose an available feedback category or leave it blank.');
   }
-  const token = await hostedTokenProvider();
+  if (typeof msg.accountId !== 'string' || !msg.accountId) return signInRequired();
+  const token = await hostedTokenProvider(msg.accountId);
   if (!token) return signInRequired();
   return submitHostedFeedback({ url: hostedUrl, token }, msg.submissionId, message, chrome.runtime.getManifest().version, msg.category);
 }

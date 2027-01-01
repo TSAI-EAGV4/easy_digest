@@ -54,7 +54,7 @@ export function Feedback() {
     setSent(false);
     try {
       const result = await send({
-        type: 'submitFeedback', submissionId, message: text, ...(category ? { category } : {}),
+        type: 'submitFeedback', accountId: user.id, submissionId, message: text, ...(category ? { category } : {}),
       });
       if (result.ok) {
         lastAttempt.current = null;
