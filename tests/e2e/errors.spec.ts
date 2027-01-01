@@ -308,6 +308,10 @@ test('bulk Settings deletes require confirmation and preserve data when dismisse
     await sw.evaluate((items) => chrome.storage.local.set(items), entries);
     const stored = () => sw.evaluate((keys) => chrome.storage.local.get(keys), Object.keys(entries));
     const page = await context.newPage();
+    const focusWarnings: string[] = [];
+    page.on('console', (message) => {
+      if (/blocked autofocusing/i.test(message.text())) focusWarnings.push(message.text());
+    });
     await page.goto(`${FIXTURES}/short.html`);
     await toggle(sw, page);
     await page.getByTestId('settings-btn').click();
@@ -319,14 +323,18 @@ test('bulk Settings deletes require confirmation and preserve data when dismisse
 
     await deleteChats.click();
     await expect(chatsDialog).toBeVisible();
+    const cancelChats = chatsDialog.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancelChats).toBeFocused();
     expect(await stored()).toEqual(entries);
-    await chatsDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await cancelChats.click();
     await expect(chatsDialog).toBeHidden();
     expect(await stored()).toEqual(entries);
 
     await clearCache.click();
     await expect(cacheDialog).toBeVisible();
-    await cacheDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    const cancelCache = cacheDialog.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancelCache).toBeFocused();
+    await cancelCache.click();
     await expect(cacheDialog).toBeHidden();
     expect(await stored()).toEqual(entries);
     await clearCache.click();
@@ -343,6 +351,7 @@ test('bulk Settings deletes require confirmation and preserve data when dismisse
     await cacheDialog.getByRole('button', { name: 'Clear cache', exact: true }).click();
     await expect(settings.getByText('Cleared 2 cached items', { exact: true })).toBeVisible();
     await expect.poll(stored).toEqual(retained);
+    expect(focusWarnings).toEqual([]);
     expect(await apiCalls(sw)).toBe(0);
   } finally {
     await context.close();

@@ -347,7 +347,7 @@ export function Settings(props: {
           <h3 id="ed-delete-title">{deleteChoice.title}</h3>
           <p id="ed-delete-description">{deleteChoice.description}</p>
           <div class="ed-delete-actions">
-            <button class="ed-btn" type="button" autofocus onClick={() => deleteDialog.current?.close()}>Cancel</button>
+            <button class="ed-btn" type="button" onClick={() => deleteDialog.current?.close()}>Cancel</button>
             <button class="ed-btn ed-delete-confirm" type="button" onClick={() => {
               deleteDialog.current?.close();
               if (confirmDelete === 'chats') void clearChats();
