@@ -51,19 +51,27 @@ export function zoomPrompt(page: PageInput, digest: Digest, level: DigestZoom): 
 Write exactly three short bullets covering the page's most important points, in the page's order.`,
     };
   }
-  const instructions = level === -1
-    ? 'Write a one-sentence overview and a gist under 10 words for each point, keeping the same ids.'
-    : 'Write a short paragraph explaining each point with the page’s specifics, keeping the same ids.';
+  const summary = `A default digest of this page already exists:
+Overview: ${digest.overview}
+${outline(digest)}
+Conclusion: ${digest.conclusion}`;
+  if (level === -1) {
+    return {
+      system: RULES,
+      user: `Use the existing digest below as the source for the outline. Only shorten what it already says.
+
+${summary}
+
+Write a one-sentence overview and a gist under 10 words for each point, keeping the same ids.`,
+    };
+  }
   return {
     system: RULES,
     user: `${pageBlock(page)}
 
-A default digest of this page already exists:
-Overview: ${digest.overview}
-${outline(digest)}
-Conclusion: ${digest.conclusion}
+${summary}
 
-${instructions}`,
+Write a short paragraph explaining each point with the page’s specifics, keeping the same ids.`,
   };
 }
 

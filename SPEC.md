@@ -181,7 +181,7 @@ can think longer than that on a long page.
 |---|---|---|
 | `core` | Overlay opens (cache miss) or Regenerate | The default view: title, overview, points (heading, summary, source quote), conclusion. Streamed and drawn as it arrives |
 | `bullets` | First request for −2 | Three bullets for the page |
-| `outline` | First request for −1 | Short overview and a one-line gist per point |
+| `outline` | First request for −1 | Short overview and a one-line gist per point, condensed from the default Digest |
 | `explained` | First request for +1 | Expanded summaries for the digest points |
 | `deepen_point` | A point is zoomed to +2 and has no cached detail | That point’s detailed view |
 | `deepen_all` | Global zoom to +2 with points missing cached detail | All remaining points in one call |

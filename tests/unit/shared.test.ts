@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clampLevel, countWords, hash, normalizeForMatch, normalizeUrl, readingTime, truncateWords } from '../../src/shared/util';
 import { missingDeep, showsPoints, toMarkdown, viewWords } from '../../src/shared/view';
 import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../fixtures/sample-digest';
-import { deepenPrompt } from '../../src/background/prompts';
+import { deepenPrompt, zoomPrompt } from '../../src/background/prompts';
 import { coreSchema, deepenSchema, zoomSchema, pointRange } from '../../src/background/schema';
 import { coreToDigest } from '../../src/background/digest';
 import { mergeDigestLevel, savedDigestLevel } from '../../src/shared/view';
@@ -94,6 +94,19 @@ describe('schemas', () => {
     check(coreSchema(1000));
     for (const level of [-2, -1, 1] as const) check(zoomSchema(level, ['p1', 'p2']));
     check(deepenSchema());
+  });
+  it('builds Outline from the default Digest and keeps the article for other zoom levels', () => {
+    const page: PageInput = {
+      url: 'https://ex.com', title: 'T', siteName: '', text: 'Original article body', wordCount: 100, coveragePct: 100,
+    };
+    const outline = zoomPrompt(page, SAMPLE_DIGEST, -1).user;
+    expect(outline).not.toContain(page.text);
+    expect(outline).toContain(SAMPLE_DIGEST.overview);
+    for (const point of SAMPLE_DIGEST.points) {
+      expect(outline).toContain(`${point.id}. ${point.heading}: ${point.summary}`);
+    }
+    expect(zoomPrompt(page, SAMPLE_DIGEST, -2).user).toContain(page.text);
+    expect(zoomPrompt(page, SAMPLE_DIGEST, 1).user).toContain(page.text);
   });
   it('every deepen call of a page starts with the same text, so the prompt cache matches', () => {
     const page: PageInput = { url: 'https://ex.com', title: 'T', siteName: '', text: 'Body', wordCount: 100, coveragePct: 100 };
