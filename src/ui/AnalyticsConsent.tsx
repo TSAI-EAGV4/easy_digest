@@ -39,7 +39,7 @@ export function useAnalyticsConsent() {
 
 function AnalyticsConsent({ sharing, onFinish }: { sharing: SharingOffer; onFinish: () => void }) {
   const [analytics, setAnalytics] = useState(sharing.analytics);
-  const [performance, setPerformance] = useState(false);
+  const [performance, setPerformance] = useState(sharing.performance);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -72,7 +72,7 @@ function AnalyticsConsent({ sharing, onFinish }: { sharing: SharingOffer; onFini
     <section class="ed-settings ed-analytics-prompt" aria-labelledby="ed-analytics-prompt-title">
       <h2 id="ed-analytics-prompt-title" tabIndex={-1} ref={heading}>Help improve EasyDigest</h2>
       <p class="ed-field-help">
-        Choose what to share while you’re signed in. You can change your choices in Settings anytime.
+        Choose what to share while you’re signed in. Sharing starts when you click Start sharing. You can change your choices in Settings anytime.
       </p>
       {sharing.analytics && <div class="ed-field">
         <label class="ed-check">
