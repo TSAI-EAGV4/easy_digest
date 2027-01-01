@@ -165,17 +165,30 @@ test('settings: the two models, effort and save', async () => {
   await expect(select).toHaveValue('gpt-6-luna');
   const values = await select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   expect(values).toEqual(['gpt-6-luna', 'claude-haiku-5-5']);
+  const advanced = page.getByText('Advanced settings', { exact: true });
+  await expect(page.getByRole('group', { name: 'Reasoning effort' })).toBeHidden();
+  await expect(page.getByTestId('fast-first-view')).toBeHidden();
+  await expect(page.getByTestId('priority')).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Theme' })).toBeHidden();
+  await advanced.click();
   await expect(page.getByTestId('effort-medium')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('fast-first-view')).not.toBeChecked();
+  await expect(page.getByTestId('priority')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible();
 
   await page.getByTestId('effort-low').click();
+  await page.getByTestId('fast-first-view').check();
+  await page.getByTestId('priority').check();
   await select.selectOption('claude-haiku-5-5');
+  await advanced.click();
+  await expect(page.getByTestId('effort-low')).toBeHidden();
   await page.getByTestId('save-settings').click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  expect(saved).toMatchObject({ effort: 'low', model: 'claude-haiku-5-5' });
+  expect(saved).toMatchObject({ effort: 'low', model: 'claude-haiku-5-5', fastFirstView: true, priority: true });
 
   await select.selectOption('gpt-6-luna');
+  await advanced.click();
   await page.getByTestId('effort-medium').click();
   await page.getByTestId('save-settings').click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
@@ -223,6 +236,8 @@ test('one Settings tab contains account and model controls and returns to Digest
     const settings = page.frameLocator('[data-testid="setup-frame"]');
     await expect(settings.getByRole('heading', { name: 'EasyDigest account' })).toBeVisible();
     await expect(settings.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', PRIVACY_POLICY_URL);
+    await expect(settings.getByTestId('fast-first-view')).toBeHidden();
+    await settings.getByText('Advanced settings', { exact: true }).click();
     await expect(settings.getByTestId('fast-first-view')).toHaveCount(1);
     await expect(settings.getByTestId('priority')).toHaveCount(1);
     await expect(page.getByTestId('fast-first-view')).toHaveCount(0);

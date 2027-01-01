@@ -221,64 +221,68 @@ export function Settings(props: {
         {keyAction && feedback}
       </div>
 
-      {!keySetup && <>
-        <div class="ed-field">
-          <label>Reasoning effort</label>
-          <div class="ed-segment" role="group" aria-label="Reasoning effort">
-            {EFFORTS.map((e) => (
-              <button key={e} aria-pressed={settings.effort === e} data-testid={`effort-${e}`} onClick={() => update({ effort: e })}>
-                {e[0].toUpperCase() + e.slice(1)}
-              </button>
-            ))}
-          </div>
-          <p class="ed-field-help">Higher effort can improve detail and takes longer. The default is {DEFAULT_SETTINGS.effort}.</p>
-          <label class="ed-check">
-            <input
-              type="checkbox"
-              data-testid="fast-first-view"
-              checked={settings.fastFirstView}
-              onChange={(e) => update({ fastFirstView: (e.target as HTMLInputElement).checked })}
-            />
-            <span>
-              <b>Fast first view</b> — write the default view without reasoning so it starts appearing in about a
-              second. The other levels still use the effort above.
-            </span>
-          </label>
-          <label class="ed-check">
-            <input
-              type="checkbox"
-              data-testid="priority"
-              checked={settings.priority}
-              onChange={(e) => update({ priority: (e.target as HTMLInputElement).checked })}
-            />
-            <span>
-              <b>Priority processing</b> — OpenAI models only: replies about 40% faster, but these requests are billed at a higher
-              rate. Off by default.
-            </span>
-          </label>
-        </div>
+      {!keySetup && (
+        <details class="ed-advanced">
+          <summary>Advanced settings</summary>
+          <div class="ed-advanced-fields">
+            <div class="ed-field">
+              <label>Reasoning effort</label>
+              <div class="ed-segment" role="group" aria-label="Reasoning effort">
+                {EFFORTS.map((e) => (
+                  <button key={e} aria-pressed={settings.effort === e} data-testid={`effort-${e}`} onClick={() => update({ effort: e })}>
+                    {e[0].toUpperCase() + e.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <p class="ed-field-help">Higher effort can improve detail and takes longer. The default is {DEFAULT_SETTINGS.effort}.</p>
+              <label class="ed-check">
+                <input
+                  type="checkbox"
+                  data-testid="fast-first-view"
+                  checked={settings.fastFirstView}
+                  onChange={(e) => update({ fastFirstView: (e.target as HTMLInputElement).checked })}
+                />
+                <span>
+                  <b>Fast first view</b> — write the default view without reasoning so it starts appearing in about a
+                  second. The other levels still use the effort above.
+                </span>
+              </label>
+              <label class="ed-check">
+                <input
+                  type="checkbox"
+                  data-testid="priority"
+                  checked={settings.priority}
+                  onChange={(e) => update({ priority: (e.target as HTMLInputElement).checked })}
+                />
+                <span>
+                  <b>Priority processing</b> — OpenAI models only: replies about 40% faster, but these requests are billed at a higher
+                  rate. Off by default.
+                </span>
+              </label>
+            </div>
 
-        <div class="ed-field">
-          <label>Theme</label>
-          <div class="ed-segment" role="group" aria-label="Theme">
-            {THEMES.map((t) => (
-              <button
-                key={t.value}
-                aria-pressed={settings.theme === t.value}
-                data-testid={`theme-${t.value}`}
-                onClick={() => {
-                  update({ theme: t.value });
-                  props.onThemePreview?.(t.value);
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
+            <div class="ed-field">
+              <label>Theme</label>
+              <div class="ed-segment" role="group" aria-label="Theme">
+                {THEMES.map((t) => (
+                  <button
+                    key={t.value}
+                    aria-pressed={settings.theme === t.value}
+                    data-testid={`theme-${t.value}`}
+                    onClick={() => {
+                      update({ theme: t.value });
+                      props.onThemePreview?.(t.value);
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <p class="ed-field-help">"Match page" picks light or dark from the page you're reading.</p>
+            </div>
           </div>
-          <p class="ed-field-help">"Match page" picks light or dark from the page you're reading.</p>
-        </div>
-
-      </>}
+        </details>
+      )}
 
       <div class="ed-settings-actions">
         <button

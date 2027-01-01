@@ -23,6 +23,7 @@ test('overlay follows the page theme, and the theme setting overrides it', async
   // Choosing Dark previews at once, and stays after saving.
   await page.getByTestId('settings-btn').click();
   const embedded = page.frameLocator('[data-testid="setup-frame"]');
+  await embedded.getByText('Advanced settings', { exact: true }).click();
   await embedded.getByTestId('theme-dark').click();
   await expect(ov).toHaveAttribute('data-theme', 'dark');
   await embedded.getByTestId('save-settings').click();
@@ -62,6 +63,7 @@ test('Account and model settings matches the article theme in the side panel', a
     const panelPath = await sw.evaluate(() => chrome.sidePanel.getOptions({}));
     await article.bringToFront();
     await settings.goto(new URL(panelPath.path!, sw.url()).href);
+    await settings.getByText('Advanced settings', { exact: true }).click();
     await expect(settings.getByTestId('theme-auto')).toBeVisible();
     await expect(body).toHaveClass(/\bis-side-panel\b/);
     await expect(body).not.toHaveClass(/\bis-dark\b/);
