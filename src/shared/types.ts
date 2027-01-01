@@ -142,6 +142,8 @@ export interface Settings {
   askModel: string;
 }
 
+export type SettingsPatch = Partial<Omit<Settings, 'apiKeyOverride'>>;
+
 /** Claude models (claude-…) go to Anthropic's API; everything else to OpenAI. */
 export const isClaude = (model: string) => model.startsWith('claude');
 

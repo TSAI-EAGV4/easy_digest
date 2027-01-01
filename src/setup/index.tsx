@@ -45,12 +45,13 @@ function Setup({ mode, returnTo, pageTheme }: SetupFrameInit) {
         <>
           {!model && <Account onSignedIn={() => void analytics.offer(() => {}, true)} />}
           <Settings
-            embedded={{ requireKey: model, saveLabel: `Save and return to ${label}` }}
+            embedded
+            requireKey={model}
             onThemePreview={(choice) => {
               setTheme(choice, pageTheme);
               notifyParent('theme', choice);
             }}
-            onSaved={(_, savedKey) => savedKey ? analytics.offer(done) : done()}
+            onKeySaved={() => analytics.offer(model ? done : () => {})}
           />
         </>
       ))}

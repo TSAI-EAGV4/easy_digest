@@ -1,7 +1,13 @@
 // Theme: matches the page by default; the setting overrides it. No OpenAI calls.
 
 import { expect, test } from '@playwright/test';
+import type { Worker } from '@playwright/test';
 import { apiCalls, FIXTURES, launch, overlay, setSettings, toggle } from './helpers';
+
+const savedTheme = (sw: Worker) => sw.evaluate(async () => {
+  const { settings } = await chrome.storage.local.get<{ settings?: { theme: string } }>('settings');
+  return settings?.theme;
+});
 
 test('overlay follows the page theme, and the theme setting overrides it', async () => {
   const { context, sw } = await launch();
@@ -20,13 +26,14 @@ test('overlay follows the page theme, and the theme setting overrides it', async
   await toggle(sw, page);
   await expect(ov).toHaveAttribute('data-theme', 'light');
 
-  // Choosing Dark previews at once, and stays after saving.
+  // Choosing Dark previews and saves before returning to the reading view.
   await page.getByTestId('settings-btn').click();
   const embedded = page.frameLocator('[data-testid="setup-frame"]');
   await embedded.getByText('Advanced settings', { exact: true }).click();
   await embedded.getByTestId('theme-dark').click();
   await expect(ov).toHaveAttribute('data-theme', 'dark');
-  await embedded.getByTestId('save-settings').click();
+  await expect.poll(() => savedTheme(sw)).toBe('dark');
+  await page.getByRole('button', { name: 'Return to Digest', exact: true }).click();
   await expect(page.getByTestId('setup-frame')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await toggle(sw, page);
@@ -75,6 +82,7 @@ test('Account and model settings matches the article theme in the side panel', a
     await settings.getByTestId('theme-auto').click();
     await expect(body).not.toHaveClass(/\bis-dark\b/);
 
+    await expect.poll(() => savedTheme(sw)).toBe('auto');
     await article.goto(`${FIXTURES}/dark.html`);
     await toggle(sw, article);
     await expect(overlay(article)).toHaveAttribute('data-theme', 'dark');

@@ -1,6 +1,6 @@
 // Settings stored in chrome.storage.local (SPEC §7).
 
-import { DEFAULT_SETTINGS, isClaude, isKnownModel, type Settings } from '../shared/types';
+import { DEFAULT_SETTINGS, isClaude, isKnownModel, type Settings, type SettingsPatch } from '../shared/types';
 import type { ModelAccess } from './llm/types';
 import { REVIEWER_MODEL, reviewerConnection } from './reviewer';
 import { readModelKey, saveModelKey } from './modelKeyVault';
@@ -9,6 +9,7 @@ const KEY = 'settings';
 
 type Stored = Partial<Settings> & { envModel?: string; library?: unknown };
 let migration: Promise<void> | undefined;
+let pendingWrites = Promise.resolve();
 
 function migratePlaintextKey() {
   if (__TEST_BUILD__) return Promise.resolve();
@@ -26,7 +27,7 @@ function migratePlaintextKey() {
   return migration;
 }
 
-export async function getSettings(): Promise<Settings> {
+async function readSettings(): Promise<Settings> {
   await migratePlaintextKey();
   const stored = { ...((await chrome.storage.local.get(KEY))[KEY] as Stored | undefined) };
   // A model picked in settings wins, until EASYDIGEST_MODEL in .env changes.
@@ -39,10 +40,48 @@ export async function getSettings(): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...stored };
 }
 
-export async function saveSettings(s: Settings): Promise<void> {
-  await migratePlaintextKey();
-  const { apiKeyOverride, library: _legacyLibrary, ...settings } = s as Settings & Stored;
-  await chrome.storage.local.set({ [KEY]: { ...settings, ...(__TEST_BUILD__ ? { apiKeyOverride } : {}), envModel: __DEFAULT_MODEL__ } });
+export async function getSettings(): Promise<Settings> {
+  await pendingWrites;
+  return readSettings();
+}
+
+function preferenceChanges(patch: SettingsPatch): SettingsPatch {
+  const { model, askModel, effort, theme, fastFirstView, priority } = patch;
+  if ((model !== undefined && !isKnownModel(model)) || (askModel !== undefined && !isKnownModel(askModel))) {
+    throw new Error('Choose an available model in Settings.');
+  }
+  if ((effort !== undefined && !['low', 'medium', 'high'].includes(effort))
+    || (theme !== undefined && !['auto', 'light', 'dark'].includes(theme))
+    || (fastFirstView !== undefined && typeof fastFirstView !== 'boolean')
+    || (priority !== undefined && typeof priority !== 'boolean')) {
+    throw new Error('One or more preferences could not be saved.');
+  }
+  return {
+    ...(model === undefined ? {} : { model }),
+    ...(askModel === undefined ? {} : { askModel }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(theme === undefined ? {} : { theme }),
+    ...(fastFirstView === undefined ? {} : { fastFirstView }),
+    ...(priority === undefined ? {} : { priority }),
+  };
+}
+
+/** Merge with the latest preferences inside the worker's write queue. */
+export function saveSettings(patch: SettingsPatch, testApiKeyOverride?: string): Promise<void> {
+  const result = pendingWrites.then(async () => {
+    const changes = preferenceChanges(patch);
+    const { apiKeyOverride, ...settings } = await readSettings();
+    await chrome.storage.local.set({
+      [KEY]: {
+        ...settings,
+        ...changes,
+        ...(__TEST_BUILD__ ? { apiKeyOverride: testApiKeyOverride ?? apiKeyOverride } : {}),
+        envModel: __DEFAULT_MODEL__,
+      },
+    });
+  });
+  pendingWrites = result.catch(() => {});
+  return result;
 }
 
 /** The key built in from .env for this model's provider. */

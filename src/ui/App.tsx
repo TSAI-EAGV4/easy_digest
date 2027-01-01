@@ -193,6 +193,16 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
 
   const theme = resolveTheme(themePreview ?? themeChoice, host.pageTheme);
 
+  useEffect(() => {
+    const syncTheme = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !changes.settings) return;
+      const choice = (changes.settings.newValue as { theme?: ThemeChoice } | undefined)?.theme;
+      if (choice === 'light' || choice === 'dark' || choice === 'auto') setThemeChoice(choice);
+    };
+    chrome.storage.onChanged.addListener(syncTheme);
+    return () => chrome.storage.onChanged.removeListener(syncTheme);
+  }, []);
+
   async function finishSetup() {
     const sequence = setupSequence.current;
     if (setup === 'sign-in') {
@@ -562,8 +572,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     chats[kind].switchModel(model);
     chats[kind === 'ask' ? 'debate' : 'ask'].setDefaultModel(model);
     try {
-      const v = await send({ type: 'getSettings' });
-      await send({ type: 'saveSettings', settings: { ...v.settings, askModel: model } });
+      await send({ type: 'saveSettings', settings: { askModel: model } });
     } catch {
       // Not saved; the choice still applies until the overlay closes.
     }
@@ -931,8 +940,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           {setup ? (
             <div class="ed-setup-heading">
               <h1 class="ed-title">{setupTitle}</h1>
-              <button class="ed-btn is-small" data-testid="settings-done" onClick={() => openSetup(null)}>
-                Back to {tabLabel}
+              <button class="ed-btn is-small" data-testid="settings-done" onClick={() => setup === 'sign-in' ? openSetup(null) : void finishSetup()}>
+                Return to {tabLabel}
               </button>
             </div>
           ) : <h1 class="ed-title" title={title}>{title}</h1>}
@@ -988,7 +997,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
         >
           {setup ? (
             <SetupFrame key={`${setup}:${tab}`} mode={setup} returnTo={tab} pageTheme={host.pageTheme}
-              onDone={() => void finishSetup()} onCancel={() => openSetup(null)} onTheme={setThemePreview} />
+              onDone={() => void finishSetup()}
+              onCancel={() => setup === 'sign-in' ? openSetup(null) : void finishSetup()} onTheme={setThemePreview} />
           ) : digestHistory ? (
             <div class="ed-content">
               {savedDigest ? (

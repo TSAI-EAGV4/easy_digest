@@ -95,7 +95,7 @@ Set `EASYDIGEST_REVIEWER_UID` on Cloud Run to the Firebase UID of the dedicated 
 
 ## Reviewer smoke test
 
-1. Install in a fresh Chrome profile. Open EasyDigest on an article, choose **Set up EasyDigest**, check the defaults and enter and test a model key. Select **Save and return to Digest** while signed out.
+1. Install in a fresh Chrome profile. Open EasyDigest on an article, choose **Set up EasyDigest**, check the defaults, enter a model key, and select **Test and save key**. Confirm that a successful check returns to Digest while signed out.
 2. Open a public article and invoke the toolbar button. Generate a Digest and change the zoom level while signed out. Confirm Ask and Debate show a sign-in prompt. Restart Chrome and verify the model key still works.
 3. Open Debate in a verified account. Ask a Debate question and check that it saves after its quotes pass validation. Reopen it from My Debates, check the source links, and ask a read-only follow-up about one of the arguments.
 4. Verify the Google sign-in path, and check that a distinct account cannot access the first account's local saved debate. Check that signing in to the same account in a different Chrome profile shows no saved debates. With a test account close to its limit, verify that hosted research stops at the limit and that page-only Ask still works.

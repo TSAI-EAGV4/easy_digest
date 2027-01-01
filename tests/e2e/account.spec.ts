@@ -69,10 +69,10 @@ test('model setup and sign-in return to the requesting reader tab', async () => 
     await expect(setup.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Digest', selected: true })).toHaveCount(0);
     await expect(setup.getByTestId('model-select')).toHaveValue('gpt-6-luna');
-    const save = setup.getByRole('button', { name: 'Save and return to Digest' });
+    const save = setup.getByTestId('test-model-key');
     await expect(save).toBeDisabled();
     await setup.getByTestId('key-input').fill('only-a-local-test-value');
-    await setup.getByTestId('test-model-key').click();
+    await expect(save).toHaveText('Test and save key');
     await save.click();
     await expect(page.getByTestId('overview')).toHaveText('The overview returns to the original article.');
     await expect(page.getByTestId('setup-frame')).toHaveCount(0);
@@ -101,6 +101,18 @@ test('model setup and sign-in return to the requesting reader tab', async () => 
     await ask.getByTestId('ask-input').fill('What does the page say?');
     await ask.getByTestId('ask-send').click();
     await expect(ask.getByTestId('ask-answer')).toContainText('Answer from the page');
+
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await setup.getByText('Advanced settings', { exact: true }).click();
+    await setup.getByTestId('effort-low').click();
+    const savedEffort = () => sw.evaluate(async () => {
+      const { settings } = await chrome.storage.local.get<{ settings?: { effort: string } }>('settings');
+      return settings?.effort;
+    });
+    await expect.poll(savedEffort).toBe('low');
+    await page.getByRole('button', { name: 'Return to Ask', exact: true }).click();
+    await expect(ask.getByTestId('ask-answer')).toContainText('Answer from the page');
+
     await page.getByTestId('tab-debate').click();
     await expect(page.getByTestId('tab-debate')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('debate')).toBeVisible();

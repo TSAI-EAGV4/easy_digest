@@ -102,7 +102,7 @@ for (const model of ['gpt-6-luna', 'claude-haiku-5-5']) {
     expect(await list.evaluate((e) => e.scrollTop)).toBe(300);
     // The same for the settings.
     await page.getByTestId('settings-btn').click();
-    await expect(page.frameLocator('[data-testid="setup-frame"]').getByTestId('save-settings')).toBeVisible();
+    await expect(page.frameLocator('[data-testid="setup-frame"]').getByTestId('model-select')).toBeVisible();
     await page.getByTestId('settings-done').click();
     await expect(debate.locator('body')).toHaveAttribute('data-same', 'yes');
     await page.waitForTimeout(700); // no slow scroll afterwards either

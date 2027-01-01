@@ -1,15 +1,19 @@
 // End-to-end: error states, short pages, restricted pages and settings.
 
 import { expect, test } from '@playwright/test';
+import type { ResponseMap } from '../../src/shared/messages';
 import { activeBadge, apiCalls, FIXTURES, launch, overlay, toggle } from './helpers';
 
-test('a key rejected after saving opens model setup', async () => {
+test('failed key replacement keeps the saved key and a Digest authentication error opens setup', async () => {
   const { context, sw } = await launch();
   await sw.evaluate(() => {
     const original = globalThis.fetch.bind(globalThis);
     globalThis.fetch = async (input, init) => {
       if (String(input) !== 'https://api.openai.com/v1/responses') return original(input, init);
       if (JSON.parse(String(init?.body)).text?.format?.name !== 'easydigest_connection_check') {
+        return new Response(null, { status: 401 });
+      }
+      if (new Headers(init?.headers).get('authorization') !== 'Bearer temporary-fixture-key') {
         return new Response(null, { status: 401 });
       }
       const event = {
@@ -21,13 +25,23 @@ test('a key rejected after saving opens model setup', async () => {
   });
   const options = await context.newPage();
   await options.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
-  await options.getByTestId('key-input').fill('temporary-fixture-key');
-  const save = options.getByRole('button', { name: 'Save key', exact: true });
-  await expect(save).toBeDisabled();
-  await options.getByTestId('test-model-key').click();
-  await expect(save).toBeEnabled();
-  await save.click();
+  const key = options.getByTestId('key-input');
+  const keyAction = options.getByTestId('test-model-key');
+  await expect(keyAction).toBeDisabled();
+  await key.fill('temporary-fixture-key');
+  await expect(keyAction).toHaveText('Test and save key');
+  await keyAction.click();
   await expect(options.getByText('OpenAI API key saved.')).toBeVisible();
+  await expect(keyAction).toHaveText('Test key');
+
+  await key.fill('rejected-replacement-key');
+  await keyAction.click();
+  await expect(options.getByRole('alert')).toContainText('mistyped');
+  await options.reload();
+  await expect(key).toHaveAttribute('placeholder', 'Key saved on this device');
+  await expect(keyAction).toHaveText('Test key');
+  await keyAction.click();
+  await expect(options.getByText('OpenAI API key works with this model.')).toBeVisible();
   const page = await context.newPage();
   await page.goto(`${FIXTURES}/article.html`);
   await toggle(sw, page);
@@ -93,35 +107,22 @@ test('first-use model setup returns to the open Digest', async () => {
     await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'false');
     const settings = page.frameLocator('[data-testid="setup-frame"]');
     await expect(settings.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
-    const save = settings.getByRole('button', { name: 'Save and return to Digest' });
-    await expect(save).toBeDisabled();
     const input = settings.getByTestId('key-input');
     const testKey = settings.getByTestId('test-model-key');
+    await expect(testKey).toBeDisabled();
     await input.fill('rejected-fixture-key');
-    await expect(save).toBeDisabled();
+    await expect(testKey).toHaveText('Test and save key');
     await testKey.click();
     await expect(settings.getByRole('alert')).toContainText('mistyped');
-    await expect(save).toBeDisabled();
-    await input.fill(key);
-    await expect(save).toBeDisabled();
-    await testKey.click();
-    await expect(save).toBeEnabled();
+    await expect(page.getByTestId('setup-frame')).toBeVisible();
 
     const model = settings.getByTestId('model-select');
     await model.selectOption('claude-haiku-5-5');
-    await expect(save).toBeDisabled();
+    await expect(testKey).toBeDisabled();
     await model.selectOption('gpt-6-luna');
     await input.fill(key);
-    await expect(save).toBeDisabled();
+    await expect(testKey).toHaveText('Test and save key');
     await testKey.click();
-    await expect(save).toBeEnabled();
-    await input.fill(key + '-changed');
-    await expect(save).toBeDisabled();
-    await input.fill(key);
-    await expect(save).toBeDisabled();
-    await testKey.click();
-    await expect(save).toBeEnabled();
-    await save.click();
     await expect(page.getByTestId('setup-frame')).toHaveCount(0);
     await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
 
@@ -153,7 +154,7 @@ test('short pages ask before digesting; restricted pages get a badge', async () 
 
 const PRIVACY_POLICY_URL = 'https://arjuntheprogrammer.github.io/easy_digest/privacy.html';
 
-test('settings: the two models, effort and save', async () => {
+test('settings autosave rapid edits and survive a reload', async () => {
   const { context, sw } = await launch();
   const page = await context.newPage();
   const extId = new URL(sw.url()).host;
@@ -165,6 +166,10 @@ test('settings: the two models, effort and save', async () => {
   await expect(select).toHaveValue('gpt-6-luna');
   const values = await select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   expect(values).toEqual(['gpt-6-luna', 'claude-haiku-5-5']);
+  const other = await context.newPage();
+  await other.goto(optionsUrl);
+  await other.getByText('Advanced settings', { exact: true }).click();
+  await expect(other.getByTestId('effort-medium')).toBeVisible();
   const advanced = page.getByText('Advanced settings', { exact: true });
   await expect(page.getByRole('group', { name: 'Reasoning effort' })).toBeHidden();
   await expect(page.getByTestId('fast-first-view')).toBeHidden();
@@ -182,18 +187,22 @@ test('settings: the two models, effort and save', async () => {
   await select.selectOption('claude-haiku-5-5');
   await advanced.click();
   await expect(page.getByTestId('effort-low')).toBeHidden();
-  await page.getByTestId('save-settings').click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  expect(saved).toMatchObject({ effort: 'low', model: 'claude-haiku-5-5', fastFirstView: true, priority: true });
+  await other.getByTestId('theme-dark').click();
+  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
+  await expect.poll(saved).toMatchObject({ effort: 'low', model: 'claude-haiku-5-5', fastFirstView: true, priority: true, theme: 'dark' });
+  await other.close();
+
+  await page.reload();
+  await expect(select).toHaveValue('claude-haiku-5-5');
+  await advanced.click();
+  await expect(page.getByTestId('effort-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fast-first-view')).toBeChecked();
+  await expect(page.getByTestId('priority')).toBeChecked();
+  await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
 
   await select.selectOption('gpt-6-luna');
-  await advanced.click();
   await page.getByTestId('effort-medium').click();
-  await page.getByTestId('save-settings').click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  expect(saved2).toMatchObject({ effort: 'medium', model: 'gpt-6-luna' });
+  await expect.poll(saved).toMatchObject({ effort: 'medium', model: 'gpt-6-luna' });
 
   await page.goto(`${optionsUrl}?welcome=1`);
   await expect(page.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
@@ -241,7 +250,8 @@ test('one Settings tab contains account and model controls and returns to Digest
     await expect(settings.getByTestId('fast-first-view')).toHaveCount(1);
     await expect(settings.getByTestId('priority')).toHaveCount(1);
     await expect(page.getByTestId('fast-first-view')).toHaveCount(0);
-    await settings.getByRole('button', { name: 'Save and return to Digest' }).click();
+    await expect(settings.getByRole('button', { name: /^Save/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Return to Digest', exact: true }).click();
     await expect(tab).toHaveAttribute('aria-selected', 'false');
     await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
     expect(await sw.evaluate(async () => ({
@@ -249,6 +259,91 @@ test('one Settings tab contains account and model controls and returns to Digest
       nativePanelOpened: (globalThis as any).nativePanelOpened,
     }))).toEqual({ tabCount: openPanel, nativePanelOpened: false });
     await expect(page).toHaveURL(`${FIXTURES}/short.html`);
+  } finally {
+    await context.close();
+  }
+});
+
+test('bulk Settings deletes require confirmation and preserve data when dismissed', async () => {
+  const { context, sw } = await launch();
+  try {
+    const options = await context.newPage();
+    await options.goto(new URL('options.html', sw.url()).href);
+    const accountStatus = async () => {
+      const result = await options.evaluate<ResponseMap['accountStatus']>(() => chrome.runtime.sendMessage({ type: 'accountStatus' }));
+      if (!result.ok) throw new Error('Could not read the fixture account status.');
+      return result.data;
+    };
+    let account = await accountStatus();
+    if (account.configured) {
+      await options.getByRole('button', { name: 'New account' }).click();
+      await options.getByLabel('Email', { exact: true }).fill(`bulk-delete-${crypto.randomUUID()}@example.test`);
+      await options.getByLabel('Password', { exact: true }).fill('A-local-emulator-password-2026');
+      await options.getByRole('button', { name: 'Create account' }).click();
+      await expect(options.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+      account = await accountStatus();
+      expect(account.user).not.toBeNull();
+    }
+    await options.close();
+
+    const accountId = account.user ? encodeURIComponent(account.user.id) : '';
+    const prefix = accountId ? `account:${accountId}:` : '';
+    const retained = {
+      [accountId ? `debateLibrary:${accountId}` : 'debateLibrary']: { fixture: 'saved debate' },
+    };
+    const cached = {
+      cacheIndex: {
+        'cache:01234567': { kind: 'digest', usedAt: 1 },
+        'cache:89abcdef': { kind: 'topic', usedAt: 2 },
+      },
+      'cache:01234567': { fixture: 'cached Digest' },
+      'cache:89abcdef': { fixture: 'cached debate suggestions' },
+    };
+    const entries = {
+      [`${prefix}chatIndex`]: [{ id: 'bulk-fixture', kind: 'ask' }],
+      [`${prefix}chat:bulk-fixture`]: { fixture: 'saved chat' },
+      ...cached,
+      ...retained,
+    };
+    await sw.evaluate((items) => chrome.storage.local.set(items), entries);
+    const stored = () => sw.evaluate((keys) => chrome.storage.local.get(keys), Object.keys(entries));
+    const page = await context.newPage();
+    await page.goto(`${FIXTURES}/short.html`);
+    await toggle(sw, page);
+    await page.getByTestId('settings-btn').click();
+    const settings = page.frameLocator('[data-testid="setup-frame"]');
+    const deleteChats = settings.getByTestId('clear-chats');
+    const clearCache = settings.getByTestId('clear-cache');
+    const chatsDialog = settings.getByRole('alertdialog', { name: 'Delete past chats?' });
+    const cacheDialog = settings.getByRole('alertdialog', { name: 'Clear cached Digests?' });
+
+    await deleteChats.click();
+    await expect(chatsDialog).toBeVisible();
+    expect(await stored()).toEqual(entries);
+    await chatsDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(chatsDialog).toBeHidden();
+    expect(await stored()).toEqual(entries);
+
+    await clearCache.click();
+    await expect(cacheDialog).toBeVisible();
+    await cacheDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(cacheDialog).toBeHidden();
+    expect(await stored()).toEqual(entries);
+    await clearCache.click();
+    await cacheDialog.getByRole('button', { name: 'Cancel', exact: true }).press('Escape');
+    await expect(cacheDialog).toBeHidden();
+    await expect(clearCache).toBeVisible();
+    expect(await stored()).toEqual(entries);
+
+    await deleteChats.click();
+    await chatsDialog.getByRole('button', { name: 'Delete chats', exact: true }).click();
+    await expect(settings.getByText(/Deleted 1 past chat/)).toBeVisible();
+    await expect.poll(stored).toEqual({ ...cached, ...retained });
+    await clearCache.click();
+    await cacheDialog.getByRole('button', { name: 'Clear cache', exact: true }).click();
+    await expect(settings.getByText('Cleared 2 cached items', { exact: true })).toBeVisible();
+    await expect.poll(stored).toEqual(retained);
+    expect(await apiCalls(sw)).toBe(0);
   } finally {
     await context.close();
   }

@@ -117,20 +117,16 @@ function Options() {
           <div hidden={stage === 'sign-in'}>
             <Settings
               key="setup"
-              onSaved={(_, savedKey) => savedKey ? analytics.offer(() => {}) : undefined}
+              onKeySaved={() => analytics.offer(() => {})}
               onConfigured={() => showStage(__FIREBASE_WEB_CONFIG__ ? 'research' : 'settings')}
               onSignIn={__HOSTED_MCP_URL__ ? () => showStage('sign-in') : undefined}
             />
           </div>
         )}
         {stage === 'settings' && (
-          <Settings key="settings" onThemePreview={applyTheme} onSaved={(s, savedKey) => {
-            applyTheme(s.theme);
-            const notifyReader = () => {
-              if (isSidePanel) void sendToActivePage({ type: 'modelSettingsSaved' }).catch(() => {});
-            };
-            return savedKey ? analytics.offer(notifyReader) : notifyReader();
-          }} />
+          <Settings key="settings" onThemePreview={applyTheme} onKeySaved={() => analytics.offer(() => {
+            if (isSidePanel) void sendToActivePage({ type: 'modelSettingsSaved' }).catch(() => {});
+          })} />
         )}
       </>}
     </div>

@@ -28,6 +28,7 @@ import type {
   Result,
   SavedDebate,
   Settings,
+  SettingsPatch,
   Topics,
 } from './types';
 
@@ -63,7 +64,7 @@ export type Request =
   | { type: 'levels'; page: PageInput; ref: DigestRef; level: DigestZoom }
   | { type: 'deepen'; page: PageInput; ref: DigestRef; ids: string[] }
   | { type: 'getSettings' }
-  | { type: 'saveSettings'; settings: Settings }
+  | { type: 'saveSettings'; settings: SettingsPatch }
   | { type: 'clearCache' }
   | { type: 'listSavedDigests' }
   | { type: 'openSavedDigest'; key: string }

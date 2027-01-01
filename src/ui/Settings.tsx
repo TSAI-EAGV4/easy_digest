@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { send, type ResponseMap } from '../shared/messages';
-import { DEFAULT_SETTINGS, isClaude, MODELS, type Effort, type Settings as SettingsT, type ThemeChoice } from '../shared/types';
+import { DEFAULT_SETTINGS, isClaude, MODELS, type Effort, type Settings as SettingsT, type SettingsPatch, type ThemeChoice } from '../shared/types';
 
 const EFFORTS: Effort[] = ['low', 'medium', 'high'];
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
@@ -10,6 +10,19 @@ const THEMES: Array<{ value: ThemeChoice; label: string }> = [
 ];
 
 const LOST = 'EasyDigest was updated or reloaded. Refresh this page and try again.';
+const DELETE_CHOICES = {
+  chats: {
+    title: 'Delete past chats?',
+    description: 'This deletes your chat history in this Chrome profile. Saved debates stay in My Debates.',
+    action: 'Delete chats',
+  },
+  cache: {
+    title: 'Clear cached Digests?',
+    description: 'This removes saved Digests and cached debate suggestions from this Chrome profile.',
+    action: 'Clear cache',
+  },
+};
+
 type KeyResponse = ResponseMap['modelKeyStatus'];
 type KeyStatus = Extract<KeyResponse, { ok: true }>['data'];
 
@@ -29,33 +42,45 @@ export function PrivacyPolicyLink() {
 export function Settings(props: {
   onConfigured?: () => void;
   onSignIn?: () => void;
-  embedded?: { saveLabel: string; requireKey?: boolean };
+  embedded?: boolean;
+  requireKey?: boolean;
   /** Called when the theme choice changes, before saving, for a live preview. */
   onThemePreview?: (t: ThemeChoice) => void;
-  onSaved?: (s: SettingsT, savedKey: boolean) => void | Promise<void>;
+  onKeySaved?: () => void | Promise<void>;
 }) {
   const [settings, setSettings] = useState<SettingsT | null>(null);
   const [environmentModel, setEnvironmentModel] = useState<string | null>(null);
   const [storedKeys, setStoredKeys] = useState<KeyStatus>({ openai: false, anthropic: false });
   const [key, setKey] = useState('');
-  const [keyTested, setKeyTested] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<keyof typeof DELETE_CHOICES | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
   const [keyAction, setKeyAction] = useState(false);
+  const [preferenceStatus, setPreferenceStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const selectedModel = useRef(DEFAULT_SETTINGS.model);
+  const pendingPreferences = useRef(0);
+  const preferenceRevision = useRef(0);
+  const failedPreference = useRef(false);
   const onboarding = !!props.onConfigured;
-  const keySetup = onboarding || !!props.embedded?.requireKey;
+  const keySetup = onboarding || !!props.requireKey;
 
   useEffect(() => {
     const credentials = send({ type: 'modelKeyStatus' });
     Promise.all([send({ type: 'getSettings' }), credentials]).then(([view, keys]) => {
+      selectedModel.current = view.settings.model;
       setSettings({ ...DEFAULT_SETTINGS, ...view.settings });
       setEnvironmentModel(view.hasEnvKey ? view.settings.model : null);
       if (keys.ok) setStoredKeys(keys.data);
       else setError(keys.error.message);
     }).catch(() => setError(LOST));
   }, []);
+
+  useLayoutEffect(() => {
+    if (confirmDelete && !deleteDialog.current?.open) deleteDialog.current?.showModal();
+  }, [confirmDelete]);
 
   if (!settings) return <div class="ed-settings" role={error ? 'alert' : 'status'}>{error || 'Loading…'}</div>;
 
@@ -64,12 +89,37 @@ export function Settings(props: {
   const hasKey = storedKeys[anthropic ? 'anthropic' : 'openai'];
   const hasEnvKey = environmentModel !== null && isClaude(environmentModel) === anthropic;
   const typedKey = key.trim();
-  const canSave = !busy && (typedKey ? keyTested : !keySetup || hasKey || hasEnvKey);
+  const working = busy || preferenceStatus === 'saving';
 
-  const update = (patch: Partial<SettingsT>) => {
-    setSettings({ ...settings, ...patch });
-    setStatus('');
-    setError('');
+  const update = async (patch: SettingsPatch) => {
+    preferenceRevision.current++;
+    pendingPreferences.current++;
+    if (patch.model) selectedModel.current = patch.model;
+    setSettings((current) => current ? { ...current, ...patch } : current);
+    if (patch.theme) props.onThemePreview?.(patch.theme);
+    setPreferenceStatus('saving');
+
+    // Send each patch immediately so it can finish in the worker if Settings closes.
+    const result = await send({ type: 'saveSettings', settings: patch }).catch(() => null);
+    if (!result?.ok) failedPreference.current = true;
+    if (--pendingPreferences.current > 0) return;
+    if (!failedPreference.current) {
+      setPreferenceStatus('saved');
+      return;
+    }
+    const revision = preferenceRevision.current;
+    const stored = await send({ type: 'getSettings' }).catch(() => null);
+    if (preferenceRevision.current !== revision) return;
+    failedPreference.current = false;
+    if (stored) {
+      const { model, theme } = stored.settings;
+      // A draft key belongs to the provider that was selected when it was typed.
+      if (model !== selectedModel.current) setKey('');
+      selectedModel.current = model;
+      setSettings(stored.settings);
+      props.onThemePreview?.(theme);
+    }
+    setPreferenceStatus('error');
   };
 
   const run = async (action: () => Promise<void>, forKey = false) => {
@@ -98,34 +148,23 @@ export function Settings(props: {
     return true;
   };
 
-  const save = (forKey = false) => run(async () => {
-    if (!canSave) return;
-    if (typedKey) {
-      if (!acceptKeyResponse(await send({ type: 'modelKeySave', model: settings.model, key: typedKey }))) return;
-      setKey('');
-      setKeyTested(false);
+  const checkKey = () => run(async () => {
+    if (!typedKey) {
+      if (acceptKeyResponse(await send({ type: 'modelKeyTest', model: settings.model }))) {
+        setStatus(`${provider} API key works with this model.`);
+      }
+      return;
     }
-    const next = onboarding ? { ...settings, askModel: settings.model } : settings;
-    const result = await send({ type: 'saveSettings', settings: next });
-    if (result.ok !== true) throw new Error('Settings could not be saved');
-    setStatus(forKey ? `${provider} API key saved.` : 'Saved');
-    await props.onSaved?.(next, !!typedKey);
+    if (!acceptKeyResponse(await send({ type: 'modelKeySave', model: settings.model, key: typedKey }))) return;
+    setKey('');
+    setStatus(`${provider} API key saved.`);
+    await props.onKeySaved?.();
     props.onConfigured?.();
-  }, forKey || keySetup);
-
-  const testKey = () => run(async () => {
-    setKeyTested(false);
-    const result = await send({ type: 'modelKeyTest', model: settings.model, ...(typedKey ? { key: typedKey } : {}) });
-    if (acceptKeyResponse(result)) {
-      setKeyTested(!!typedKey);
-      setStatus(`${provider} API key works with this model.`);
-    }
   }, true);
 
   const removeKey = () => run(async () => {
     if (acceptKeyResponse(await send({ type: 'modelKeyRemove', model: settings.model }))) {
       setKey('');
-      setKeyTested(false);
       setStatus(`${provider} API key removed.`);
     }
   }, true);
@@ -133,7 +172,7 @@ export function Settings(props: {
   const clear = () => run(async () => {
     const r = await send({ type: 'clearCache' });
     if (r.ok !== true) throw new Error('Cached digests could not be cleared');
-    setStatus(`Cleared ${r.removed} cached digest${r.removed === 1 ? '' : 's'}`);
+    setStatus(`Cleared ${r.removed} cached item${r.removed === 1 ? '' : 's'}`);
   });
 
   const clearChats = () => run(async () => {
@@ -141,6 +180,8 @@ export function Settings(props: {
     if (r.ok !== true) throw new Error('Past chats could not be cleared');
     setStatus(`Deleted ${r.removed} past chat${r.removed === 1 ? '' : 's'}. Saved debates stay in your library.`);
   });
+
+  const deleteChoice = confirmDelete ? DELETE_CHOICES[confirmDelete] : null;
 
   const feedback = (
     <>
@@ -154,12 +195,12 @@ export function Settings(props: {
       <h2>{keySetup ? 'Set up your model' : props.embedded ? 'Model and reading preferences' : 'Settings'}</h2>
       {onboarding && (
         <p class="ed-settings-sub">
-          Choose a model, test its API key, then save it. Digest works without an account. Sign in to EasyDigest to use Ask and Debate.
+          Choose a model and use Test and save key. Digest works without an account. Sign in to EasyDigest to use Ask and Debate.
           Your chosen model provider receives page content and questions and bills you for API usage.
         </p>
       )}
-      {props.embedded?.requireKey && (
-        <p class="ed-settings-sub">Choose a model, test its API key, then save it. Your provider receives the content needed for model requests and bills you for usage.</p>
+      {props.requireKey && (
+        <p class="ed-settings-sub">Choose a model and use Test and save key. Your provider receives the content needed for model requests and bills you for usage.</p>
       )}
 
       <div class="ed-field">
@@ -170,10 +211,12 @@ export function Settings(props: {
           data-testid="model-select"
           value={settings.model}
           disabled={busy}
-          onChange={(e) => {
+          onChange={(event) => {
+            const model = event.currentTarget.value;
             setKey('');
-            setKeyTested(false);
-            update({ model: e.currentTarget.value });
+            setStatus('');
+            setError('');
+            void update({ model, ...(onboarding ? { askModel: model } : {}) });
           }}
         >
           {MODELS.map((m) => (
@@ -196,27 +239,21 @@ export function Settings(props: {
           data-testid="key-input"
           placeholder={hasKey ? 'Key saved on this device' : hasEnvKey ? 'Using the key from .env' : 'Paste an API key'}
           value={key}
-          disabled={busy}
+          disabled={working}
           onInput={(event) => {
             setKey(event.currentTarget.value);
-            setKeyTested(false);
             setStatus('');
             setError('');
           }}
         />
         <p class="ed-field-help">Your key stays with this Chrome profile and is sent directly to {provider} with model requests. Testing may count toward your usage.</p>
         <div class="ed-settings-actions ed-key-actions">
-          <button class="ed-btn" data-testid="test-model-key" disabled={busy || (!typedKey && !hasKey && !hasEnvKey)} onClick={testKey}>
-            Test key
+          <button class={keySetup ? 'ed-btn is-primary' : 'ed-btn'} data-testid="test-model-key"
+            disabled={working || (!typedKey && !hasKey && !hasEnvKey)} onClick={checkKey}>
+            {typedKey || (!hasKey && !hasEnvKey) ? 'Test and save key' : 'Test key'}
           </button>
-          {!keySetup && !props.embedded && (
-            <button class="ed-btn" disabled={!typedKey || !canSave} onClick={() => save(true)}>
-              Save key
-            </button>
-          )}
-          {hasKey && <button class="ed-btn" data-testid="remove-model-key" disabled={busy} onClick={removeKey}>Remove saved key</button>}
+          {hasKey && <button class="ed-btn" data-testid="remove-model-key" disabled={working} onClick={removeKey}>Remove saved key</button>}
         </div>
-        {typedKey && !keyTested && !busy && <p class="ed-field-help">Run Test key before saving.</p>}
         {keyAction && busy && <p class="ed-field-help" role="status">Working…</p>}
         {keyAction && feedback}
       </div>
@@ -229,7 +266,7 @@ export function Settings(props: {
               <label>Reasoning effort</label>
               <div class="ed-segment" role="group" aria-label="Reasoning effort">
                 {EFFORTS.map((e) => (
-                  <button key={e} aria-pressed={settings.effort === e} data-testid={`effort-${e}`} onClick={() => update({ effort: e })}>
+                  <button key={e} aria-pressed={settings.effort === e} data-testid={`effort-${e}`} onClick={() => void update({ effort: e })}>
                     {e[0].toUpperCase() + e.slice(1)}
                   </button>
                 ))}
@@ -240,7 +277,7 @@ export function Settings(props: {
                   type="checkbox"
                   data-testid="fast-first-view"
                   checked={settings.fastFirstView}
-                  onChange={(e) => update({ fastFirstView: (e.target as HTMLInputElement).checked })}
+                  onChange={(e) => void update({ fastFirstView: e.currentTarget.checked })}
                 />
                 <span>
                   <b>Fast first view</b> — write the default view without reasoning so it starts appearing in about a
@@ -252,7 +289,7 @@ export function Settings(props: {
                   type="checkbox"
                   data-testid="priority"
                   checked={settings.priority}
-                  onChange={(e) => update({ priority: (e.target as HTMLInputElement).checked })}
+                  onChange={(e) => void update({ priority: e.currentTarget.checked })}
                 />
                 <span>
                   <b>Priority processing</b> — OpenAI models only: replies about 40% faster, but these requests are billed at a higher
@@ -269,10 +306,7 @@ export function Settings(props: {
                     key={t.value}
                     aria-pressed={settings.theme === t.value}
                     data-testid={`theme-${t.value}`}
-                    onClick={() => {
-                      update({ theme: t.value });
-                      props.onThemePreview?.(t.value);
-                    }}
+                    onClick={() => void update({ theme: t.value })}
                   >
                     {t.label}
                   </button>
@@ -285,24 +319,46 @@ export function Settings(props: {
       )}
 
       <div class="ed-settings-actions">
-        <button
-          class="ed-btn is-primary"
-          data-testid="save-settings"
-          disabled={!canSave}
-          onClick={() => save()}
-        >
-          {props.embedded?.saveLabel ?? (onboarding ? 'Save and continue' : 'Save')}
-        </button>
+        {onboarding && !typedKey && (hasKey || hasEnvKey) && (
+          <button class="ed-btn is-primary" disabled={working} onClick={props.onConfigured}>Continue</button>
+        )}
         {props.onSignIn && <button class="ed-btn" disabled={busy} onClick={props.onSignIn}>Sign in</button>}
         {!keySetup && <>
-          <button class="ed-btn" style={{ marginLeft: 'auto' }} data-testid="clear-chats" onClick={clearChats}>
+          <button class="ed-btn" type="button" data-testid="clear-chats" disabled={working}
+            onClick={() => setConfirmDelete('chats')}>
             Delete past chats
           </button>
-          <button class="ed-btn" onClick={clear}>
-            Clear cached digests
+          <button class="ed-btn" type="button" data-testid="clear-cache" disabled={working}
+            onClick={() => setConfirmDelete('cache')}>
+            Clear cached Digests
           </button>
         </>}
       </div>
+      {deleteChoice && (
+        <dialog class="ed-delete-dialog" role="alertdialog" ref={deleteDialog}
+          aria-labelledby="ed-delete-title" aria-describedby="ed-delete-description"
+          onClose={() => setConfirmDelete(null)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            deleteDialog.current?.close();
+          }}>
+          <h3 id="ed-delete-title">{deleteChoice.title}</h3>
+          <p id="ed-delete-description">{deleteChoice.description}</p>
+          <div class="ed-delete-actions">
+            <button class="ed-btn" type="button" autofocus onClick={() => deleteDialog.current?.close()}>Cancel</button>
+            <button class="ed-btn ed-delete-confirm" type="button" onClick={() => {
+              deleteDialog.current?.close();
+              if (confirmDelete === 'chats') void clearChats();
+              if (confirmDelete === 'cache') void clear();
+            }}>{deleteChoice.action}</button>
+          </div>
+        </dialog>
+      )}
+      {preferenceStatus === 'saving' && <p class="ed-field-help" role="status">Saving settings…</p>}
+      {preferenceStatus === 'saved' && <p class="ed-saved" role="status">Settings saved.</p>}
+      {preferenceStatus === 'error' && <p class="ed-field-help" role="alert">Couldn’t save all changes. Try again.</p>}
       {!keyAction && feedback}
     </div>
   );

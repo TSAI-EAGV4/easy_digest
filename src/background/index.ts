@@ -443,7 +443,14 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
   if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg) || isPerformanceRequest(msg)) {
     const result = isSettingsPage(sender).then(async (allowed) => {
       if (!allowed) return fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.');
-      if (isModelKeyRequest(msg)) return handleModelKey(msg);
+      if (isModelKeyRequest(msg)) {
+        const result = await handleModelKey(msg);
+        if (result.ok && msg.type === 'modelKeySave' && sender.tab?.id != null) {
+          const message: ContentMessage = { type: 'modelSettingsSaved' };
+          void chrome.tabs.sendMessage(sender.tab.id, message, { frameId: 0 }).catch(() => {});
+        }
+        return result;
+      }
       if (isAnalyticsRequest(msg)) return handleAnalytics(msg);
       if (isPerformanceRequest(msg)) return handlePerformancePreference(msg);
       const response = await handleAccount(msg, sender.tab?.id);
@@ -465,6 +472,6 @@ if (__TEST_BUILD__) {
   (globalThis as any).easyDigestMenuClick = onMenuClick;
   (globalThis as any).easyDigestStats = stats;
   // Change settings the way the settings page does.
-  (globalThis as any).easyDigestSaveSettings = async (patch: Partial<Settings>) =>
-    saveSettings({ ...(await getSettings()), ...patch });
+  (globalThis as any).easyDigestSaveSettings = ({ apiKeyOverride, ...patch }: Partial<Settings>) =>
+    saveSettings(patch, apiKeyOverride);
 }
