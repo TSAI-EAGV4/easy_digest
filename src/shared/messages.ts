@@ -52,6 +52,7 @@ export type Request =
   | { type: 'debateData'; id: string | null; grant: string }
   | { type: 'researchUsage' }
   | { type: 'accountFeatures' }
+  | { type: 'digestModelReady' }
   | { type: 'levels'; page: PageInput; digest: Digest }
   | { type: 'deepen'; page: PageInput; digest: Digest; level: DeepLevel; ids: string[] }
   | { type: 'getSettings' }
@@ -131,6 +132,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   listDebates: Result<SavedDebate[]>;
   deleteDebate: Result<{ id: string }>;
   accountFeatures: { allowed: boolean };
+  digestModelReady: { ready: boolean };
 }
 
 /**
@@ -164,7 +166,7 @@ export type AskPortOut =
   | { type: 'error'; error: AppError };
 
 /** Message sent from an extension context to the content script. */
-export type ContentMessage = { type: 'getPageTheme' } | { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'openHistory'; tab: HistoryTab } | { type: 'askChatDeleted'; id: string } | { type: 'debateDeleted'; id: string } | { type: 'ask'; selected: string };
+export type ContentMessage = { type: 'getPageTheme' } | { type: 'modelSettingsSaved' } | { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'openHistory'; tab: HistoryTab } | { type: 'askChatDeleted'; id: string } | { type: 'debateDeleted'; id: string } | { type: 'ask'; selected: string };
 
 /** Async, so that a lost connection to the extension is always a rejection: Chrome itself throws at once. */
 export async function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {

@@ -280,6 +280,10 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
+    case 'digestModelReady': {
+      const access = await modelAccessFor(await getSettings());
+      return { ready: !!(access.apiKey || access.reviewer) };
+    }
     case 'researchUsage': {
       if (!hostedUrl) return fail('server', 'Hosted research usage is unavailable in this build.');
       const server = await connectResearch();

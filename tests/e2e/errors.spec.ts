@@ -24,6 +24,57 @@ test('invalid key shows "rejected" with a settings button, then recovers', async
   await context.close();
 });
 
+test('an open Digest resumes when a key is saved in the side panel', async () => {
+  const { context, sw } = await launch();
+  try {
+    const key = 'local-test-key-for-digest-recovery';
+    await sw.evaluate((key) => {
+      const original = globalThis.fetch.bind(globalThis);
+      globalThis.fetch = async (input, init) => {
+        if (String(input) !== 'https://api.openai.com/v1/responses') return original(input, init);
+        if (new Headers(init?.headers).get('authorization') !== `Bearer ${key}`) {
+          return new Response(null, { status: 401 });
+        }
+        const { name, schema } = JSON.parse(String(init?.body)).text.format;
+        if (name !== 'easydigest_core') return new Response(null, { status: 400 });
+        const digest = {
+          title: 'Digest after saving the key',
+          overview: 'The open reading panel picked up the saved key.',
+          conclusion: 'The reading page stayed open.',
+          points: Array.from({ length: schema.properties.points.minItems }, (_, i) => ({
+            heading: `Fermentation point ${i + 1}`,
+            summary: 'A starter needs time.',
+            source_quote: 'A sourdough starter is a stable community of wild yeasts and lactic acid bacteria.',
+          })),
+        };
+        const event = {
+          type: 'response.completed',
+          response: { output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(digest) }] }] },
+        };
+        return new Response(`data: ${JSON.stringify(event)}\n\n`);
+      };
+    }, key);
+
+    const page = await context.newPage();
+    await page.goto(`${FIXTURES}/article.html`);
+    await toggle(sw, page);
+    await expect(page.getByTestId('notice')).toContainText('Add your API key');
+    expect(await apiCalls(sw)).toBe(0);
+
+    const settings = await context.newPage();
+    await settings.goto(new URL('side-panel.html', sw.url()).href);
+    await settings.getByTestId('key-input').fill(key);
+    await page.bringToFront();
+    await settings.getByRole('button', { name: 'Save key', exact: true }).evaluate((button) => (button as HTMLButtonElement).click());
+    await expect(settings.getByText('OpenAI API key saved.')).toBeVisible();
+
+    await expect(page.getByTestId('overview')).toHaveText('The open reading panel picked up the saved key.');
+    await expect(page).toHaveURL(`${FIXTURES}/article.html`);
+  } finally {
+    await context.close();
+  }
+});
+
 test('short pages ask before digesting; restricted pages get a badge', async () => {
   const { context, sw } = await launch();
   const page = await context.newPage();

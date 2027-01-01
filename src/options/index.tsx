@@ -24,20 +24,17 @@ function applyTheme(choice = themeChoice) {
 
 async function refreshPageTheme() {
   const request = ++themeRequest;
-  const theme = await readActivePageTheme().catch(() => null);
+  const theme = await sendToActivePage({ type: 'getPageTheme' }).catch(() => null);
   if (request !== themeRequest) return;
-  pageTheme = theme;
+  pageTheme = theme === 'light' || theme === 'dark' ? theme : null;
   applyTheme();
 }
 
-async function readActivePageTheme(): Promise<PageTheme | null> {
+async function sendToActivePage(message: ContentMessage): Promise<unknown> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const tabId = tab?.id ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
   if (tabId == null) return null;
-  const theme: unknown = await chrome.tabs.sendMessage(
-    tabId, { type: 'getPageTheme' } satisfies ContentMessage, { frameId: 0 },
-  );
-  return theme === 'light' || theme === 'dark' ? theme : null;
+  return chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
 }
 
 void send({ type: 'getSettings' }).then((view) => applyTheme(view.settings.theme)).catch(() => applyTheme());
@@ -122,7 +119,10 @@ function Options() {
         </div>
       )}
       {stage === 'settings' && (
-        <Settings key="settings" onThemePreview={applyTheme} onSaved={(s) => applyTheme(s.theme)} />
+        <Settings key="settings" onThemePreview={applyTheme} onSaved={(s) => {
+          applyTheme(s.theme);
+          if (isSidePanel) void sendToActivePage({ type: 'modelSettingsSaved' }).catch(() => {});
+        }} />
       )}
     </div>
   );

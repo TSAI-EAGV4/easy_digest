@@ -29,7 +29,7 @@ import {
   type PointLevels,
 } from '../shared/view';
 import { clampLevel, locatePart } from '../shared/util';
-import { send } from '../shared/messages';
+import { send, type ContentMessage } from '../shared/messages';
 import type { Api } from './api';
 import { Ask, type Incoming } from './Ask';
 import type { PageChats } from './chat';
@@ -359,6 +359,31 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   useEffect(() => {
     if (status === 'idle' && view === 'digest' && !digestHistory) run(false);
   }, [status, view, digestHistory]);
+
+  useEffect(() => {
+    if (view !== 'digest' || digestHistory || status !== 'error' || error?.code !== 'no_key') return;
+    let disposed = false;
+    const resume = async () => {
+      if (document.hidden) return;
+      const id = runId.current;
+      const access = await send({ type: 'digestModelReady' }).catch(() => null);
+      if (!disposed && !document.hidden && id === runId.current && access?.ready) {
+        void run(false, (page?.wordCount ?? MIN_WORDS) < MIN_WORDS);
+      }
+    };
+    const onMessage = (message: ContentMessage) => {
+      if (message.type === 'modelSettingsSaved') void resume();
+    };
+    const onFocus = () => { void resume(); };
+    void resume();
+    chrome.runtime.onMessage.addListener(onMessage);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      disposed = true;
+      chrome.runtime.onMessage.removeListener(onMessage);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [view, digestHistory, status, error?.code, page?.wordCount]);
 
   useEffect(() => {
     if (openOn !== 'digest' || initialHistory) loadPage(++runId.current);
