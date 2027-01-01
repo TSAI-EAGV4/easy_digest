@@ -18,9 +18,22 @@ MODEL = "gpt-6-luna"
 MAX_BODY_BYTES = 128 * 1024
 MAX_OUTPUT_TOKENS = 6_000
 UPSTREAM_TIMEOUT = 120
+MAX_PROVIDER_ERROR_BYTES = 4 * 1024
 TOOL_NAMES = {"read_page", "search_page", "list_page_links", "web_search", "read_url", "give_answer"}
 SCHEMA_REFERENCES = {"$ref", "$dynamicRef", "$recursiveRef", "$id", "$schema", "$vocabulary"}
 PROVIDER_ERROR = {"code": "reviewer_upstream", "message": "The reviewer model service is temporarily unavailable."}
+PROVIDER_QUOTA_ERROR = {
+    "code": "reviewer_quota",
+    "message": "The hosted model account has run out of credits or reached its usage limit.",
+}
+PROVIDER_QUOTA_CODES = {
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+}
 
 
 class ReviewerAllowance(Protocol):
@@ -188,6 +201,33 @@ def _event(data: dict) -> str:
     return "data: " + json.dumps(data, ensure_ascii=False) + "\n\n"
 
 
+def _provider_error(detail: object) -> dict[str, str]:
+    if isinstance(detail, dict):
+        code = detail.get("code")
+        if isinstance(code, str) and code in PROVIDER_QUOTA_CODES:
+            return PROVIDER_QUOTA_ERROR
+        if code is None and detail.get("type") == "insufficient_quota":
+            return PROVIDER_QUOTA_ERROR
+    return PROVIDER_ERROR
+
+
+async def _read_provider_error(upstream: httpx.Response) -> dict[str, str]:
+    media_type = upstream.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if media_type != "application/json":
+        return PROVIDER_ERROR
+    contents = bytearray()
+    async with asyncio.timeout(3):
+        async for chunk in upstream.aiter_bytes():
+            if len(contents) + len(chunk) > MAX_PROVIDER_ERROR_BYTES:
+                return PROVIDER_ERROR
+            contents.extend(chunk)
+    try:
+        body = json.loads(contents)
+    except (ValueError, RecursionError):
+        return PROVIDER_ERROR
+    return _provider_error(body.get("error") if isinstance(body, dict) else None)
+
+
 async def _model_stream(api_key: str, payload: dict):
     client = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=6, write=10, pool=5), trust_env=False)
     upstream = None
@@ -195,7 +235,10 @@ async def _model_stream(api_key: str, payload: dict):
         async with asyncio.timeout(UPSTREAM_TIMEOUT):
             request = client.build_request("POST", UPSTREAM, headers={"Authorization": f"Bearer {api_key}"}, json=payload)
             upstream = await client.send(request, stream=True)
-            if not upstream.is_success or not upstream.headers.get("content-type", "").startswith("text/event-stream"):
+            if not upstream.is_success:
+                yield _event({"type": "error", "error": await _read_provider_error(upstream)})
+                return
+            if not upstream.headers.get("content-type", "").startswith("text/event-stream"):
                 yield _event({"type": "error", "error": PROVIDER_ERROR})
                 return
             async for line in upstream.aiter_lines():
@@ -216,7 +259,10 @@ async def _model_stream(api_key: str, payload: dict):
                     yield _event({"type": kind})
                     return
                 elif kind in ("response.failed", "error"):
-                    break
+                    failure = event.get("response") if kind == "response.failed" else event
+                    detail = failure.get("error", failure) if isinstance(failure, dict) else None
+                    yield _event({"type": "error", "error": _provider_error(detail)})
+                    return
     except (TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError):
         pass  # Provider diagnostics may contain request data. Keep them out of responses and logs.
     finally:

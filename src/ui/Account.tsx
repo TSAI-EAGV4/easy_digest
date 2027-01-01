@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AccountStatus } from '../shared/account';
+import { REVIEWER_LIMIT_MESSAGE } from '../shared/types';
 import { send, type ResearchUsage, type ResponseMap } from '../shared/messages';
 import type { Result } from '../shared/types';
 import { AnalyticsSettings } from './AnalyticsSettings';
@@ -215,7 +216,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
         <div class="ed-field" aria-live="polite">
           <strong>Reviewer model access</strong>
           <p class="ed-field-help">
-            {reviewerAccess.remaining === 0 ? 'The reviewer model allowance is exhausted.' :
+            {reviewerAccess.remaining === 0 ? REVIEWER_LIMIT_MESSAGE :
               `${reviewerAccess.remaining} model requests left for GPT-6 Luna.`}
           </p>
           {reviewerAccess.remaining > 0 && (

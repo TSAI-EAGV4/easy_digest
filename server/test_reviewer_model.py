@@ -49,7 +49,7 @@ class ProviderStream(httpx.AsyncByteStream):
 
     async def __aiter__(self):
         for event in self.events:
-            yield f"data: {json.dumps(event)}\n\n".encode()
+            yield event if isinstance(event, bytes) else f"data: {json.dumps(event)}\n\n".encode()
 
     async def aclose(self):
         self.closed = True
@@ -74,13 +74,13 @@ def reviewer(monkeypatch):
         yield client, allowance
 
 
-def mock_provider(monkeypatch, allowance, stream, *, status=200):
+def mock_provider(monkeypatch, allowance, stream, *, status=200, media_type="text/event-stream"):
     requests = []
 
     def respond(request):
         assert allowance.used == 1
         requests.append(request)
-        return httpx.Response(status, headers={"content-type": "text/event-stream"}, stream=stream)
+        return httpx.Response(status, headers={"content-type": media_type}, stream=stream)
 
     monkeypatch.setattr(reviewer_model.httpx, "AsyncClient", lambda **options: ASYNC_CLIENT(transport=httpx.MockTransport(respond), **options))
     return requests
@@ -182,6 +182,51 @@ def test_upstream_errors_are_sanitized_and_database_failure_denies_requests(revi
     failed = client.post(PATH, headers=REVIEWER, json=PAYLOAD)
     assert '"code": "reviewer_upstream"' in failed.text
     assert "private upstream diagnostic" not in failed.text and stream.closed
+
+
+@pytest.mark.parametrize(("detail", "expected"), [
+    ({"code": "credit_balance_exhausted"}, "reviewer_quota"),
+    ({"code": "project_spend_limit_exceeded"}, "reviewer_quota"),
+    ({"code": "insufficient_quota"}, "reviewer_quota"),
+    ({"code": None, "type": "insufficient_quota"}, "reviewer_quota"),
+    ({"code": "rate_limit_exceeded"}, "reviewer_upstream"),
+])
+def test_distinguishes_provider_quota_from_ordinary_http_429(reviewer, monkeypatch, detail, expected):
+    client, allowance = reviewer
+    body = json.dumps({"error": {**detail, "message": "private upstream diagnostic"}}).encode()
+    stream = ProviderStream(body[:10], body[10:])
+    mock_provider(monkeypatch, allowance, stream, status=429, media_type="application/json; charset=utf-8")
+    response = client.post(PATH, headers=REVIEWER, json=PAYLOAD)
+    assert response.status_code == 200
+    assert json.loads(response.text.removeprefix("data: "))["error"]["code"] == expected
+    assert "private upstream diagnostic" not in response.text and stream.closed
+
+
+def test_bounds_oversized_provider_error_body(reviewer, monkeypatch):
+    client, allowance = reviewer
+    body = json.dumps({"error": {
+        "code": "credit_balance_exhausted", "message": "x" * reviewer_model.MAX_PROVIDER_ERROR_BYTES,
+    }}).encode()
+    stream = ProviderStream(body[:10], body[10:])
+    mock_provider(monkeypatch, allowance, stream, status=429, media_type="application/json")
+    response = client.post(PATH, headers=REVIEWER, json=PAYLOAD)
+    assert json.loads(response.text.removeprefix("data: "))["error"]["code"] == "reviewer_upstream"
+    assert stream.closed
+
+
+@pytest.mark.parametrize("event", [
+    {"type": "response.failed", "response": {"error": {"code": "credit_balance_exhausted", "message": "private diagnostic"}}},
+    {"type": "error", "code": "insufficient_quota", "message": "private diagnostic"},
+    {"type": "error", "error": {"code": "organization_spend_limit_exceeded", "message": "private diagnostic"}},
+])
+def test_reports_provider_quota_after_stream_starts(reviewer, monkeypatch, event):
+    client, allowance = reviewer
+    stream = ProviderStream(event)
+    mock_provider(monkeypatch, allowance, stream)
+    response = client.post(PATH, headers=REVIEWER, json=PAYLOAD)
+    assert response.status_code == 200
+    assert json.loads(response.text.removeprefix("data: "))["error"]["code"] == "reviewer_quota"
+    assert "private diagnostic" not in response.text and stream.closed
 
 
 def test_disconnect_closes_provider_stream(monkeypatch):

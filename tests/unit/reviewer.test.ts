@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { classify } from '../../src/background/llm/harness';
+import { isReviewerModelError } from '../../src/shared/types';
 import { openaiTurn } from '../../src/background/llm/openai';
 import { reviewerAccess, reviewerConnection } from '../../src/background/reviewer';
 
@@ -52,6 +54,17 @@ describe('reviewer model access', () => {
     hosted.mockResolvedValueOnce(Response.json({ enabled: true, remaining: 0 }));
     expect(await reviewerAccess(true)).toEqual({ ok: true, data: { enabled: true, active: false, remaining: 0 } });
     expect(await reviewerConnection()).toBeUndefined();
+  });
+
+  it('keeps reviewer allowance and hosted credit errors distinct from temporary rate limits', () => {
+    const allowance = classify(429, 'reviewer_limit', '', 'gpt-6-luna').error;
+    const credit = classify(500, 'reviewer_quota', '', 'gpt-6-luna').error;
+    const rateLimit = classify(429, 'rate_limit_exceeded', '', 'gpt-6-luna').error;
+    expect(allowance).toMatchObject({ code: 'reviewer_limit', message: expect.stringContaining('used all its model requests') });
+    expect(credit).toMatchObject({ code: 'reviewer_quota', message: expect.stringContaining('has run out of API credit') });
+    expect(isReviewerModelError(allowance.code)).toBe(true);
+    expect(isReviewerModelError(credit.code)).toBe(true);
+    expect(isReviewerModelError(rateLimit.code)).toBe(false);
   });
 
   it('uses a Firebase token and full replay for reviewer requests while preserving direct provider calls', async () => {

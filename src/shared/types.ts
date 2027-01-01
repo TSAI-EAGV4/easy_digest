@@ -178,6 +178,8 @@ export type ErrorCode =
   | 'bad_key'
   | 'bad_model'
   | 'rate_limit'
+  | 'reviewer_limit'
+  | 'reviewer_quota'
   | 'quota'
   | 'timeout'
   | 'network'
@@ -188,6 +190,12 @@ export type ErrorCode =
 export interface AppError {
   code: ErrorCode;
   message: string;
+}
+
+export const REVIEWER_LIMIT_MESSAGE = 'This test account has used all its model requests. Contact EasyDigest support if you need more test access.';
+
+export function isReviewerModelError(code: ErrorCode): boolean {
+  return code === 'reviewer_limit' || code === 'reviewer_quota';
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: AppError };

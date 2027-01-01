@@ -1,4 +1,4 @@
-import { MAX_LEVEL, POINT_MIN_LEVEL, type AppError, type DeepPoint, type DigestPoint, type Level } from '../shared/types';
+import { isReviewerModelError, MAX_LEVEL, POINT_MIN_LEVEL, type AppError, type DeepPoint, type DigestPoint, type Level } from '../shared/types';
 import { IconReset, IconSource } from './icons';
 
 export interface PointProps {
@@ -45,9 +45,9 @@ function LevelsState({ pending, error, onRetry, lines }: { pending: boolean; err
     return (
       <div class="ed-inline-error" role="alert">
         <span>{error.message}</span>
-        <button class="ed-btn is-small" onClick={onRetry}>
-          Retry
-        </button>
+        {!isReviewerModelError(error.code) && (
+          <button class="ed-btn is-small" onClick={onRetry}>Retry</button>
+        )}
       </div>
     );
   }
@@ -129,9 +129,9 @@ function Body(props: PointProps) {
           {error && !loading && (
             <div class="ed-inline-error" role="alert">
               <span>{error.message}</span>
-              <button class="ed-btn is-small" onClick={onRetry}>
-                Retry
-              </button>
+              {!isReviewerModelError(error.code) && (
+                <button class="ed-btn is-small" onClick={onRetry}>Retry</button>
+              )}
             </div>
           )}
         </>

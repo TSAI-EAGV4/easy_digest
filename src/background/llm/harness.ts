@@ -6,7 +6,7 @@
 
 import type { Exchange } from '../../shared/exchange';
 import type { AppError, Result } from '../../shared/types';
-import { isClaude } from '../../shared/types';
+import { isClaude, REVIEWER_LIMIT_MESSAGE } from '../../shared/types';
 import { parseAndValidate, repairText, type Schema } from '../../shared/validate';
 import { ANTHROPIC_API, anthropicTurn } from './anthropic';
 import { OPENAI_API, openaiTurn } from './openai';
@@ -30,7 +30,10 @@ export function preconnect() {
 }
 
 export function classify(status: number, code: string, message: string, model: string): Fail {
-  if (code === 'reviewer_limit') return fail('rate_limit', 'The EasyDigest reviewer model allowance is used up.');
+  if (code === 'reviewer_limit') return fail('reviewer_limit', REVIEWER_LIMIT_MESSAGE);
+  if (code === 'reviewer_quota') {
+    return fail('reviewer_quota', 'EasyDigest’s hosted OpenAI account has run out of API credit or reached its spending limit. Contact EasyDigest support to continue testing.');
+  }
   const billing = isClaude(model) ? 'platform.claude.com' : 'platform.openai.com';
   if (status === 401 || code === 'invalid_api_key' || code === 'authentication_error') {
     return fail('bad_key', 'It may be mistyped, revoked or from another project. Check it in settings.');

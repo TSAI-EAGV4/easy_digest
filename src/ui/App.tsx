@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+  isReviewerModelError,
   MAX_LEVEL,
   MIN_LEVEL,
   POINT_MIN_LEVEL,
@@ -1212,9 +1213,9 @@ function DigestBody(props: {
     levelsError ? (
       <div class="ed-inline-error" role="alert">
         <span>{levelsError.message}</span>
-        <button class="ed-btn is-small" onClick={props.onRetryLevels}>
-          Retry
-        </button>
+        {!isReviewerModelError(levelsError.code) && (
+          <button class="ed-btn is-small" onClick={props.onRetryLevels}>Retry</button>
+        )}
       </div>
     ) : (
       <div class="ed-shimmer" data-testid="levels-shimmer">
@@ -1331,7 +1332,7 @@ function Notice(props: {
   error?: boolean;
 }) {
   return (
-    <div class={`ed-notice ed-anim${props.error ? ' is-error' : ''}`} data-testid="notice">
+    <div class={`ed-notice ed-anim${props.error ? ' is-error' : ''}`} data-testid="notice" role={props.error ? 'alert' : undefined}>
       <div class="ed-notice-icon">{props.icon}</div>
       <h3>{props.title}</h3>
       <p>{props.text}</p>
@@ -1346,6 +1347,8 @@ const ERROR_TITLES: Record<AppError['code'], string> = {
   bad_key: 'Your API key was rejected',
   bad_model: "That model isn't available",
   rate_limit: 'The model is busy right now',
+  reviewer_limit: 'Reviewer model allowance used up',
+  reviewer_quota: 'Hosted model credit unavailable',
   quota: 'Your API account is out of credit',
   timeout: 'The model took too long to reply',
   network: "Couldn't reach the model API",
@@ -1356,7 +1359,7 @@ const ERROR_TITLES: Record<AppError['code'], string> = {
 
 function ErrorNotice({ error, onRetry, onSettings }: { error: AppError; onRetry: () => void; onSettings: () => void }) {
   const needsSettings = ['sign_in', 'no_key', 'bad_key', 'bad_model', 'quota'].includes(error.code);
-  const canRetry = error.code !== 'no_key' && error.code !== 'sign_in';
+  const canRetry = error.code !== 'no_key' && error.code !== 'sign_in' && !isReviewerModelError(error.code);
   return (
     <Notice
       error

@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { send } from '../shared/messages';
-import type { DebateRef, Result, SavedDebate, Topics } from '../shared/types';
+import { isReviewerModelError, type DebateRef, type Result, type SavedDebate, type Topics } from '../shared/types';
 import { normalizeUrl } from '../shared/util';
 import { ChatView, isElsewhere, type ChatProps } from './ChatView';
 import { debatePrompt, questionIn } from './debatePrompt';
@@ -208,11 +208,13 @@ export function DebateTab(props: ChatProps) {
                 Finding questions worth debating…
               </p>
             ) : !topics.ok ? (
-              <p data-testid="topics-error">
-                Couldn't suggest questions. {topics.error.message}{' '}
-                <button class="ed-link-btn" onClick={() => loadTopics()}>
-                  Try again
-                </button>
+              <p data-testid="topics-error" role="alert">
+                {isReviewerModelError(topics.error.code) ? topics.error.message : (
+                  <>
+                    Couldn't suggest questions. {topics.error.message}{' '}
+                    <button class="ed-link-btn" onClick={() => loadTopics()}>Try again</button>
+                  </>
+                )}
               </p>
             ) : topics.data.topics.length === 0 ? (
               <p data-testid="topics-none">This page doesn't take a side on anything people argue about. You can type your own question below.</p>
