@@ -1,6 +1,8 @@
 // Settings stored in chrome.storage.local (SPEC §7).
 
 import { DEFAULT_SETTINGS, isClaude, isKnownModel, type Settings } from '../shared/types';
+import type { ModelAccess } from './llm/types';
+import { REVIEWER_MODEL, reviewerConnection } from './reviewer';
 import { readModelKey, saveModelKey } from './modelKeyVault';
 
 const KEY = 'settings';
@@ -56,4 +58,10 @@ export async function apiKeyFor(s: Settings, model = s.model): Promise<string> {
   const override = s.apiKeyOverride.trim();
   if (override && isClaude(model) === isClaude(s.model)) return override;
   return (await readModelKey(isClaude(model) ? 'anthropic' : 'openai')) || envKeyFor(model);
+}
+
+export async function modelAccessFor(settings: Settings, model = settings.model): Promise<ModelAccess> {
+  const apiKey = await apiKeyFor(settings, model);
+  if (apiKey || model !== REVIEWER_MODEL) return { apiKey };
+  return { apiKey, reviewer: await reviewerConnection() };
 }

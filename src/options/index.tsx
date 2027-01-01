@@ -37,29 +37,20 @@ document.head.appendChild(style);
 document.body.classList.add('ed');
 
 function Options() {
-  const [stage, setStage] = useState<'model' | 'research' | 'settings'>(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('welcome') === 'research') return 'research';
-    return params.has('welcome') ? 'model' : 'settings';
+  const [stage, setStage] = useState<'model' | 'sign-in' | 'research' | 'settings'>(() => {
+    const welcome = new URLSearchParams(location.search).get('welcome');
+    if (welcome === 'research' || welcome === 'sign-in') return welcome;
+    return welcome === null ? 'settings' : 'model';
   });
 
-  const finishWelcome = () => {
+  const showStage = (next: typeof stage) => {
     const url = new URL(location.href);
-    url.searchParams.delete('welcome');
+    if (next === 'settings') url.searchParams.delete('welcome');
+    else url.searchParams.set('welcome', next === 'model' ? '' : next);
     history.replaceState(null, '', url);
-    setStage('settings');
+    setStage(next);
   };
-
-  const finishModelSetup = () => {
-    if (!__FIREBASE_WEB_CONFIG__) {
-      finishWelcome();
-      return;
-    }
-    const url = new URL(location.href);
-    url.searchParams.set('welcome', 'research');
-    history.replaceState(null, '', url);
-    setStage('research');
-  };
+  const finishWelcome = () => showStage('settings');
 
   return (
     <div class="ed-options">
@@ -68,8 +59,22 @@ function Options() {
         <span class="ed-spacer" />
         <PrivacyPolicyLink />
       </div>
-      {stage !== 'model' && <Account onFinish={stage === 'research' ? finishWelcome : undefined} />}
-      {stage === 'model' && <Settings key="setup" onConfigured={finishModelSetup} />}
+      {stage !== 'model' && (
+        <Account
+          onFinish={stage === 'research' ? finishWelcome : undefined}
+          onReviewerEnabled={stage !== 'settings' ? finishWelcome : undefined}
+          onBack={stage === 'sign-in' ? () => showStage('model') : undefined}
+        />
+      )}
+      {(stage === 'model' || stage === 'sign-in') && (
+        <div hidden={stage === 'sign-in'}>
+          <Settings
+            key="setup"
+            onConfigured={() => showStage(__FIREBASE_WEB_CONFIG__ ? 'research' : 'settings')}
+            onSignIn={__HOSTED_MCP_URL__ ? () => showStage('sign-in') : undefined}
+          />
+        </div>
+      )}
       {stage === 'settings' && (
         <Settings key="settings" onThemePreview={applyTheme} onSaved={(s) => applyTheme(s.theme)} />
       )}

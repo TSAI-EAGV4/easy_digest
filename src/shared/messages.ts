@@ -30,6 +30,12 @@ import type {
 
 export type AnalyticsRequest = { type: 'analyticsStatus' } | { type: 'setAnalytics'; enabled: boolean };
 
+export interface ReviewerAccess {
+  enabled: boolean;
+  active?: boolean;
+  remaining: number;
+}
+
 export interface AnalyticsPreference {
   enabled: boolean;
   available: boolean;
@@ -40,6 +46,8 @@ export type Request =
   | AnalyticsRequest
   | AccountRequest
   | ModelKeyRequest
+  | { type: 'reviewerAccess' }
+  | { type: 'enableReviewerAccess' }
   | { type: 'debateFrameGrant' }
   | { type: 'debateData'; id: string | null; grant: string }
   | { type: 'researchUsage' }
@@ -95,6 +103,8 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   debateFrameGrant: Result<{ grant: string }>;
   debateData: Result<DebateViewData>;
   researchUsage: Result<ResearchUsage>;
+  reviewerAccess: Result<ReviewerAccess>;
+  enableReviewerAccess: Result<ReviewerAccess>;
   analyticsStatus: Result<AnalyticsPreference>;
   setAnalytics: Result<AnalyticsPreference>;
   levels: Result<Digest>;

@@ -24,6 +24,7 @@ DAILY_FEATURE_COUNT_MAX = 1_000
 # Auto Search with up to 10 results is $7/1000, and one Contents page is $1/1000.
 EXA_COST = {"search": 7, "read": 1}
 MONTHLY_BUDGET = 10_000
+REVIEWER_MODEL_LIMIT = 60
 READ_TIMEOUT = 8
 
 
@@ -59,12 +60,39 @@ def _increment_usage(transaction, day_record: firestore.DocumentReference, day: 
     }, merge=True)
 
 
+def _reviewer_calls_used(record: dict) -> int:
+    used = record.get("calls_used", 0)
+    if type(used) is not int or used < 0:
+        raise ValueError("Invalid reviewer model allowance.")
+    return used
+
+
 class FirestoreServices:
     def __init__(self, db: firestore.Client, analytics: MeasurementProtocol | None = None):
         self.db = db
         self.users = db.collection("easy_digest_users")
         self.budget = db.collection("easy_digest_research").document("app_budget")
         self.analytics = analytics or MeasurementProtocol()
+
+    def _reviewer_model_record(self, uid: str) -> firestore.DocumentReference:
+        return self.users.document(_account_id(uid)).collection("reviewer_model").document("allowance")
+
+    async def reviewer_model_remaining(self, uid: str) -> int:
+        record = await asyncio.to_thread(_read, self._reviewer_model_record(uid))
+        return max(0, REVIEWER_MODEL_LIMIT - _reviewer_calls_used(record))
+
+    async def reserve_reviewer_model(self, uid: str) -> bool:
+        allowance = self._reviewer_model_record(uid)
+
+        @firestore.transactional
+        def reserve(transaction):
+            used = _reviewer_calls_used(_read(allowance, transaction))
+            if used >= REVIEWER_MODEL_LIMIT:
+                return False
+            transaction.set(allowance, {"calls_used": used + 1})
+            return True
+
+        return await asyncio.to_thread(reserve, self.db.transaction())
 
     async def analytics_status(self, uid: str) -> dict:
         user = self.users.document(_account_id(uid))

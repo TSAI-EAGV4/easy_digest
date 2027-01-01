@@ -23,7 +23,7 @@ import { parsePartialJson } from '../shared/partialJson';
 import { callStructured, type CallReport } from './llm/harness';
 import { corePrompt, deepenPrompt, overviewLevelsPrompt, pointDetailsPrompt } from './prompts';
 import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema } from './schema';
-import { apiKeyFor } from './settings';
+import { modelAccessFor } from './settings';
 
 const t = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
 
@@ -96,7 +96,7 @@ export async function runCore(
   const { system, user } = corePrompt(page);
   let last = 0;
   const r = await callStructured<DigestCore>({
-    apiKey: await apiKeyFor(settings),
+    ...await modelAccessFor(settings),
     model: settings.model,
     effort: settings.fastFirstView ? 'none' : settings.effort,
     verbosity: settings.fastFirstView ? 'low' : undefined,
@@ -130,7 +130,7 @@ export async function runOverviewLevels(
 ): Promise<Result<OverviewLevels>> {
   const { system, user } = overviewLevelsPrompt(page);
   return callStructured<OverviewLevels>({
-    apiKey: await apiKeyFor(settings),
+    ...await modelAccessFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,
@@ -150,7 +150,7 @@ export async function runPointDetails(
 ): Promise<Result<PointDetails>> {
   const { system, user } = pointDetailsPrompt(page, digest);
   return callStructured<PointDetails>({
-    apiKey: await apiKeyFor(settings),
+    ...await modelAccessFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,
@@ -183,7 +183,7 @@ export async function runDeepen(
   if (!valid.length) return { ok: false, error: { code: 'unknown', message: 'Nothing to expand.' } };
   const { system, shared, user } = deepenPrompt(page, digest, valid);
   const r = await callStructured<{ points: DeepResult['points'] }>({
-    apiKey: await apiKeyFor(settings),
+    ...await modelAccessFor(settings),
     model: settings.model,
     effort: settings.effort,
     priority: settings.priority,

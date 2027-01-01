@@ -29,6 +29,7 @@ export function PrivacyPolicyLink() {
 export function Settings(props: {
   onDone?: () => void;
   onConfigured?: () => void;
+  onSignIn?: () => void;
   /** Called when the theme choice changes, before saving, for a live preview. */
   onThemePreview?: (t: ThemeChoice) => void;
   onSaved?: (s: SettingsT) => void;
@@ -283,6 +284,7 @@ export function Settings(props: {
         >
           {onboarding ? 'Save and continue' : 'Save'}
         </button>
+        {props.onSignIn && <button class="ed-btn" disabled={busy} onClick={props.onSignIn}>Sign in</button>}
         {props.onDone && (
           <button class="ed-btn" data-testid="settings-done" onClick={props.onDone}>
             Back

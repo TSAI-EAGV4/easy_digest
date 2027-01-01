@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AccountStatus } from '../shared/account';
 import { send, type ResearchUsage, type ResponseMap } from '../shared/messages';
+import type { Result } from '../shared/types';
 import { AnalyticsSettings } from './AnalyticsSettings';
 
 type AccountResponse = ResponseMap['accountStatus'];
+type ReviewerAccess = Extract<ResponseMap['reviewerAccess'], { ok: true }>['data'];
 type Mode = 'signIn' | 'create';
 
 const UNAVAILABLE = 'EasyDigest could not reach its account service. Try again.';
 
-export function Account({ onFinish }: { onFinish?: () => void }) {
+export function Account({ onFinish, onReviewerEnabled, onBack }: {
+  onFinish?: () => void;
+  onReviewerEnabled?: () => void;
+  onBack?: () => void;
+}) {
   const [account, setAccount] = useState<AccountStatus | null>(null);
   const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');
@@ -16,6 +22,7 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [reviewer, setReviewer] = useState<{ id: string; access: ReviewerAccess } | null>(null);
   const [usage, setUsage] = useState<ResearchUsage | null>(null);
   const [usageRefresh, setUsageRefresh] = useState(0);
   const [usageLoading, setUsageLoading] = useState(false);
@@ -26,7 +33,7 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
     void refresh();
   }, []);
 
-  async function run(action: () => Promise<AccountResponse>, confirmation = '') {
+  async function run<T>(action: () => Promise<Result<T>>, onSuccess: (data: T) => void, confirmation = '') {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
@@ -35,12 +42,7 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
     try {
       const result = await action();
       if (result.ok) {
-        setAccount(result.data);
-        if (result.data.user) {
-          setMode('signIn');
-          if (result.data.user.email) setEmail(result.data.user.email);
-        }
-        setPassword('');
+        onSuccess(result.data);
         setNotice(confirmation);
       } else {
         setError(result.error.message);
@@ -53,6 +55,15 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
     }
   }
 
+  const runAccountAction = (action: () => Promise<AccountResponse>, confirmation = '') => run(action, (data) => {
+    setAccount(data);
+    if (data.user) {
+      setMode('signIn');
+      if (data.user.email) setEmail(data.user.email);
+    }
+    setPassword('');
+  }, confirmation);
+
   function selectMode(next: Mode) {
     setMode(next);
     setPassword('');
@@ -62,13 +73,32 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
 
   function resetPassword() {
     if (!emailInput.current?.reportValidity()) return;
-    void run(
+    void runAccountAction(
       () => send({ type: 'accountReset', email: email.trim() }),
       'If an account uses this email, a password reset link will arrive shortly.',
     );
   }
 
   const user = account?.user;
+  const reviewerAccess = reviewer?.id === user?.id ? reviewer?.access : undefined;
+  useEffect(() => {
+    if (!__HOSTED_MCP_URL__ || !user?.emailVerified) return;
+    const { id } = user;
+    let current = true;
+    send({ type: 'reviewerAccess' }).then((result) => {
+      if (current) setReviewer(result.ok ? { id, access: result.data } : null);
+    }).catch(() => { if (current) setReviewer(null); });
+    return () => { current = false; };
+  }, [user?.id, user?.emailVerified]);
+
+  function enableReviewerAccess() {
+    if (!user) return;
+    void run(() => send({ type: 'enableReviewerAccess' }), (access) => {
+      setReviewer({ id: user.id, access });
+      if (access.active && access.remaining > 0) onReviewerEnabled?.();
+    });
+  }
+
   const hasHostedResearch = !!__HOSTED_MCP_URL__ && !!user;
   useEffect(() => {
     if (!hasHostedResearch) {
@@ -85,7 +115,7 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
     return () => { current = false; };
   }, [hasHostedResearch, user?.id, user?.emailVerified, usageRefresh]);
 
-  const refresh = () => run(() => send({ type: 'accountStatus' }));
+  const refresh = () => runAccountAction(() => send({ type: 'accountStatus' }));
 
   return (
     <section class="ed-settings ed-account" aria-labelledby="ed-account-title" aria-busy={busy}>
@@ -107,7 +137,7 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
         <>
           {account.googleAvailable && (
             <div class="ed-field">
-              <button class="ed-btn" disabled={busy} onClick={() => run(() => send({ type: 'accountGoogle' }))}>
+              <button class="ed-btn" disabled={busy} onClick={() => runAccountAction(() => send({ type: 'accountGoogle' }))}>
                 Sign in with Google
               </button>
             </div>
@@ -120,7 +150,7 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
           </div>
           <form onSubmit={(event) => {
             event.preventDefault();
-            void run(
+            void runAccountAction(
               () => send({ type: 'accountEmail', mode, email: email.trim(), password }),
               mode === 'create' ? 'Account created.' : '',
             );
@@ -169,16 +199,37 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
           <div class="ed-settings-actions">
             {!user.emailVerified && (
               <>
-                <button class="ed-btn is-primary" disabled={busy} onClick={() => run(
+                <button class="ed-btn is-primary" disabled={busy} onClick={() => runAccountAction(
                   () => send({ type: 'accountVerify' }),
                   'Check your inbox for a verification link.',
                 )}>Send verification email</button>
                 <button class="ed-btn" disabled={busy} onClick={refresh}>Refresh status</button>
               </>
             )}
-            <button class="ed-btn" disabled={busy} onClick={() => run(() => send({ type: 'accountSignOut' }))}>Sign out</button>
+            <button class="ed-btn" disabled={busy} onClick={() => runAccountAction(() => send({ type: 'accountSignOut' }))}>Sign out</button>
           </div>
         </>
+      )}
+
+      {reviewerAccess?.enabled && (
+        <div class="ed-field" aria-live="polite">
+          <strong>Reviewer model access</strong>
+          <p class="ed-field-help">
+            {reviewerAccess.remaining === 0 ? 'The reviewer model allowance is exhausted.' :
+              `${reviewerAccess.remaining} model requests left for GPT-6 Luna.`}
+          </p>
+          {reviewerAccess.remaining > 0 && (
+            <>
+              <p class="ed-field-help">When you use reviewer access, EasyDigest sends the content you choose and your questions through its hosted service to OpenAI.</p>
+              {reviewerAccess.active ? (
+                onBack ? <button class="ed-btn" disabled={busy} onClick={onReviewerEnabled}>Continue to Settings</button> :
+                  <p class="ed-field-help">Reviewer access is active for this Chrome profile.</p>
+              ) : (
+                <button class="ed-btn is-primary" disabled={busy} onClick={enableReviewerAccess}>Continue with reviewer access</button>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       {hasHostedResearch && (
@@ -201,10 +252,10 @@ export function Account({ onFinish }: { onFinish?: () => void }) {
       {account && busy && <p class="ed-field-help" role="status">Working…</p>}
       {notice && <p class="ed-saved" role="status">{notice}</p>}
       {error && <p class="ed-field-help" role="alert">{error}</p>}
-      {onFinish && (
+      {(onBack || onFinish) && (
         <div class="ed-settings-actions">
-          <button class="ed-btn" disabled={!!account && busy} onClick={onFinish}>
-            {user ? 'Continue to Settings' : 'Continue without signing in'}
+          <button class="ed-btn" disabled={!!account && busy} onClick={onBack || onFinish}>
+            {onBack ? 'Back to model setup' : user ? 'Continue to Settings' : 'Continue without signing in'}
           </button>
         </div>
       )}

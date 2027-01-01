@@ -5,7 +5,7 @@ import type { AskStep, PageInput, Result, Settings, Topic, Topics } from '../sha
 import { shortenHidden, type Exchange } from '../shared/exchange';
 import { callStructured, newReport } from './llm/harness';
 import { pageBlock } from './prompts';
-import { apiKeyFor } from './settings';
+import { modelAccessFor } from './settings';
 
 const SYSTEM = `You help a reader find the questions worth debating in an article.
 
@@ -46,7 +46,7 @@ export async function runTopics(page: PageInput, settings: Settings, besides: st
   const report = newReport();
   const model = settings.askModel;
   const r = await callStructured<{ topics: Topic[] }>({
-    apiKey: await apiKeyFor(settings, model),
+    ...await modelAccessFor(settings, model),
     model,
     effort: settings.effort,
     system: SYSTEM,

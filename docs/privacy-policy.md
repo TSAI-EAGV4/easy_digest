@@ -10,6 +10,8 @@ EasyDigest reads the open page, selected text, PDF or available YouTube transcri
 
 Your API key is saved in your Chrome profile. EasyDigest sends it to the selected model provider when testing the key or making a model request. Your model provider processes these requests under your account and its applicable terms. Your chosen model provider is the only external recipient of your model key.
 
+The dedicated Chrome Web Store reviewer account can explicitly enable a limited model allowance. In that mode, EasyDigest receives the content and prompt needed for the request and forwards them to OpenAI on the reviewer’s behalf. EasyDigest records a request count to enforce the allowance and does not save the model request or response on its server. The reviewer’s results are stored in Chrome like other results.
+
 Chrome stores settings, cached digests, chat history and saved debates on your device. Ask and Debate history and saved debates are scoped to the account that used them within that Chrome profile. They do not sync to another device. Delete individual items in Previous Digests, Previous Chats, or My Debates. Use Settings to clear caches and chats or remove your saved key. Removing the extension clears its browser-local storage. Delete any exported chat logs separately.
 
 ## Account, usage and research

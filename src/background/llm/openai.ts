@@ -83,11 +83,11 @@ function toMessage(response: any, streamed: string): TurnResult {
 export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
   const { opt } = req;
   const tools = req.tools ?? [];
-  const { previousId, messages } = unsent(req, 'openai');
+  const { previousId, messages } = unsent(req.reviewer ? { ...req, keep: undefined } : req, 'openai');
   const payload = {
     model: req.model,
     ...(opt.effort ? { reasoning: { effort: opt.effort } } : {}),
-    ...(opt.priority ? { service_tier: 'priority' } : {}),
+    ...(opt.priority && !req.reviewer ? { service_tier: 'priority' } : {}),
     // A kept conversation includes the system prompt, but not the tools.
     ...(previousId ? { previous_response_id: previousId } : {}),
     input: [...(previousId ? [] : [{ role: 'developer', content: tools.length ? [cachedText(req.system)] : req.system }]), ...toInput(messages)],
@@ -107,15 +107,16 @@ export async function openaiTurn(req: TurnRequest): Promise<TurnResult> {
     // marked: writing costs 25% extra, wasted on a prompt that is never repeated.
     ...(!tools.length && req.model.startsWith('gpt-6') ? { prompt_cache_options: { mode: 'explicit' } } : {}),
     max_output_tokens: 32_000,
-    store: !!req.keep,
+    store: !req.reviewer && !!req.keep,
     stream: true,
   };
-  const url = `${OPENAI_API}/responses`;
+  const url = req.reviewer?.url ?? `${OPENAI_API}/responses`;
+  const token = req.reviewer ? await req.reviewer.token() : req.apiKey;
   if (req.trace) Object.assign(req.trace, { endpoint: `POST ${url}`, request: payload });
   const res = await fetch(url, {
     method: 'POST',
     signal: req.signal,
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${req.apiKey}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
   });
   req.onStart?.();

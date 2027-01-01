@@ -179,10 +179,10 @@ def dev_verifier(token: str) -> StaticTokenVerifier:
     return StaticTokenVerifier({token: {"client_id": "easydigest-dev", "scopes": []}})
 
 
-def hosted_api_keys() -> tuple[str, str]:
+def hosted_api_keys() -> tuple[str, str, str]:
     raw = os.environ.get("EASYDIGEST_SECRETS")
     if raw is None and not os.environ.get("K_SERVICE"):
-        return os.environ.get("EXA_API_KEY", ""), os.environ.get("EASYDIGEST_GA_API_SECRET", "")
+        return os.environ.get("EXA_API_KEY", ""), os.environ.get("EASYDIGEST_GA_API_SECRET", ""), ""
 
     names = ("EXA_API_KEY", "EASYDIGEST_GA_API_SECRET")
     try:
@@ -191,7 +191,8 @@ def hosted_api_keys() -> tuple[str, str]:
         raise RuntimeError("EASYDIGEST_SECRETS must contain a JSON object.") from None
     if not isinstance(data, dict) or not all(isinstance(data.get(name), str) and data[name].strip() for name in names):
         raise RuntimeError("EASYDIGEST_SECRETS must contain nonempty EXA_API_KEY and EASYDIGEST_GA_API_SECRET values.")
-    return data[names[0]].strip(), data[names[1]].strip()
+    review_key = data.get("OPENAI_API_KEY")
+    return data[names[0]].strip(), data[names[1]].strip(), review_key.strip() if isinstance(review_key, str) else ""
 
 
 def run_hosted() -> None:
@@ -200,11 +201,12 @@ def run_hosted() -> None:
     from analytics import MeasurementProtocol
     from hosted_auth import FirebaseTokenVerifier, initialize
     from hosted_data import FirestoreServices
+    from reviewer_model import add_reviewer_model_route
 
     project_id = os.environ.get("EASYDIGEST_FIREBASE_PROJECT", "").strip()
     if not project_id:
         sys.exit("Set EASYDIGEST_FIREBASE_PROJECT before starting EasyDigest on Cloud Run.")
-    exa_api_key, analytics_api_secret = hosted_api_keys()
+    exa_api_key, analytics_api_secret, reviewer_model_key = hosted_api_keys()
     os.environ["EXA_API_KEY"] = exa_api_key
     options = http_options(hosted=True)
     app = initialize(project_id)
@@ -212,7 +214,15 @@ def run_hosted() -> None:
         os.environ.get("EASYDIGEST_GA_MEASUREMENT_ID", ""),
         analytics_api_secret,
     )
-    server = create_server(FirebaseTokenVerifier(app), services=FirestoreServices(firestore.client(app=app), analytics))
+    services = FirestoreServices(firestore.client(app=app), analytics)
+    server = create_server(FirebaseTokenVerifier(app), services=services)
+    add_reviewer_model_route(
+        server,
+        services,
+        uid=os.environ.get("EASYDIGEST_REVIEWER_UID", "").strip(),
+        api_key=reviewer_model_key,
+        allowed_origins=options["allowed_origins"],
+    )
     port = int(os.environ.get("PORT", "8080"))
     log.info("EasyDigest hosted MCP server listening on port %s", port)
     server.run(transport="http", host="0.0.0.0", port=port, show_banner=False, log_level="critical", **options)

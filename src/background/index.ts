@@ -37,7 +37,8 @@ import { localDebateLibrary } from './debateLibrary';
 import { hostedAnalyticsPreference, researchClient, type NoServer, type ResearchClient } from './mcp';
 import { cachedResearch } from './research';
 import { handleModelKey } from './modelKeySettings';
-import { apiKeyFor, envKeyFor, getSettings, saveSettings } from './settings';
+import { reviewerAccess } from './reviewer';
+import { envKeyFor, getSettings, modelAccessFor, saveSettings } from './settings';
 import { toggleOverlay } from './toggle';
 import { runTopics } from './topics';
 import { usageReporter } from './usage';
@@ -133,9 +134,12 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
     }
   }
 
-  if (__FIREBASE_WEB_CONFIG__ && !(await apiKeyFor(settings))) {
-    post({ type: 'error', error: missingKey(settings.model).error });
-    return;
+  if (__FIREBASE_WEB_CONFIG__) {
+    const { apiKey, reviewer } = await modelAccessFor(settings);
+    if (!apiKey && !reviewer) {
+      post({ type: 'error', error: missingKey(settings.model).error });
+      return;
+    }
   }
   // Levels -2 and the -1 overview need only the page, so they are written at
   // the same time as the first view; each point's gist / detail follows it.
@@ -197,8 +201,8 @@ function answerOnPort(port: chrome.runtime.Port) {
       }
       const report = await usageReporter();
       const settings = await getSettings();
-      const apiKey = await apiKeyFor(settings, msg.model);
-      if (!apiKey) {
+      const access = await modelAccessFor(settings, msg.model);
+      if (!access.apiKey && !access.reviewer) {
         post({ type: 'error', error: missingKey(msg.model).error });
         return;
       }
@@ -233,7 +237,7 @@ function answerOnPort(port: chrome.runtime.Port) {
         }),
       };
       const r = await runAgent(
-        { kind: msg.kind, newDebateQuestion: question, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, apiKey, history: msg.history },
+        { kind: msg.kind, newDebateQuestion: question, question: msg.question, selected: msg.selected, page: msg.page, model: msg.model, effort: msg.effort, ...access, history: msg.history },
         ctx,
         (step) => post({ type: 'step', step }),
       );
@@ -272,7 +276,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
@@ -419,6 +423,14 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
   if (msg.type === 'debateFrameGrant' || msg.type === 'debateData') {
     const result = msg.type === 'debateFrameGrant' ? grantDebateFrame(sender) : loadDebateData(msg, sender);
     result.then(sendResponse, () => sendResponse(grantFailure()));
+    return true;
+  }
+  if (msg.type === 'reviewerAccess' || msg.type === 'enableReviewerAccess') {
+    if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('options.html')) {
+      sendResponse(fail('unknown', 'Open EasyDigest Settings to check reviewer access.'));
+      return;
+    }
+    reviewerAccess(msg.type === 'enableReviewerAccess').then(sendResponse);
     return true;
   }
   if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg)) {

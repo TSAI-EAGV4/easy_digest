@@ -143,13 +143,12 @@ End every reply with give_answer, called exactly once. Leave out confirmation te
 ${END}`,
 };
 
-export interface AskInput {
+export interface AskInput extends Pick<TurnRequest, 'apiKey' | 'reviewer'> {
   kind: ChatKind;
   newDebateQuestion?: string;
   question: string;
   selected: string;
   page: PageInput;
-  apiKey: string;
   model: string;
   effort?: AskEffort;
   /** The conversation so far (earlier questions in this chat), as returned by the last run. */
@@ -236,7 +235,7 @@ function debateHistory(history: Msg[]): Msg[] {
 }
 
 export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: AskStep) => void): Promise<Result<AskOutput>> {
-  if (!input.apiKey) return missingKey(input.model);
+  if (!input.apiKey && !input.reviewer) return missingKey(input.model);
   const connection = ctx.webResearch;
   const server = connection && !('problem' in connection) ? connection : null;
   const inDebate = input.kind === 'debate';
@@ -270,7 +269,7 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
     const callModel = async () => {
       const started = Date.now();
       const trace: Exchange = { endpoint: '', request: null, response: null };
-      const r = await sendTurn({ apiKey: input.apiKey, model: input.model, system: SYSTEM[input.kind], messages, tools, opt, keep, trace, cancel: ctx.signal }, timeoutMs);
+      const r = await sendTurn({ apiKey: input.apiKey, reviewer: input.reviewer, model: input.model, system: SYSTEM[input.kind], messages, tools, opt, keep, trace, cancel: ctx.signal }, timeoutMs);
       const done = r.kind === 'done';
       onStep({
         type: 'model',

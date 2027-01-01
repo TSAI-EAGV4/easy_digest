@@ -10,7 +10,7 @@ import { isClaude } from '../../shared/types';
 import { parseAndValidate, repairText, type Schema } from '../../shared/validate';
 import { ANTHROPIC_API, anthropicTurn } from './anthropic';
 import { OPENAI_API, openaiTurn } from './openai';
-import { addUsage, noUsage, type CallEffort, type Msg, type Options, type TurnRequest, type TurnResult, type Usage } from './types';
+import { addUsage, noUsage, type CallEffort, type ModelAccess, type Msg, type Options, type TurnRequest, type TurnResult, type Usage } from './types';
 
 export type { CallEffort, Usage } from './types';
 
@@ -30,6 +30,7 @@ export function preconnect() {
 }
 
 export function classify(status: number, code: string, message: string, model: string): Fail {
+  if (code === 'reviewer_limit') return fail('rate_limit', 'The EasyDigest reviewer model allowance is used up.');
   const billing = isClaude(model) ? 'platform.claude.com' : 'platform.openai.com';
   if (status === 401 || code === 'invalid_api_key' || code === 'authentication_error') {
     return fail('bad_key', 'It may be mistyped, revoked or from another project. Check it in settings.');
@@ -131,8 +132,7 @@ export function newReport(): CallReport {
   return { requests: 0, firstValid: false, valid: false, repaired: false, errors: [], usage: noUsage() };
 }
 
-export interface StructuredCall {
-  apiKey: string;
+export interface StructuredCall extends ModelAccess {
   model: string;
   effort: CallEffort;
   /** Ask for terser output (GPT-5-style `text.verbosity`). Dropped if the model refuses it. */
@@ -157,7 +157,7 @@ export interface StructuredCall {
 
 /** One JSON reply that follows `schema`: validated, and retried once with the errors if it doesn't. */
 export async function callStructured<T>(call: StructuredCall): Promise<Result<T>> {
-  if (!call.apiKey) return missingKey(call.model);
+  if (!call.apiKey && !call.reviewer) return missingKey(call.model);
   const opt: Options = { effort: call.effort, verbosity: call.verbosity ?? null, priority: !!call.priority };
   const messages: Msg[] = [{ role: 'user', content: call.user, shared: call.shared }];
   let last: Fail = fail('unknown', 'Something went wrong.');
@@ -169,7 +169,7 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
   for (let i = 0; i < 5; i++) {
     if (call.report) call.report.requests++;
     const r = await sendTurn(
-      { apiKey: call.apiKey, model: call.model, system: call.system, messages, opt, format: { name: call.schemaName, schema: call.schema }, onText: call.onText, trace: call.trace },
+      { apiKey: call.apiKey, reviewer: call.reviewer, model: call.model, system: call.system, messages, opt, format: { name: call.schemaName, schema: call.schema }, onText: call.onText, trace: call.trace },
       call.timeoutMs,
     );
     switch (r.kind) {

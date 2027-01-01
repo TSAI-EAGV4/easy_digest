@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EasyDigest",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn any web page into a calm, zoomable digest. Zoom out for the gist, zoom in to go deeper.",
   "icons": {
     "16": "icons/icon-16.png",

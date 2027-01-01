@@ -152,6 +152,25 @@ def test_monthly_budget_reserves_once_across_accounts(setup):
     asyncio.run(check())
 
 
+def test_reviewer_model_allowance_is_lifetime_and_atomic(setup):
+    db, services, clock = setup
+    limit = hosted_data.REVIEWER_MODEL_LIMIT
+    record = ("easy_digest_users", "reviewer", "reviewer_model", "allowance")
+
+    async def check():
+        assert await services.reviewer_model_remaining("reviewer") == limit
+        assert not db.data
+        reserved = await asyncio.gather(*(services.reserve_reviewer_model("reviewer") for _ in range(limit + 3)))
+        assert reserved.count(True) == limit
+        assert reserved.count(False) == 3
+        clock[0] = datetime(2027, 3, 1, tzinfo=timezone.utc)
+        assert await services.reviewer_model_remaining("reviewer") == 0
+        assert not await services.reserve_reviewer_model("reviewer")
+        assert db.data == {record: {"calls_used": limit}}
+
+    asyncio.run(check())
+
+
 def test_feature_counts_are_daily_isolated_and_concurrent(setup):
     db, services, clock = setup
     days = ("easy_digest_users", "new-member", "usage_days")

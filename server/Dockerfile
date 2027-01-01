@@ -7,7 +7,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt \
     && useradd --system --uid 10001 --no-create-home easydigest
 
-COPY main.py hosted_auth.py hosted_data.py analytics.py web.py ./
+COPY main.py hosted_auth.py hosted_data.py analytics.py web.py reviewer_model.py ./
 USER easydigest
 
 EXPOSE 8080

@@ -3,6 +3,7 @@
 // only translates it to and from its own API.
 
 import type { Exchange } from '../../shared/exchange';
+import type { ReviewerConnection } from '../reviewer';
 import type { AskEffort, Effort } from '../../shared/types';
 
 /** 'none' = no reasoning at all; used for the fast first view. */
@@ -68,8 +69,12 @@ export interface Options {
   priority: boolean;
 }
 
-export interface TurnRequest {
+export interface ModelAccess {
   apiKey: string;
+  reviewer?: ReviewerConnection;
+}
+
+export interface TurnRequest extends ModelAccess {
   model: string;
   system: string;
   messages: Msg[];
