@@ -1,7 +1,7 @@
 // A small MCP client (protocol version 2026-07-28) for EasyDigest's own server in server/.
 // Every request is one HTTP POST with a JSON-RPC message and a token; there is no session.
 
-import type { AnalyticsPreference, AnalyticsRequest } from '../shared/messages';
+import type { AnalyticsPreference, AnalyticsRequest, FeedbackCategory } from '../shared/messages';
 import type { PerformancePreference, PerformanceRow } from '../shared/performance';
 import type { Result } from '../shared/types';
 import { fail } from './llm/harness';
@@ -190,6 +190,27 @@ export async function recordHostedPerformance(connection: HostedConnection, batc
   const result = await callTool(connection, 'record_performance', { batch_id, rows }, CONTROL_MS, HOSTED_UNAVAILABLE, HOSTED_SIGN_IN);
   return result.ok && !!result.data && typeof result.data === 'object'
     && 'recorded' in result.data && result.data.recorded === true;
+}
+
+export async function submitHostedFeedback(
+  connection: HostedConnection,
+  submissionId: string,
+  message: string,
+  version: string,
+  category?: FeedbackCategory,
+): Promise<Result<{ saved: true }>> {
+  const unavailable = 'Couldn’t submit feedback. Try again in a moment.';
+  const result = await callTool(
+    connection, 'submit_feedback',
+    { submission_id: submissionId, message, extension_version: version, ...(category ? { category } : {}) },
+    CONTROL_MS, unavailable, HOSTED_SIGN_IN,
+  );
+  if (!result.ok || !result.data || typeof result.data !== 'object' || !('status' in result.data)) {
+    return fail('server', unavailable);
+  }
+  if (result.data.status === 'saved') return { ok: true, data: { saved: true } };
+  if (result.data.status === 'rate_limit') return fail('rate_limit', 'You’ve reached today’s feedback limit. Try again tomorrow.');
+  return fail('server', unavailable);
 }
 
 async function callTool(

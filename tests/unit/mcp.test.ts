@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runAgent, type AgentContext } from '../../src/background/agent';
-import { hostedAnalyticsPreference, MCP_URL, recordHostedUsage, researchClient } from '../../src/background/mcp';
+import { hostedAnalyticsPreference, MCP_URL, recordHostedUsage, researchClient, submitHostedFeedback } from '../../src/background/mcp';
 import type { Msg } from '../../src/background/llm/types';
 import type { DebateDetail } from '../../src/shared/debateView';
 import type { AskStep, PageInput, Result, SavedDebate } from '../../src/shared/types';
@@ -62,6 +62,25 @@ describe('MCP client', () => {
     ]);
   });
 
+  it('submits feedback with the signed-in token and a retry ID', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => rpcReply(text({ status: 'saved' })))
+      .mockResolvedValueOnce(rpcReply(text({ status: 'rate_limit' })));
+    vi.stubGlobal('fetch', fetch);
+    const connection = { url: 'https://easydigest.example.com/mcp', token: async () => 'firebase-session-token' };
+    const id = '00000000-0000-4000-8000-000000000001';
+    const message = 'The Digest outline was helpful.';
+    await expect(submitHostedFeedback(connection, id, message, '1.0.2', 'praise')).resolves.toMatchObject({ ok: false, error: { code: 'rate_limit' } });
+    await expect(submitHostedFeedback(connection, id, message, '1.0.2', 'praise')).resolves.toEqual({ ok: true, data: { saved: true } });
+    for (const [target, init] of fetch.mock.calls) {
+      expect(target).toBe(connection.url);
+      expect(new Headers(init.headers).get('authorization')).toBe('Bearer firebase-session-token');
+      expect(JSON.parse(String(init.body)).params).toMatchObject({
+        name: 'submit_feedback', arguments: { submission_id: id, message, extension_version: '1.0.2', category: 'praise' },
+      });
+      expect(Object.keys(JSON.parse(String(init.body)).params.arguments).sort()).toEqual(['category', 'extension_version', 'message', 'submission_id']);
+    }
+  });
+
   it('reports connection, authentication and tool errors', async () => {
     const args = { query: 'test topic' };
     const local = researchClient('local-read-token');
@@ -80,6 +99,7 @@ describe('extension research client', () => {
     vi.stubGlobal('fetch', fetch);
     const research = researchClient('local-read-token');
     await expect(research.call('save_debate', { question: 'Private draft' })).resolves.toMatchObject({ ok: false });
+    await expect(research.call('submit_feedback', { message: 'Private feedback' })).resolves.toMatchObject({ ok: false });
     await expect(research.call('read_url', { url: 'file:///Users/local/private.pdf' })).resolves.toMatchObject({ ok: false });
     await research.call('web_search', { query: 'public source', num_results: 4, draft: 'Private draft' });
     expect(fetch).toHaveBeenCalledTimes(1);

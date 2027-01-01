@@ -34,6 +34,10 @@ import type {
 
 export type AnalyticsRequest = { type: 'analyticsStatus' } | { type: 'setAnalytics'; enabled: boolean };
 
+export const FEEDBACK_CATEGORIES = ['bug', 'suggestion', 'praise', 'other'] as const;
+export type FeedbackCategory = typeof FEEDBACK_CATEGORIES[number];
+
+
 export interface ReviewerAccess {
   enabled: boolean;
   active?: boolean;
@@ -58,6 +62,7 @@ export type Request =
   | { type: 'debateData'; id: string | null; grant: string }
   | { type: 'setupFrameGrant' }
   | { type: 'setupFrameClaim'; grant: string }
+  | { type: 'submitFeedback'; submissionId: string; message: string; category?: FeedbackCategory }
   | { type: 'researchUsage' }
   | { type: 'accountFeatures' }
   | { type: 'digestModelReady' }
@@ -113,6 +118,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   debateData: Result<DebateViewData>;
   setupFrameGrant: { grant: string | null };
   setupFrameClaim: { allowed: boolean };
+  submitFeedback: Result<{ saved: true }>;
   researchUsage: Result<ResearchUsage>;
   reviewerAccess: Result<ReviewerAccess>;
   enableReviewerAccess: Result<ReviewerAccess>;

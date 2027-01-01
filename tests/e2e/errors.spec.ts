@@ -227,7 +227,7 @@ test('one Settings tab contains account and model controls and returns to Digest
     await page.goto(`${FIXTURES}/short.html`);
     await toggle(sw, page);
     const tablist = page.getByRole('tablist', { name: 'View' });
-    for (const label of ['Digest', 'Ask', 'Debate', 'Settings']) {
+    for (const label of ['Digest', 'Ask', 'Debate', 'Settings', 'Feedback']) {
       const item = tablist.getByRole('tab', { name: label, exact: true });
       await expect(item).toBeVisible();
       await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();

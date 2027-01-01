@@ -12,6 +12,7 @@ export function SetupFrame({ mode, returnTo, pageTheme, onDone, onCancel, onThem
   onTheme: (theme: ThemeChoice) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const feedback = mode === 'feedback';
   const url = chrome.runtime.getURL('setup.html');
   const origin = chrome.runtime.getURL('').replace(/\/$/, '');
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>(location.origin === 'null' ? 'unavailable' : 'loading');
@@ -54,13 +55,13 @@ export function SetupFrame({ mode, returnTo, pageTheme, onDone, onCancel, onThem
   if (state === 'unavailable') {
     return (
       <div class="ed-content">
-        <p>EasyDigest setup could not open inside this page.</p>
+        <p>{feedback ? 'Feedback could not open inside this page.' : 'EasyDigest setup could not open inside this page.'}</p>
         <div class="ed-settings-actions">
-          <button class="ed-btn is-primary" onClick={() => {
+          {!feedback && <button class="ed-btn is-primary" onClick={() => {
             void send({ type: 'openAccountSettings' }).then((result) => {
               if (result.ok) onCancel();
             }).catch(() => {});
-          }}>Open Chrome side panel</button>
+          }}>Open Chrome side panel</button>}
           <button class="ed-btn" onClick={onCancel}>Back</button>
         </div>
       </div>
@@ -68,8 +69,8 @@ export function SetupFrame({ mode, returnTo, pageTheme, onDone, onCancel, onThem
   }
   return (
     <>
-      {state === 'loading' && <div class="ed-content" role="status">Opening EasyDigest settings…</div>}
-      <iframe class="ed-setup-frame" title="EasyDigest settings" data-testid="setup-frame"
+      {state === 'loading' && <div class="ed-content" role="status">{feedback ? 'Opening Feedback…' : 'Opening EasyDigest settings…'}</div>}
+      <iframe class="ed-setup-frame" title={feedback ? 'EasyDigest feedback' : 'EasyDigest settings'} data-testid="setup-frame"
         style={{ visibility: state === 'ready' ? 'visible' : 'hidden' }}
         ref={frame} src={url} onLoad={() => void initialize()} onError={() => setState('unavailable')} />
     </>

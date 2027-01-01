@@ -21,7 +21,7 @@ from fastmcp.server.auth import AccessToken, TokenVerifier
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.middleware import Middleware
-from pydantic import UUID4, Field, StrictBool, ValidationError
+from pydantic import UUID4, Field, StrictBool, StrictStr, ValidationError
 
 import web
 from performance import PerformanceRows
@@ -30,12 +30,14 @@ log = logging.getLogger("easydigest")
 HERE = Path(__file__).parent
 RESEARCH_KIND = Literal["search", "read"]
 USAGE_KIND = Literal["panel_open", "digest", "ask", "debate"]
+FEEDBACK_STATUS = Literal["saved", "rate_limit"]
+FEEDBACK_CATEGORY = Literal["bug", "suggestion", "praise", "other"]
 READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 CHANGES = {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}
 WEB = {"readOnlyHint": True, "openWorldHint": True}
 TOOL_NAMES = {
     "web_search", "read_url", "research_usage", "record_usage", "analytics_status", "set_analytics",
-    "performance_status", "set_performance", "record_performance",
+    "performance_status", "set_performance", "record_performance", "submit_feedback",
 }
 
 
@@ -48,6 +50,10 @@ class HostedServices(Protocol):
     async def performance_status(self, uid: str) -> dict: ...
     async def set_performance(self, uid: str, enabled: bool) -> dict: ...
     async def record_performance(self, uid: str, batch_id: str, rows: PerformanceRows) -> bool: ...
+    async def submit_feedback(
+        self, uid: str, submission_id: str, email: str, message: str,
+        *, extension_version: str, category: FEEDBACK_CATEGORY | None = None,
+    ) -> FEEDBACK_STATUS: ...
 
 
 class ResearchLog(Middleware):
@@ -70,6 +76,8 @@ class ResearchLog(Middleware):
                 raise ToolError("The tool arguments are invalid.") from None
             if isinstance(cause, ToolError):
                 raise ToolError(str(cause)) from None
+            if tool_name == "submit_feedback":
+                raise ToolError("Feedback is temporarily unavailable. Try again later.") from None
             raise ToolError("EasyDigest web research is temporarily unavailable. Try again later.") from None
         finally:
             log.info("%-15s %5.0f ms %s", tool_name, (time.monotonic() - start) * 1_000, status)
@@ -162,6 +170,26 @@ def create_server(token_verifier: TokenVerifier, *, services: HostedServices | N
         if len({row.dimension for row in rows}) != len(rows):
             raise ToolError("The performance batch must contain unique dimensions.")
         return {"recorded": await services.record_performance(caller.client_id, str(batch_id), rows)}
+
+    @server.tool(annotations=CHANGES)
+    async def submit_feedback(
+        submission_id: UUID4,
+        message: Annotated[StrictStr, Field(min_length=1, max_length=2000)],
+        extension_version: Annotated[StrictStr, Field(max_length=24, pattern=r"^[0-9]+(?:\.[0-9]+){0,3}$")],
+        category: FEEDBACK_CATEGORY | None = None,
+    ) -> dict:
+        """For EasyDigest: save feedback submitted by the signed-in account."""
+        caller = require_caller()
+        email = caller.claims.get("email")
+        if not isinstance(email, str) or len(email) > 320 or not re.fullmatch(r"[^@\s]+@[^@\s]+", email):
+            raise ToolError("Sign in with an account that has an email address to send feedback.")
+        message = message.strip()
+        if not message:
+            raise ToolError("Enter your feedback before submitting.")
+        return {"status": await services.submit_feedback(
+            caller.client_id, str(submission_id), email, message,
+            extension_version=extension_version, category=category,
+        )}
 
     return server
 

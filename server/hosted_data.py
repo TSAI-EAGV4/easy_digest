@@ -1,4 +1,4 @@
-"""Cloud Run storage for account preferences and aggregate usage counts."""
+"""Cloud Run storage for account preferences, aggregate usage counts and feedback."""
 
 import asyncio
 import re
@@ -22,6 +22,7 @@ USAGE_RETENTION_DAYS = 90
 # Bound optional telemetry per account without affecting feature use or research quotas.
 DAILY_FEATURE_COUNT_MAX = 1_000
 DAILY_PERFORMANCE_BATCH_MAX = 96
+DAILY_FEEDBACK_MAX = 10
 PERFORMANCE_OPT_IN = "performance_metrics_enabled"
 # US dollar mills, reserved conservatively before each Exa request.
 # Auto Search with up to 10 results is $7/1000, and one Contents page is $1/1000.
@@ -76,6 +77,7 @@ class FirestoreServices:
         self.users = db.collection("easy_digest_users")
         self.budget = db.collection("easy_digest_research").document("app_budget")
         self.performance = db.collection("easy_digest_performance")
+        self.feedback = db.collection("easy_digest_feedback")
         self.analytics = analytics or MeasurementProtocol()
 
     def _reviewer_model_record(self, uid: str) -> firestore.DocumentReference:
@@ -208,6 +210,34 @@ class FirestoreServices:
             return True
 
         return await asyncio.to_thread(record, self.db.transaction())
+
+    async def submit_feedback(
+        self, uid: str, submission_id: str, email: str, message: str,
+        *, extension_version: str, category: str | None = None,
+    ) -> Literal["saved", "rate_limit"]:
+        account_id = _account_id(uid)
+        feedback = self.feedback.document(f"{account_id}_{submission_id}")
+        quota = self.users.document(account_id).collection("feedback_quota").document("daily")
+
+        @firestore.transactional
+        def submit(transaction):
+            # A retry after a lost response still succeeds, including after UTC midnight.
+            if _read(feedback, transaction):
+                return "saved"
+            current = _read(quota, transaction)
+            now = _utc_now()
+            day = now.date().isoformat()
+            count = current.get("count", 0) if current.get("day_utc") == day else 0
+            if count >= DAILY_FEEDBACK_MAX:
+                return "rate_limit"
+            record = {"email": email, "message": message, "created_at": now, "extension_version": extension_version}
+            if category is not None:
+                record["category"] = category
+            transaction.set(feedback, record)
+            transaction.set(quota, {"day_utc": day, "count": count + 1})
+            return "saved"
+
+        return await asyncio.to_thread(submit, self.db.transaction())
 
     async def reserve(self, uid: str, kind: ResearchKind, *, email: str | None = None) -> None:
         user = self.users.document(_account_id(uid))

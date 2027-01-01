@@ -284,6 +284,51 @@ def test_telemetry_cap_does_not_change_research_limits(setup, monkeypatch):
     asyncio.run(record())
 
 
+def test_feedback_is_idempotent_and_capped_per_account_per_utc_day(setup, monkeypatch):
+    db, services, clock = setup
+    monkeypatch.setattr(hosted_data, "DAILY_FEEDBACK_MAX", 2)
+    first = ("easy_digest_feedback", "member_first")
+    quota = ("easy_digest_users", "member", "feedback_quota", "daily")
+
+    async def check():
+        created = clock[0]
+
+        async def submit(uid, submission_id, message, category=None):
+            return await services.submit_feedback(
+                uid, submission_id, "member@example.test", message,
+                extension_version="1.0.2", category=category,
+            )
+
+        assert await asyncio.gather(
+            submit("member", "first", "Original feedback.", "suggestion"),
+            submit("member", "first", "Original feedback.", "suggestion"),
+        ) == ["saved", "saved"]
+        assert db.data[first] == {
+            "email": "member@example.test", "message": "Original feedback.",
+            "extension_version": "1.0.2", "category": "suggestion", "created_at": created,
+        }
+        assert db.data[quota] == {"day_utc": "2027-01-31", "count": 1}
+
+        second_attempts = await asyncio.gather(
+            submit("member", "second", "More feedback."),
+            submit("member", "third", "More feedback."),
+        )
+        assert sorted(second_attempts) == ["rate_limit", "saved"]
+        assert await submit("member", "first", "Do not overwrite the original.") == "saved"
+        assert db.data[first]["message"] == "Original feedback."
+        assert db.data[quota] == {"day_utc": "2027-01-31", "count": 2}
+        assert await submit("other", "first", "Feedback from another account.") == "saved"
+        assert "category" not in db.data[("easy_digest_feedback", "other_first")]
+
+        clock[0] = datetime(2027, 2, 1, 0, tzinfo=timezone.utc)
+        assert await submit("member", "first", "Retry after midnight.") == "saved"
+        assert db.data[first]["created_at"] == created
+        assert await submit("member", "next-day", "Feedback the next day.") == "saved"
+        assert db.data[quota] == {"day_utc": "2027-02-01", "count": 1}
+
+    asyncio.run(check())
+
+
 def test_email_refreshes_only_the_authenticated_account_document(setup):
     db, services, _ = setup
     member = ("easy_digest_users", "member")

@@ -4,6 +4,7 @@
 import {
   ASK_PORT,
   DIGEST_PORT,
+  FEEDBACK_CATEGORIES,
   type AnalyticsRequest,
   type ContentMessage,
   type AskPortIn,
@@ -27,7 +28,7 @@ import { clearChats, deleteAskChat, deleteDebateChats, findAskChat, forgetTab, l
 import { createMenu, onMenuClick } from './menu';
 import { fail, missingKey, stats } from './llm/harness';
 import { localDebateLibrary } from './debateLibrary';
-import { hostedAnalyticsPreference, researchClient, type NoServer, type ResearchClient } from './mcp';
+import { hostedAnalyticsPreference, researchClient, submitHostedFeedback, type NoServer, type ResearchClient } from './mcp';
 import { cachedResearch } from './research';
 import { clearPerformanceSession, handlePerformancePreference, modelPerformance, performanceReporter } from './performance';
 import { handleModelKey } from './modelKeySettings';
@@ -260,7 +261,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | PerformanceRequest | PerformanceView | { type: 'debateData' | 'debateFrameGrant' | 'setupFrameGrant' | 'setupFrameClaim' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | PerformanceRequest | PerformanceView | { type: 'debateData' | 'debateFrameGrant' | 'setupFrameGrant' | 'setupFrameClaim' | 'submitFeedback' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
@@ -411,6 +412,22 @@ async function isSettingsPage(sender: chrome.runtime.MessageSender): Promise<boo
   );
 }
 
+async function handleFeedback(msg: Extract<Request, { type: 'submitFeedback' }>, sender: chrome.runtime.MessageSender) {
+  if (!await isSettingsPage(sender)) return fail('unknown', 'Open the EasyDigest Feedback tab to submit feedback.');
+  if (!hostedUrl) return fail('server', 'Feedback is unavailable in this build.');
+  const message = typeof msg.message === 'string' ? msg.message.trim() : '';
+  if (!message || message.length > 2_000) return fail('unknown', 'Enter feedback of up to 2,000 characters.');
+  if (typeof msg.submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(msg.submissionId)) {
+    return fail('unknown', 'Couldn’t prepare your feedback. Reopen Feedback and try again.');
+  }
+  if (msg.category !== undefined && !FEEDBACK_CATEGORIES.includes(msg.category)) {
+    return fail('unknown', 'Choose an available feedback category or leave it blank.');
+  }
+  const token = await hostedTokenProvider();
+  if (!token) return signInRequired();
+  return submitHostedFeedback({ url: hostedUrl, token }, msg.submissionId, message, chrome.runtime.getManifest().version, msg.category);
+}
+
 chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
   if (msg.type === 'setupFrameGrant') {
     grantSetupFrame(sender).then((grant) => sendResponse({ grant }), () => sendResponse({ grant: null }));
@@ -423,6 +440,10 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
   if (msg.type === 'debateFrameGrant' || msg.type === 'debateData') {
     const result = msg.type === 'debateFrameGrant' ? grantDebateFrame(sender) : loadDebateData(msg, sender);
     result.then(sendResponse, () => sendResponse(grantFailure()));
+    return true;
+  }
+  if (msg.type === 'submitFeedback') {
+    handleFeedback(msg, sender).then(sendResponse, () => sendResponse(fail('server', 'Couldn’t submit feedback. Try again.')));
     return true;
   }
   if (msg.type === 'reviewerAccess' || msg.type === 'enableReviewerAccess') {

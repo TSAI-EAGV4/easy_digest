@@ -1095,6 +1095,11 @@
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+.ed-feedback-message {
+  min-height: 130px;
+  padding: 9px 12px;
+  resize: vertical;
+}
 .ed-select {
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
@@ -2161,9 +2166,13 @@
     display: none;
   }
   .ed-toolbar .ed-tabs .ed-feature-tab {
-    padding-inline: 6px !important;
+    padding-inline: 4px !important;
     font-size: 12px;
-    gap: 4px;
+    gap: 3px;
+  }
+  .ed-toolbar .ed-feature-tab svg {
+    width: 11px;
+    height: 11px;
   }
 }
 

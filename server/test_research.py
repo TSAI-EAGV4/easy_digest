@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 
 import httpx
 import pytest
@@ -263,7 +264,7 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
         tools = {tool["name"] for tool in listing.json()["result"]["tools"]}
         assert tools == {
             "web_search", "read_url", "research_usage", "record_usage", "analytics_status", "set_analytics",
-            "performance_status", "set_performance", "record_performance",
+            "performance_status", "set_performance", "record_performance", "submit_feedback",
         }
         for tool in ("save_debate", "update_debate", "delete_debate", "get_debate", "list_debates", "show_debate", "preview_change"):
             rejected = post(client, "alice", tool, {"content": "private input marker"}).json()
@@ -313,4 +314,73 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
         assert not result("bob", "read_url", {"url": "https://example.org/study"})["isError"]
         assert quota == [("alice", "search", "alice@example.test"), ("bob", "read", "bob@example.test")]
     assert "private input marker" not in caplog.text
+    assert "@example.test" not in caplog.text
+
+def test_feedback_requires_identity_and_keeps_content_out_of_errors_and_logs(monkeypatch, caplog):
+    calls = []
+    private_message = "Feedback about the editor, private-content-marker."
+
+    class Services:
+        async def submit_feedback(self, uid, submission_id, email, message, *, extension_version, category):
+            calls.append((uid, submission_id, email, message, extension_version, category))
+            if message == "Storage failure":
+                raise RuntimeError("private-storage-error@example.test")
+            return "rate_limit" if message == "At limit" else "saved"
+
+    def verify(token, **_):
+        if token not in ("member", "missing-email", "invalid-email"):
+            raise auth.InvalidIdTokenError("sample failure")
+        result = {
+            "uid": token, "firebase": {"sign_in_provider": "password"}, "exp": 4_000_000_000,
+            "email_verified": False,
+        }
+        if token != "missing-email":
+            result["email"] = "member@example.test" if token == "member" else "not an email"
+        return result
+
+    caplog.set_level(logging.INFO, logger="easydigest")
+    monkeypatch.setattr(auth, "verify_id_token", verify)
+    server = main.create_server(FirebaseTokenVerifier(object()), services=Services())
+    submission = {
+        "submission_id": "1b312e41-5b49-4fd8-a86e-7718b5fe1940",
+        "message": f"  {private_message}  ",
+        "extension_version": "1.0.2.1",
+        "category": "praise",
+    }
+    with TestClient(server.http_app(**main.http_options(hosted=True)), base_url="https://test.run.app") as client:
+        assert post(client, "invalid", "submit_feedback", submission).status_code == 401
+
+        def result(token="member", **changes):
+            return post(client, token, "submit_feedback", {**submission, **changes}).json()["result"]
+
+        for token in ("missing-email", "invalid-email"):
+            assert result(token)["isError"]
+        for changes in (
+            {"message": " 	 "}, {"message": ""}, {"message": "x" * 2001}, {"message": 42},
+            {"extension_version": "1.0.2.1.4"}, {"extension_version": "a1.0"},
+            {"extension_version": "1" * 25}, {"extension_version": 1},
+            {"category": "spam"}, {"submission_id": "missing"},
+            {"email": "other@example.test"}, {"uid": "other"},
+        ):
+            rejected = result(**changes)
+            assert rejected["isError"]
+            assert private_message not in json.dumps(rejected)
+        assert not calls
+        assert json.loads(result()["content"][0]["text"]) == {"status": "saved"}
+        assert calls == [(
+            "member", submission["submission_id"], "member@example.test",
+            private_message, "1.0.2.1", "praise",
+        )]
+        assert json.loads(result(message="At limit", category=None)["content"][0]["text"]) == {"status": "rate_limit"}
+        without_optional_category = {key: value for key, value in submission.items() if key != "category"}
+        accepted = post(client, "member", "submit_feedback", without_optional_category).json()["result"]
+        assert json.loads(accepted["content"][0]["text"]) == {"status": "saved"}
+        assert calls[-1][-1] is None
+        failed = result(message="Storage failure")
+        assert failed["isError"]
+        assert "private-storage-error" not in json.dumps(failed)
+
+    assert "submit_feedback" in caplog.text
+    assert "private-content-marker" not in caplog.text
+    assert "private-storage-error" not in caplog.text
     assert "@example.test" not in caplog.text

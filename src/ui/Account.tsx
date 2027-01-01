@@ -31,6 +31,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack, onSignedIn, signI
   onSignedIn?: () => void;
   signInFor?: string;
 }) {
+  const forFeedback = signInFor === 'Feedback';
   const [account, setAccount] = useState<AccountStatus | null>(null);
   const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');
@@ -99,14 +100,14 @@ export function Account({ onFinish, onReviewerEnabled, onBack, onSignedIn, signI
   const user = account?.user;
   const reviewerAccess = reviewer?.id === user?.id ? reviewer?.access : undefined;
   useEffect(() => {
-    if (!__HOSTED_MCP_URL__ || !user?.emailVerified) return;
+    if (forFeedback || !__HOSTED_MCP_URL__ || !user?.emailVerified) return;
     const { id } = user;
     let current = true;
     send({ type: 'reviewerAccess' }).then((result) => {
       if (current) setReviewer(result.ok ? { id, access: result.data } : null);
     }).catch(() => { if (current) setReviewer(null); });
     return () => { current = false; };
-  }, [user?.id, user?.emailVerified]);
+  }, [forFeedback, user?.id, user?.emailVerified]);
 
   function enableReviewerAccess() {
     if (!user) return;
@@ -116,7 +117,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack, onSignedIn, signI
     });
   }
 
-  const hasHostedResearch = !!__HOSTED_MCP_URL__ && !!user;
+  const hasHostedResearch = !forFeedback && !!__HOSTED_MCP_URL__ && !!user;
   useEffect(() => {
     if (!hasHostedResearch) {
       setUsage(null);
@@ -147,9 +148,9 @@ export function Account({ onFinish, onReviewerEnabled, onBack, onSignedIn, signI
     <section class="ed-settings ed-account" aria-labelledby="ed-account-title" aria-busy={busy}>
       <h2 id="ed-account-title">{signInFor ? `Sign in to use ${signInFor}` : 'EasyDigest account'}</h2>
       {account?.configured && !user && (
-        <p class="ed-settings-sub">Sign in or create an account to use Ask and Debate. Digest works without an account.</p>
+        <p class="ed-settings-sub">{forFeedback ? 'Sign in or create an EasyDigest account to send feedback.' : 'Sign in or create an account to use Ask and Debate. Digest works without an account.'}</p>
       )}
-      {!user && researchDetails}
+      {!user && !forFeedback && researchDetails}
       {!account && busy && <p class="ed-field-help" role="status">Checking sign-in…</p>}
       {!account && !busy && <button class="ed-btn" onClick={refresh}>Try again</button>}
       {account && !account.configured && <p class="ed-field-help">Sign-in is unavailable in this build.</p>}

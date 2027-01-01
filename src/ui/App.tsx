@@ -39,7 +39,7 @@ import { Ask, type Incoming } from './Ask';
 import type { PageChats } from './chat';
 import type { ChatProps } from './ChatView';
 import { DebateTab } from './DebateTab';
-import { IconAlert, IconAsk, IconBack, IconClose, IconCopy, IconDebate, IconDigest, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
+import { IconAlert, IconAsk, IconBack, IconClose, IconCopy, IconDebate, IconDigest, IconFeedback, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
 import { Point } from './Point';
 import { canScroll } from './scroll';
 import { SetupFrame } from './SetupFrame';
@@ -136,10 +136,10 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const [historyRequest, setHistoryRequest] = useState({ tab: initialHistory, count: initialHistory ? 1 : 0 });
   const savedLoad = useRef(0);
   const [tab, setTab] = useState<'digest' | ChatKind>(openOn);
-  /** Settings cover the open tab; closing them brings it back as it was. */
+  /** Setup views cover the open tab and preserve its place. */
   const [setup, setSetup] = useState<SetupMode | null>(null);
   const settingsOpen = setup !== null;
-  const view = settingsOpen ? 'settings' : tab;
+  const view = setup === 'feedback' ? 'feedback' : settingsOpen ? 'settings' : tab;
   const setupSequence = useRef(0);
   const digestScroll = useRef(0);
   const setView = (next: 'digest' | ChatKind) => {
@@ -840,7 +840,9 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const shown = data?.digest ?? partial;
   const title = view === 'digest' && digestHistory ? savedDigest?.item.title || 'Previous Digests' : shown?.title || page?.title || document.title || 'This page';
   const tabLabel = tab === 'digest' ? 'Digest' : tab === 'ask' ? 'Ask' : 'Debate';
-  const setupTitle = setup === 'model' ? 'EasyDigest setup' : setup === 'sign-in' ? `Sign in to use ${tabLabel}` : 'Settings';
+  const setupTitle = setup === 'feedback' ? 'Feedback'
+    : setup === 'model' ? 'EasyDigest setup' : setup === 'sign-in' ? `Sign in to use ${tabLabel}` : 'Settings';
+  const returnFromSetup = () => setup === 'sign-in' || setup === 'feedback' ? openSetup(null) : void finishSetup();
   const kbd = host.isMac ? '⌘' : 'Ctrl';
   const ready = status === 'ready' && view === 'digest' && !digestHistory && !!data;
   const targetIndex =
@@ -920,9 +922,13 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                   <Icon /> {name}
                 </button>
               ))}
-              <button role="tab" class="ed-feature-tab" data-testid="settings-btn" aria-selected={settingsOpen}
+              <button role="tab" class="ed-feature-tab" data-testid="settings-btn" aria-selected={view === 'settings'}
                 onClick={() => openSetup('settings')}>
                 <IconGear /> Settings
+              </button>
+              <button role="tab" class="ed-feature-tab" data-testid="tab-feedback" aria-selected={view === 'feedback'}
+                onClick={() => openSetup('feedback')}>
+                <IconFeedback /> Feedback
               </button>
             </div>
             <span class="ed-spacer" />
@@ -940,7 +946,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           {setup ? (
             <div class="ed-setup-heading">
               <h1 class="ed-title">{setupTitle}</h1>
-              <button class="ed-btn is-small" data-testid="settings-done" onClick={() => setup === 'sign-in' ? openSetup(null) : void finishSetup()}>
+              <button class="ed-btn is-small" data-testid="settings-done" onClick={returnFromSetup}>
                 Return to {tabLabel}
               </button>
             </div>
@@ -998,7 +1004,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           {setup ? (
             <SetupFrame key={`${setup}:${tab}`} mode={setup} returnTo={tab} pageTheme={host.pageTheme}
               onDone={() => void finishSetup()}
-              onCancel={() => setup === 'sign-in' ? openSetup(null) : void finishSetup()} onTheme={setThemePreview} />
+              onCancel={returnFromSetup} onTheme={setThemePreview} />
           ) : digestHistory ? (
             <div class="ed-content">
               {savedDigest ? (

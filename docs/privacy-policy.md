@@ -40,6 +40,10 @@ When you use hosted research, EasyDigest sends your research query or source URL
 
 Google Cloud processes network requests and may retain operational data, such as request timestamps, response status and IP addresses, for service reliability and security. Google Cloud manages these logs separately from the daily usage totals in Firestore.
 
+## Product feedback
+
+Feedback is optional. When you submit it while signed in, EasyDigest sends your message to its service on Google Cloud Run. EasyDigest stores your sign-in email, message, submission time, extension version, account reference, and any category you choose in Firestore so authorized administrators can review your feedback and follow up. The form sends the text you enter and does not automatically attach the open page, your chat history, or your model key.
+
 ## Data controls
 
 You can sign out in Settings, delete local history in Chrome, and remove your saved model key. Contact EasyDigest support to request deletion of your account and data stored by EasyDigest. We may ask you to verify that you own the account. Requests about data held by your model provider are handled through that provider.

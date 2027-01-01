@@ -4,6 +4,7 @@ import { SETUP_CHANNEL, type SetupFrameInit } from '../shared/setup';
 import { resolveTheme, type PageTheme, type ThemeChoice } from '../shared/types';
 import { Account } from '../ui/Account';
 import { useAnalyticsConsent } from '../ui/AnalyticsConsent';
+import { Feedback } from '../ui/Feedback';
 import { PrivacyPolicyLink, Settings } from '../ui/Settings';
 import css from '../ui/styles.css';
 
@@ -16,7 +17,7 @@ function isInit(message: unknown): message is SetupFrameInit {
   const value = message as Partial<SetupFrameInit>;
   return value.channel === SETUP_CHANNEL && value.type === 'init' &&
     typeof value.grant === 'string' && value.grant.length > 0 && value.grant.length <= 128 &&
-    (value.mode === 'model' || value.mode === 'sign-in' || value.mode === 'settings') &&
+    (value.mode === 'model' || value.mode === 'sign-in' || value.mode === 'settings' || value.mode === 'feedback') &&
     (value.returnTo === 'digest' || value.returnTo === 'ask' || value.returnTo === 'debate') &&
     (value.pageTheme === 'light' || value.pageTheme === 'dark');
 }
@@ -39,7 +40,7 @@ function Setup({ mode, returnTo, pageTheme }: SetupFrameInit) {
       <div class="ed-setup-tools">
         <PrivacyPolicyLink />
       </div>
-      {analytics.prompt ?? (mode === 'sign-in' ? (
+      {mode === 'feedback' ? <Feedback /> : analytics.prompt ?? (mode === 'sign-in' ? (
         <Account signInFor={label} onSignedIn={() => void analytics.offer(done, true)} />
       ) : (
         <>

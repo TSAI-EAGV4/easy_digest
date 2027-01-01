@@ -1,7 +1,7 @@
 import type { HistoryTab, PageTheme } from './types';
 
 export const SETUP_CHANNEL = 'easydigest-setup';
-export type SetupMode = 'model' | 'sign-in' | 'settings';
+export type SetupMode = 'model' | 'sign-in' | 'settings' | 'feedback';
 
 export interface SetupFrameInit {
   channel: typeof SETUP_CHANNEL;
