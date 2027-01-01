@@ -1,6 +1,8 @@
-# EasyDigest privacy policy draft
+# EasyDigest Privacy Policy
 
-Before publishing this policy, add the operator's name, public support contact and effective date. Confirm the production logging, deletion and retention settings. Publish it on a public page and link to it from the Chrome Web Store listing and the extension's Settings.
+**Effective date** January 1, 2027
+
+EasyDigest is operated by Arjun Gupta. For privacy questions, support, or account deletion requests, contact [EasyDigest support](mailto:arjuntheprogrammer@gmail.com).
 
 ## Content you choose
 
@@ -16,7 +18,7 @@ An EasyDigest account is required for Ask and Debate. Digest works with a model 
 
 EasyDigest stores your sign-in email in the Firestore account record. Authorized EasyDigest administrators use it to locate your account and its usage records for account management and support.
 
-When you are signed in, EasyDigest stores daily totals for your account for opening the panel, viewing a digest, receiving an Ask or Debate answer, making web searches, and reading sources. The totals help EasyDigest understand feature usage and apply research allowances. Prompts, page text, page URLs, answers, and model keys are excluded from these records. Daily totals are eligible for automatic deletion after 90 days once the Firestore retention policy is active.
+When you are signed in, EasyDigest stores daily totals for your account for opening the panel, viewing a digest, receiving an Ask or Debate answer, making web searches, and reading sources. The totals help EasyDigest understand feature usage and apply research allowances. Prompts, page text, page URLs, answers, and model keys are excluded from these records. Daily usage totals currently have no scheduled deletion. You can request deletion by contacting support.
 
 ## Optional Google Analytics
 
@@ -28,10 +30,10 @@ Analytics events exclude your Firebase account ID, email, page addresses, page c
 
 When you use hosted research, EasyDigest sends your research query or source URL to its service on Google Cloud Run. The service may share that query or URL with Exa to find sources or retrieve their text. An EasyDigest account identifier lets the service apply your usage limits. EasyDigest validates quotes locally using retrieved source text and automatically saves new debates in your Chrome profile. The saved record includes the question, article title and URL, arguments, source links, and quotes. You can delete a saved debate from My Debates.
 
-Google Cloud processes network requests and may retain operational data, such as request timestamps, response status and IP addresses, for service reliability and security. Confirm the retention period for these records in the final policy.
+Google Cloud processes network requests and may retain operational data, such as request timestamps, response status and IP addresses, for service reliability and security. Google Cloud manages these logs separately from the daily usage totals in Firestore.
 
 ## Data controls
 
-You can sign out from Settings and remove saved debates from your local library. Use the support contact listed with the published policy to ask about or request deletion of your account and server-stored data. The operator may verify that you own the account before taking action. Distinguish browser-local, service and model-provider data when responding to a deletion request.
+You can sign out in Settings, delete local history in Chrome, and remove your saved model key. Contact EasyDigest support to request deletion of your account and data stored by EasyDigest. We may ask you to verify that you own the account. Requests about data held by your model provider are handled through that provider.
 
 EasyDigest uses information to provide, secure and maintain its reading features. It does not sell user data or use it for personalized advertising. EasyDigest's use of information received from Google APIs adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements.
