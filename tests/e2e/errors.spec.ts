@@ -111,7 +111,7 @@ test('settings: opens account and model settings beside the current page', async
 
     await page.getByTestId('open-extension-settings').click();
     await expect.poll(() => sw.evaluate(() => (globalThis as any).panelCalls)).toEqual([{ tabId }]);
-    expect(panelPath).toBe('options.html');
+    expect(panelPath).toBe('side-panel.html');
     expect(await sw.evaluate(async () => (await chrome.tabs.query({})).length)).toBe(tabCount);
     const [activeTabId] = await sw.evaluate(async () => {
       return (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).map((tab) => tab.id);

@@ -276,7 +276,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' } | { type: 'reviewerAccess' | 'enableReviewerAccess' | 'settingsPageTheme' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
@@ -419,42 +419,21 @@ function isAnalyticsRequest(request: Request): request is AnalyticsRequest {
   return request.type === 'analyticsStatus' || request.type === 'setAnalytics';
 }
 
-function isOptionsPage(sender: chrome.runtime.MessageSender): boolean {
-  return sender.id === chrome.runtime.id && sender.url?.split(/[?#]/, 1)[0] === chrome.runtime.getURL('options.html');
-}
-
-async function settingsPageTheme(sender: chrome.runtime.MessageSender): Promise<ResponseMap['settingsPageTheme']> {
-  if (!isOptionsPage(sender) || !sender.documentId) return { sidePanel: false, pageTheme: null };
-
-  const [panel] = await chrome.runtime.getContexts({
-    contextTypes: ['SIDE_PANEL'],
-    documentIds: [sender.documentId],
-  });
-  if (!panel) return { sidePanel: false, pageTheme: null };
-
-  // A global side panel has no associated tab and follows its window's active tab.
-  const tabId = panel.tabId >= 0 ? panel.tabId : (await chrome.tabs.query({
-    active: true,
-    ...(panel.windowId >= 0 ? { windowId: panel.windowId } : { lastFocusedWindow: true }),
-  }))[0]?.id;
-  const theme: unknown = tabId == null ? null : await chrome.tabs.sendMessage(
-    tabId, { type: 'getPageTheme' } satisfies ContentMessage, { frameId: 0 },
-  ).catch(() => null);
-  return { sidePanel: true, pageTheme: theme === 'light' || theme === 'dark' ? theme : null };
+function isSettingsPage(sender: chrome.runtime.MessageSender): boolean {
+  const url = sender.url?.split(/[?#]/, 1)[0];
+  return sender.id === chrome.runtime.id && (
+    url === chrome.runtime.getURL('options.html') || url === chrome.runtime.getURL('side-panel.html')
+  );
 }
 
 chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
-  if (msg.type === 'settingsPageTheme') {
-    settingsPageTheme(sender).then(sendResponse, () => sendResponse({ sidePanel: false, pageTheme: null }));
-    return true;
-  }
   if (msg.type === 'debateFrameGrant' || msg.type === 'debateData') {
     const result = msg.type === 'debateFrameGrant' ? grantDebateFrame(sender) : loadDebateData(msg, sender);
     result.then(sendResponse, () => sendResponse(grantFailure()));
     return true;
   }
   if (msg.type === 'reviewerAccess' || msg.type === 'enableReviewerAccess') {
-    if (!isOptionsPage(sender)) {
+    if (!isSettingsPage(sender)) {
       sendResponse(fail('unknown', 'Open EasyDigest Settings to check reviewer access.'));
       return;
     }
@@ -462,7 +441,7 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
     return true;
   }
   if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg)) {
-    if (!isOptionsPage(sender)) {
+    if (!isSettingsPage(sender)) {
       sendResponse(fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.'));
       return;
     }

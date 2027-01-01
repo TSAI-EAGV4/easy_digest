@@ -56,26 +56,16 @@ test('Account and model settings matches the article theme in the side panel', a
     await expect(body).not.toHaveClass(/\bis-side-panel\b/);
     await expect(settings.locator('.ed-options-wordmark')).toBeVisible();
 
-    // Headless Chromium cannot render the global side panel. Supply its context
-    // while using real active-tab lookup and messaging with the article.
-    await sw.evaluate(() => {
-      const getContexts = chrome.runtime.getContexts.bind(chrome.runtime);
-      chrome.runtime.getContexts = async (filter) => {
-        if (!filter.contextTypes?.includes('SIDE_PANEL')) return getContexts(filter);
-        return [{
-          contextId: 'test-side-panel', contextType: 'SIDE_PANEL' as const,
-          documentId: filter.documentIds?.[0], tabId: -1,
-          windowId: -1, frameId: 0, incognito: false,
-        }];
-      };
-    });
+    // Exercise the manifest's panel document while keeping the article active.
+    const panelPath = await sw.evaluate(() => chrome.sidePanel.getOptions({}));
     await article.bringToFront();
-    await settings.reload();
+    await settings.goto(new URL(panelPath.path!, sw.url()).href);
     await expect(settings.getByTestId('theme-auto')).toBeVisible();
     await expect(body).toHaveClass(/\bis-side-panel\b/);
     await expect(body).not.toHaveClass(/\bis-dark\b/);
     await expect(settings.locator('.ed-options-wordmark')).toBeHidden();
     await expect(settings.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
+    expect(await settings.evaluate(() => chrome.runtime.sendMessage({ type: 'accountStatus' }))).toMatchObject({ ok: true });
     await settings.getByTestId('theme-dark').click();
     await expect(body).toHaveClass(/\bis-dark\b/);
     await settings.getByTestId('theme-auto').click();

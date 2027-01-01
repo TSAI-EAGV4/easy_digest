@@ -22,7 +22,6 @@ import type {
   SavedDigestData,
   PageInput,
   PageLink,
-  PageTheme,
   Result,
   SavedDebate,
   Settings,
@@ -56,7 +55,6 @@ export type Request =
   | { type: 'levels'; page: PageInput; digest: Digest }
   | { type: 'deepen'; page: PageInput; digest: Digest; level: DeepLevel; ids: string[] }
   | { type: 'getSettings' }
-  | { type: 'settingsPageTheme' }
   | { type: 'saveSettings'; settings: Settings }
   | { type: 'clearCache' }
   | { type: 'listSavedDigests' }
@@ -112,7 +110,6 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   levels: Result<Digest>;
   deepen: Result<DeepResult>;
   getSettings: SettingsView;
-  settingsPageTheme: { sidePanel: boolean; pageTheme: PageTheme | null };
   saveSettings: { ok: true };
   clearCache: { ok: true; removed: number };
   listSavedDigests: SavedDigest[];

@@ -6,10 +6,12 @@ import css from '../ui/styles.css';
 import { Account } from '../ui/Account';
 import { Mark } from '../ui/icons';
 import { PrivacyPolicyLink, Settings } from '../ui/Settings';
-import { send } from '../shared/messages';
+import { send, type ContentMessage } from '../shared/messages';
 import { resolveTheme, type PageTheme, type ThemeChoice } from '../shared/types';
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const sidePanelPath = chrome.runtime.getManifest().side_panel?.default_path;
+const isSidePanel = location.pathname === `/${sidePanelPath}`;
 let themeChoice: ThemeChoice = 'auto';
 let pageTheme: PageTheme | null = null;
 let themeRequest = 0;
@@ -22,20 +24,29 @@ function applyTheme(choice = themeChoice) {
 
 async function refreshPageTheme() {
   const request = ++themeRequest;
-  const context = await send({ type: 'settingsPageTheme' }).catch(() => undefined);
-  if (request !== themeRequest) return false;
-  pageTheme = context?.pageTheme ?? null;
+  const theme = await readActivePageTheme().catch(() => null);
+  if (request !== themeRequest) return;
+  pageTheme = theme;
   applyTheme();
-  return context?.sidePanel ?? false;
+}
+
+async function readActivePageTheme(): Promise<PageTheme | null> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tabId = tab?.id ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
+  if (tabId == null) return null;
+  const theme: unknown = await chrome.tabs.sendMessage(
+    tabId, { type: 'getPageTheme' } satisfies ContentMessage, { frameId: 0 },
+  );
+  return theme === 'light' || theme === 'dark' ? theme : null;
 }
 
 void send({ type: 'getSettings' }).then((view) => applyTheme(view.settings.theme)).catch(() => applyTheme());
-void refreshPageTheme().then((sidePanel) => {
-  if (!sidePanel) return;
+if (isSidePanel) {
   document.body.classList.add('is-side-panel');
+  void refreshPageTheme();
   chrome.tabs.onActivated.addListener(() => void refreshPageTheme());
   window.addEventListener('focus', () => void refreshPageTheme());
-});
+}
 systemDark.addEventListener('change', () => applyTheme());
 
 const style = document.createElement('style');

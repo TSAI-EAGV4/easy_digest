@@ -179,6 +179,8 @@ async function copyStatic() {
     filter: (file) => path.basename(file) !== '.DS_Store',
   });
   const manifest = JSON.parse(await readFile(path.join(root, 'public/manifest.json'), 'utf8'));
+  // A distinct URL identifies the native side panel while sharing the Settings entry.
+  await cp(path.join(outdir, manifest.options_page), path.join(outdir, manifest.side_panel.default_path));
   if (store) {
     manifest.minimum_chrome_version = '120';
     manifest.key = store.publicKey;

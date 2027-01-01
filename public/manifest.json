@@ -32,7 +32,7 @@
   }],
   "options_page": "options.html",
   "side_panel": {
-    "default_path": "options.html"
+    "default_path": "side-panel.html"
   },
   "commands": {
     "_execute_action": {
