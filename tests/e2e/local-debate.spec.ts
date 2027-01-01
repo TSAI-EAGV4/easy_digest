@@ -43,10 +43,13 @@ test('saves and opens a structured Debate while keeping the library outside the 
           const request = JSON.parse(String(init?.body));
           const { name, arguments: args } = request.params;
           requests.push({ name, args });
-          if (name !== 'read_url' || args.url !== source) return new Response(null, { status: 400 });
+          const result = name === 'web_search' && args.query === 'cool sourdough fermentation'
+            ? { results: [{ url: source, title: 'Cool fermentation', extract: quote }] }
+            : name === 'read_url' && args.url === source ? { url: source, title: 'Cool fermentation', text: quote } : null;
+          if (!result) return new Response(null, { status: 400 });
           return Response.json({
             jsonrpc: '2.0', id: request.id,
-            result: { content: [{ type: 'text', text: JSON.stringify({ url: source, title: 'Cool fermentation', text: quote }) }] },
+            result: { content: [{ type: 'text', text: JSON.stringify(result) }] },
           });
         }
         if (url !== 'https://api.openai.com/v1/responses') return original(input, init);
@@ -70,12 +73,16 @@ test('saves and opens a structured Debate while keeping the library outside the 
             from_page: true,
             follow_ups: ['How long is enough?', 'How cold is too cold?', 'How should beginners try this?'],
           };
+          const suffix = newDebate ? 'new' : 'follow-up';
           const sourceRead = body.input.some((item: { call_id?: string; type?: string }) =>
-            item.type === 'function_call_output' && item.call_id === 'fixture-source');
-          const call = newDebate && !sourceRead
-            ? { name: 'read_url', call_id: 'fixture-source', args: { url: source } }
-            : { name: 'give_answer', call_id: newDebate ? 'fixture-new' : 'fixture-follow-up', args: newDebate ? { ...answer, comparison } : answer };
-          output = [{ type: 'function_call', name: call.name, call_id: call.call_id, arguments: JSON.stringify(call.args) }];
+            item.type === 'function_call_output' && item.call_id === `source-${suffix}`);
+          const calls = sourceRead
+            ? [{ name: 'give_answer', call_id: `answer-${suffix}`, args: newDebate ? { ...answer, comparison } : answer }]
+            : [
+              { name: 'web_search', call_id: `search-${suffix}`, args: { query: 'cool sourdough fermentation', num_results: 4 } },
+              { name: 'read_url', call_id: `source-${suffix}`, args: { url: newDebate ? source : source + '#quote' } },
+            ];
+          output = calls.map((call) => ({ type: 'function_call', name: call.name, call_id: call.call_id, arguments: JSON.stringify(call.args) }));
         }
         return new Response(`data: ${JSON.stringify({ type: 'response.completed', response: { output } })}\n\n`);
       };
@@ -95,7 +102,12 @@ test('saves and opens a structured Debate while keeping the library outside the 
     await expect(page.getByTestId('ask-turn')).not.toContainText(/Debate saved and shown|Saved to My Debates/i);
     await expect(page.getByTestId('approval')).toHaveCount(0);
     await expect.poll(stored).toMatchObject({ debates: [{ id: 'D-1', question, page_title: 'Opening hours', page_url: articleUrl }] });
-    expect(await sw.evaluate(() => (globalThis as any).testResearchRequests)).toEqual([{ name: 'read_url', args: { url: source } }]);
+    const expectedResearch = [
+      { name: 'web_search', args: { query: 'cool sourdough fermentation', num_results: 4 } },
+      { name: 'read_url', args: { url: source } },
+    ];
+    const researched = () => sw.evaluate(() => (globalThis as any).testResearchRequests);
+    expect(await researched()).toEqual(expectedResearch);
     const unrelated = 'Should the store change its weekday hours?';
     await sw.evaluate(async (otherQuestion) => {
       const { debateLibrary } = await chrome.storage.local.get<{ debateLibrary: { debates: Array<Record<string, unknown>> } }>('debateLibrary');
@@ -119,7 +131,7 @@ test('saves and opens a structured Debate while keeping the library outside the 
     await samePage.getByTestId('ask-send').click();
     await expect(samePage.frameLocator('[data-testid="debate-frame"]').getByRole('heading', { name: question, exact: true })).toBeVisible();
     expect(await apiCalls(sw)).toBe(callsBeforeRepeat);
-    expect(await sw.evaluate(() => (globalThis as any).testResearchRequests)).toEqual([{ name: 'read_url', args: { url: source } }]);
+    expect(await researched()).toEqual(expectedResearch);
 
     await samePage.getByTestId('all-debates').click();
     await samePage.getByTestId('list-new').click();
@@ -145,7 +157,8 @@ test('saves and opens a structured Debate while keeping the library outside the 
     await secondPage.getByTestId('ask-send').click();
     await expect(secondPage.getByTestId('ask-answer').last()).toContainText('The source favors flexibility');
     const sentToModel = await sw.evaluate(() => (globalThis as any).testModelRequests);
-    expect(sentToModel).toHaveLength(3);
+    expect(sentToModel).toHaveLength(4);
+    expect(await researched()).toEqual(expectedResearch);
     const libraryTools = ['list_debates', 'get_debate', 'save_debate', 'show_debate', 'update_debate', 'delete_debate'];
     for (const request of sentToModel) {
       expect(request.tools).toEqual(expect.arrayContaining(['read_url', 'give_answer']));

@@ -241,20 +241,14 @@ Chrome grants access to the current tab when you invoke EasyDigest. The extensio
 
 ## Workflow: a digest
 
-Several calls instead of one, so you can start reading early:
+EasyDigest generates and streams the default view on the first visit. The other four levels generate only when you choose them. Each completed level is saved with the digest, so you can switch back to it without another model call.
 
 ```mermaid
 flowchart LR
   m2["−2 Three bullets"] --- m1["−1 Outline"] --- z0["0 Default"] --- p1["+1 Expanded"] --- p2["+2 Detailed"]
-  ov[["overview levels<br/>parallel with core"]] -.-> m2 & m1
-  core[["core<br/>streamed first"]] -.-> z0
-  pd[["point details<br/>right after core"]] -.-> m1 & p1
-  dp[["deepen<br/>on demand"]] -.-> p2
+  core[["First visit"]] -.-> z0
+  zoom[["On demand"]] -.-> m2 & m1 & p1 & p2
 ```
-
-- **Core** is the default view. It streams in as it is written.
-- **Overview levels** are written at the same time, **point details** right after.
-- **Deepen** runs only for the points you zoom to +2.
 
 <details>
 <summary>Full sequence diagram</summary>
@@ -269,43 +263,28 @@ sequenceDiagram
   participant AI as Model (Claude or OpenAI)
 
   U->>BG: Click toolbar icon
-  BG->>AI: Pre-open connection (HEAD)
-  BG->>CS: Inject script, toggle
-  CS->>CS: Squeeze the page, match its theme, read the text
-  CS->>BG: start (page text) over port
-  BG->>C: Look up URL + text hash + model
-  alt Cached
-    C-->>BG: Digest (+ any deepened levels)
-    BG-->>CS: core (from cache), shown at once
-  else Not cached
-    par Default view
-      BG->>AI: core (no reasoning, streamed)
-      loop about every 120 ms
-        AI-->>BG: JSON so far
-        BG-->>CS: partial digest, drawn as it arrives
-      end
-      AI-->>BG: core complete
-      BG->>C: Save level 0
-      BG-->>CS: core: level 0 ready, zoom enabled
-    and Zoomed-out levels
-      BG->>AI: overview levels (-2, -1 overview)
-    end
-    BG->>AI: point details (-1 gist, +1 detail)
-    AI-->>BG: overview levels
-    AI-->>BG: point details
-    BG->>C: Save all levels
-    BG-->>CS: levels done
+  BG->>CS: Open overlay
+  CS->>BG: Send page text
+  BG->>C: Look up saved digest
+  alt Saved digest
+    C-->>BG: Default view and saved levels
+    BG-->>CS: Show saved digest
+  else New digest
+    BG->>AI: Generate default view
+    AI-->>BG: Stream the digest
+    BG-->>CS: Draw it as it arrives
+    BG->>C: Save default view
   end
 
-  U->>CS: Pinch or Ctrl/⌘ + scroll, or − / +
-  alt Level −2 … +1
-    CS->>CS: Switch view, no request
-  else Level +2, not cached
-    CS->>BG: deepen (only those points)
-    BG->>AI: deepen
-    AI-->>BG: blocks, figures, quotes
-    BG->>C: Save
-    BG-->>CS: Deeper view
+  U->>CS: Choose a zoom level
+  alt Saved level
+    CS->>CS: Show saved level
+  else New level
+    CS->>BG: Request the selected level
+    BG->>AI: Generate it
+    AI-->>BG: Return level
+    BG->>C: Save level
+    BG-->>CS: Show new level
   end
 ```
 
@@ -369,7 +348,7 @@ Both agents work this way.
 
 ### The extension keeps the conversation
 
-Ask and Debate keep chat history in Chrome and send the context needed for each model request. The browser build does not create provider-side conversation threads. The standalone example-run script can use provider continuation for the recorded benchmark. Both providers can reuse cached input text under their respective API terms. In the example runs below, both models reported that 81% of input tokens came from cache.
+Ask and Debate keep full chats in Chrome. For long follow-ups, the model receives recent turns and compact references to older answers and sources. Identical successful web lookups can reuse results for ten minutes within the same account and browser session. The browser build does not create provider-side conversation threads. The standalone example-run script can use provider continuation for the recorded benchmark. Both providers can reuse cached input text under their respective API terms. In the example runs below, both models reported that 81% of input tokens came from cache.
 
 ## Tools
 

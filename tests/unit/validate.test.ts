@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAndValidate, validate } from '../../src/shared/validate';
-import { coreSchema, pointDetailsSchema } from '../../src/background/schema';
+import { coreSchema, zoomSchema } from '../../src/background/schema';
 import { checkIds } from '../../src/background/digest';
 import { callStructured, newReport } from '../../src/background/llm/harness';
 
@@ -25,7 +25,7 @@ describe('validate', () => {
     expect(errors.some((e) => e.startsWith('points: needs at least'))).toBe(true);
   });
   it('checks enums and nested items', () => {
-    const errors = validate({ points: [{ id: 'p9', gist: 'g', detail: 'd' }] }, pointDetailsSchema(['p1']));
+    const errors = validate({ points: [{ id: 'p9', detail: 'd' }] }, zoomSchema(1, ['p1']));
     expect(errors[0]).toMatch(/^points\[0\]\.id: must be one of "p1"/);
   });
   it('rejects empty strings and unparseable text', () => {

@@ -1,6 +1,6 @@
 // Prompt text for the digest and deepen calls (SPEC §10.3).
 
-import type { Digest, PageInput } from '../shared/types';
+import type { Digest, DigestZoom, PageInput } from '../shared/types';
 import { pointRange } from './schema';
 
 const RULES = `You are EasyDigest, a reading assistant that helps busy people understand long web pages.
@@ -42,18 +42,18 @@ function outline(digest: Digest): string {
   return digest.points.map((p) => `${p.id}. ${p.heading}: ${p.summary}`).join('\n');
 }
 
-export function overviewLevelsPrompt(page: PageInput): { system: string; user: string } {
-  return {
-    system: RULES,
-    user: `${pageBlock(page)}
+export function zoomPrompt(page: PageInput, digest: Digest, level: DigestZoom): { system: string; user: string } {
+  if (level === -2) {
+    return {
+      system: RULES,
+      user: `${pageBlock(page)}
 
-Write the shortest views of this page:
-- three_bullets (level -2): the three most important points, in the page's order.
-- overview_short (level -1): a one-sentence overview.`,
-  };
-}
-
-export function pointDetailsPrompt(page: PageInput, digest: Digest): { system: string; user: string } {
+Write exactly three short bullets covering the page's most important points, in the page's order.`,
+    };
+  }
+  const instructions = level === -1
+    ? 'Write a one-sentence overview and a gist under 10 words for each point, keeping the same ids.'
+    : 'Write a short paragraph explaining each point with the page’s specifics, keeping the same ids.';
   return {
     system: RULES,
     user: `${pageBlock(page)}
@@ -63,9 +63,7 @@ Overview: ${digest.overview}
 ${outline(digest)}
 Conclusion: ${digest.conclusion}
 
-For each of these points, keeping the same ids, write:
-- gist (level -1): the point in under 10 words, for an outline.
-- detail (level +1): a short paragraph explaining the point with the page's specifics.`,
+${instructions}`,
   };
 }
 

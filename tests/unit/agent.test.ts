@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runAgent, type AgentContext } from '../../src/background/agent';
+import type { Msg } from '../../src/background/llm/types';
 import { runTool, searchPage } from '../../src/background/tools';
 import type { PageInput } from '../../src/shared/types';
 
@@ -267,5 +268,91 @@ describe('agent loop (Claude)', () => {
     const [results] = bodies[1].messages;
     expect(results.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1', is_error: false });
     expect(JSON.parse(results.content[0].content).data.total).toBe(2);
+  });
+});
+
+describe('follow-up context', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function savedTurn(index: number, question: string, evidence: string): Msg[] {
+    const lookup = { id: `research_${index}`, name: 'search_page', args: { query: 'starter' } };
+    const final = {
+      id: `answer_${index}`, name: 'give_answer', args: {
+        ...answer,
+        sections: [{ heading: 'Evidence', body: question }],
+        sources: [{ title: 'Starter notes', url: 'https://example.com/notes' }],
+      },
+    };
+    return [
+      { role: 'user', content: JSON.stringify({ question, selected_text: 'fermented dough' }) },
+      { role: 'assistant', text: '', calls: [lookup] },
+      { role: 'tool', results: [{ callId: lookup.id, name: lookup.name, output: evidence, isError: false }] },
+      { role: 'assistant', text: '', calls: [final] },
+      { role: 'tool', results: [{ callId: final.id, name: final.name, output: '{"ok":true}', isError: false }] },
+    ];
+  }
+
+  it.each(['gpt-6-luna', 'claude-haiku-5-5'])('sends less saved history with complete tool pairs on %s', async (model) => {
+    const longEvidence = JSON.stringify({ ok: true, data: { text: 'OLD-WEB-PAYLOAD '.repeat(3_000) } });
+    const history = [
+      ...savedTurn(0, 'How does hydration change starter feeding?', longEvidence),
+      ...Array.from({ length: 6 }, (_, i) => savedTurn(i + 1, `Baking question ${i + 1}`, '{"ok":true}')).flat(),
+    ];
+    const openai = model.startsWith('gpt');
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+      openai ? openaiReply([call('final', 'give_answer', answer)]) : claudeToolUse('final', 'give_answer', answer));
+    vi.stubGlobal('fetch', fetch);
+    const question = 'What did we say about hydration?';
+    const result = await runAgent({ kind: 'ask', question, selected: 'starter', page, model, apiKey: 'key', history }, ctx({ useProviderThread: false }), () => {});
+    expect(result.ok && result.data.history.slice(0, history.length)).toEqual(history);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetch.mock.calls[0][1].body));
+    const sent = openai ? body.input : body.messages;
+    expect(JSON.parse(sent.at(-1).content)).toMatchObject({
+      question,
+      selected_text: 'starter',
+      prior_turns: expect.arrayContaining([expect.objectContaining({
+        question: 'How does hydration change starter feeding?',
+        answer_excerpts: ['Evidence: How does hydration change starter feeding?'],
+        sources: [{ title: 'Starter notes', url: 'https://example.com/notes' }],
+      })]),
+    });
+    const blocks = openai ? sent : sent.flatMap((message: any) => Array.isArray(message.content) ? message.content : []);
+    const use = blocks.filter((item: any) => item.type === (openai ? 'function_call' : 'tool_use'));
+    const out = blocks.filter((item: any) => item.type === (openai ? 'function_call_output' : 'tool_result'));
+    expect(use.map((item: any) => item.call_id ?? item.id)).toEqual([
+      'research_4', 'answer_4', 'research_5', 'answer_5', 'research_6', 'answer_6',
+    ]);
+    expect(out.map((item: any) => item.call_id ?? item.tool_use_id)).toEqual(use.map((item: any) => item.call_id ?? item.id));
+    expect(JSON.stringify(sent)).not.toContain('OLD-WEB-PAYLOAD');
+    expect(JSON.stringify(sent).length).toBeLessThan(JSON.stringify(history).length / 4);
+  });
+
+  it('keeps the attached debate and current evidence across research steps', async () => {
+    const history = savedTurn(1, 'Does this compare the sources?', 'older tool result '.repeat(2_000));
+    const replies = [
+      openaiReply([call('active', 'search_page', { query: 'bacteria', max_results: 2 })]),
+      openaiReply([call('final', 'give_answer', answer)]),
+    ];
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => replies.shift()!);
+    vi.stubGlobal('fetch', fetch);
+    const debateContext = {
+      id: 'debate', question: 'Is a starter more than yeast?', page_title: page.title, page_url: page.url,
+      updated: '2026-07-01', page_side: 'yes', page_position: 'It is a culture.',
+      arguments: [{ number: 1, text: 'A starter contains bacteria.' }],
+      sources: [{ name: 'Researcher', title: 'Starter study', url: 'https://example.com/study', side: 'yes', position: 'Both microbes matter.',
+        replies: [{ argument: 1, stance: 'agrees', reason: 'Samples support it.', quote: 'The samples contained both bacteria and yeast.' }] }],
+      common_ground: 'Yeast is in the starter.', still_disputed: 'Which microbes dominate?', left_out: '',
+    };
+    const result = await runAgent({ kind: 'debate', question: 'Explain the evidence again', selected: '', page, model: 'gpt-6-luna', apiKey: 'key', history }, ctx({ useProviderThread: false, debateContext }), () => {});
+    expect(result.ok && result.data.history.slice(0, history.length)).toEqual(history);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    const current = JSON.parse(bodies[0].input[1].content);
+    expect(current).toMatchObject({ question: 'Explain the evidence again', debate: { sources: debateContext.sources } });
+    expect(JSON.parse(bodies[1].input[1].content)).toEqual(current);
+    expect(bodies[1].input.at(-2)).toMatchObject({ type: 'function_call', call_id: 'active' });
+    expect(bodies[1].input.at(-1)).toMatchObject({ type: 'function_call_output', call_id: 'active' });
+    expect(JSON.parse(bodies[1].input.at(-1).output).data.matches[0].passage).toContain('lactic acid bacteria');
   });
 });

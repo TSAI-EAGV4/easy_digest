@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  MAX_ENTRIES, cacheKey, deleteSavedDigest, getCached, getLatestDigestForUrl, getSavedDigest,
-  listSavedDigests, putDeep, putDigest, putLevels, putTopics, type CacheEntry,
+  MAX_ENTRIES, cacheKey, deleteSavedDigest, digestGeneration, getCached, getLatestDigestForUrl, getSavedDigest,
+  listSavedDigests, putDeep, putDigest, putLevel, putTopics, type CacheEntry,
 } from '../../src/background/cache';
 import type { PageInput, Topics } from '../../src/shared/types';
 
@@ -106,11 +106,12 @@ describe('saved digests', () => {
     const article = page();
     const { digest } = saved(article.url, 'An in-progress digest', 100);
     const key = cacheKey(article, MODEL);
-    await putDigest(article, MODEL, digest, false);
+    const entry = await putDigest(article, MODEL, digest);
+    const ref = { cacheKey: key, generation: digestGeneration(entry) };
     const deleted = deleteSavedDigest(key);
     await Promise.all([
-      putLevels(article, MODEL, digest),
-      putDeep(article, MODEL, { level: 2, points: [{ id: 'p1', blocks: [], figures: [], quotes: [] }] }),
+      putLevel(ref, { level: -2, three_bullets: ['One.', 'Two.', 'Three.'] }),
+      putDeep(ref, { level: 2, points: [{ id: 'p1', blocks: [], figures: [], quotes: [] }] }),
     ]);
 
     expect(await deleted).toBe(true);
@@ -120,6 +121,26 @@ describe('saved digests', () => {
     expect(await getLatestDigestForUrl(article.url)).toBeNull();
     expect(await listSavedDigests()).toEqual([]);
     expect(await deleteSavedDigest(key)).toBe(false);
+  });
+
+  it('merges separate zoom levels without writing results into a regenerated Digest', async () => {
+    const article = page();
+    const { digest } = saved(article.url, 'Original', 100);
+    const key = cacheKey(article, MODEL);
+    const original = await putDigest(article, MODEL, digest);
+    const oldRef = { cacheKey: key, generation: digestGeneration(original) };
+    const regenerated = await putDigest(article, MODEL, { ...digest, title: 'Regenerated' });
+    const ref = { cacheKey: key, generation: digestGeneration(regenerated) };
+    const [stale, outlined, explained] = await Promise.all([
+      putLevel(oldRef, { level: -2, three_bullets: ['Stale', 'Invalid', 'Discarded'] }),
+      putLevel(ref, { level: -1, overview_short: 'New outline', points: [{ id: 'p1', gist: 'New gist' }] }),
+      putLevel(ref, { level: 1, points: [{ id: 'p1', detail: 'New detail' }] }),
+    ]);
+    expect([stale, outlined, explained]).toEqual([false, true, true]);
+    expect((await getSavedDigest(key))?.digest).toMatchObject({
+      title: 'Regenerated', overview_short: 'New outline', three_bullets: [],
+      points: [{ id: 'p1', gist: 'New gist', detail: 'New detail' }],
+    });
   });
 
   it('does not delete topic suggestions when given their shared cache-key format', async () => {
@@ -144,7 +165,7 @@ describe('saved digests', () => {
 
     for (let i = 0; i < MAX_ENTRIES - 1; i++) {
       const other = page('https://example.com/digest-' + i);
-      await putDigest(other, MODEL, saved(other.url, 'Another digest', 0).digest, true);
+      await putDigest(other, MODEL, saved(other.url, 'Another digest', 0).digest);
     }
     for (let i = 0; i < 21; i++) await putTopics(page('https://example.com/topic-' + i), topics);
 
@@ -154,7 +175,7 @@ describe('saved digests', () => {
     expect(stored[legacyTopic]).toBeUndefined();
     expect(Object.values(stored.cacheIndex as Record<string, { kind: string }>).filter(({ kind }) => kind === 'topic')).toHaveLength(20);
 
-    await putDigest(page('https://example.com/final'), MODEL, saved(article.url, 'New digest', 0).digest, true);
+    await putDigest(page('https://example.com/final'), MODEL, saved(article.url, 'New digest', 0).digest);
     expect(await getSavedDigest(key)).toBeNull();
     expect(await listSavedDigests()).toHaveLength(MAX_ENTRIES);
   });

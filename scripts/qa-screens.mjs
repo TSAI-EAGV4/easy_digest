@@ -52,10 +52,8 @@ for (;;) {
   await page.waitForTimeout(100);
 }
 const ready = Date.now() - t0;
-await page.getByTestId('levels-pending').waitFor({ state: 'detached', timeout: 120_000 });
-const allLevels = Date.now() - t0;
 console.log(
-  `first content ${(firstContent / 1000).toFixed(1)}s · default view complete ${(ready / 1000).toFixed(1)}s · all levels ${(allLevels / 1000).toFixed(1)}s`,
+  `first content ${(firstContent / 1000).toFixed(1)}s · default view complete ${(ready / 1000).toFixed(1)}s`,
 );
 
 // --- Zoom affordances ---
@@ -74,6 +72,7 @@ await page.keyboard.down('Control');
 await shot('e-ctrl-point');
 await page.keyboard.up('Control');
 await p2.getByTestId('point-zoom-in').click();
+await p2.getByTestId('point-explanation').waitFor({ timeout: 120_000 });
 await shot('f-point-plus1');
 
 // --- Resize: mid-drag, then the wider panel ---
@@ -91,10 +90,12 @@ await shot('f-point-plus1');
 }
 
 // --- Levels ---
-for (let i = 0; i < 2; i++) await page.getByTestId('zoom-out').click();
+await page.getByRole('button', { name: /^Level -2 ·/ }).click();
+await page.getByTestId('bullets').waitFor({ timeout: 120_000 });
 await page.mouse.move(bb.x + 40, bb.y + 200);
 await shot('g-level-2');
 await page.getByTestId('zoom-in').click();
+await page.getByTestId('point-gist').first().waitFor({ timeout: 120_000 });
 await shot('h-level-1');
 
 // --- Theme: setting and dark auto-detect ---

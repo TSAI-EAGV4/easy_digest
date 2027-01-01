@@ -13,10 +13,12 @@ import type {
   ChatInfo,
   ChatKind,
   DebateRef,
-  DeepLevel,
   DeepResult,
   Digest,
+  DigestLevelOutput,
+  DigestRef,
   DigestResponse,
+  DigestZoom,
   HistoryTab,
   SavedDigest,
   SavedDigestData,
@@ -55,8 +57,8 @@ export type Request =
   | { type: 'researchUsage' }
   | { type: 'accountFeatures' }
   | { type: 'digestModelReady' }
-  | { type: 'levels'; page: PageInput; digest: Digest }
-  | { type: 'deepen'; page: PageInput; digest: Digest; level: DeepLevel; ids: string[] }
+  | { type: 'levels'; page: PageInput; ref: DigestRef; level: DigestZoom }
+  | { type: 'deepen'; page: PageInput; ref: DigestRef; ids: string[] }
   | { type: 'getSettings' }
   | { type: 'saveSettings'; settings: Settings }
   | { type: 'clearCache' }
@@ -112,7 +114,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   enableReviewerAccess: Result<ReviewerAccess>;
   analyticsStatus: Result<AnalyticsPreference>;
   setAnalytics: Result<AnalyticsPreference>;
-  levels: Result<Digest>;
+  levels: Result<DigestLevelOutput>;
   deepen: Result<DeepResult>;
   getSettings: SettingsView;
   saveSettings: { ok: true };
@@ -142,8 +144,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
 /**
  * The digest itself streams over a long-lived port (name "digest"):
  * the page sends `start`, the worker answers with partial digests while the
- * model writes, then `core` (level 0 done), then `levels` as each set of the other
- * levels arrives (`done` once all are in), or `levelsError`.
+ * model writes, then `core` (level 0 done). Other levels are requested separately.
  */
 export const DIGEST_PORT = 'digest';
 
@@ -152,8 +153,6 @@ export type DigestPortIn = { type: 'start'; page: PageInput; force: boolean };
 export type DigestPortOut =
   | { type: 'partial'; digest: Digest }
   | { type: 'core'; data: DigestResponse }
-  | { type: 'levels'; digest: Digest; done: boolean }
-  | { type: 'levelsError'; error: AppError }
   | { type: 'error'; error: AppError };
 
 export const ASK_PORT = 'ask';

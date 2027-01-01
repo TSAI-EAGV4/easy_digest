@@ -52,18 +52,17 @@ export interface DigestCore {
   conclusion: string;
 }
 
-/** Levels −2 and the −1 overview, written alongside the first view. */
-export interface OverviewLevels {
-  three_bullets: string[];
-  overview_short: string;
-}
+export type DigestZoom = -2 | -1 | 1;
+export type DigestLevelOutput =
+  | { level: -2; three_bullets: string[] }
+  | { level: -1; overview_short: string; points: Array<{ id: string; gist: string }> }
+  | { level: 1; points: Array<{ id: string; detail: string }> };
 
-/** Each point's -1 gist and +1 detail: written once the first view's points exist. */
-export interface PointDetails {
-  points: Array<{ id: string; gist: string; detail: string }>;
+/** Identifies the exact digest a zoom request should extend. */
+export interface DigestRef {
+  cacheKey: string;
+  generation: string;
 }
-
-export type LevelsResult = OverviewLevels & PointDetails;
 
 export interface DeepBlock {
   heading: string;
@@ -205,14 +204,11 @@ export function isReviewerModelError(code: ErrorCode): boolean {
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: AppError };
 
-export interface DigestResponse {
+export interface DigestResponse extends DigestRef {
   digest: Digest;
   deep: DeepCache;
   cached: boolean;
   model: string;
-  cacheKey?: string;
-  /** False until the background call for levels −2, −1 and +1 has finished. */
-  levelsReady: boolean;
 }
 
 export interface SavedDigest {
@@ -223,7 +219,7 @@ export interface SavedDigest {
   createdAt: number;
 }
 
-export type SavedDigestData = Pick<DigestResponse, 'digest' | 'deep' | 'levelsReady' | 'model' | 'cacheKey'>;
+export type SavedDigestData = Omit<DigestResponse, 'cached'>;
 
 export type HistoryTab = 'digest' | ChatKind;
 

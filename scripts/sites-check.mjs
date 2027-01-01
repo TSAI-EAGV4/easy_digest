@@ -86,13 +86,15 @@ async function check(url, i) {
       (await page.getByTestId('conclusion').count()) === 1;
     row.readingTime = await page.getByTestId('reading-time').innerText();
     await page.screenshot({ path: `${outDir}/${name}-level0.png` });
-    // Zoom all the way out: how soon are the three bullets (-2) ready?
-    for (let k = 0; k < 2; k++) await page.getByTestId('zoom-out').click();
+    // Time each requested zoom level from the moment it is selected.
+    const bulletsStart = Date.now();
+    await page.getByRole('button', { name: /^Level -2 ·/ }).click();
     await page.getByTestId('bullets').waitFor({ timeout: 200_000 });
-    row.bulletsS = +((Date.now() - t0) / 1000).toFixed(1);
-    for (let k = 0; k < 2; k++) await page.getByTestId('zoom-in').click();
-    await page.getByTestId('levels-pending').waitFor({ state: 'detached', timeout: 200_000 });
-    row.allLevelsS = +((Date.now() - t0) / 1000).toFixed(1);
+    row.bulletsS = +((Date.now() - bulletsStart) / 1000).toFixed(1);
+    const outlineStart = Date.now();
+    await page.getByTestId('zoom-in').click();
+    await page.getByTestId('point-gist').first().waitFor({ timeout: 200_000 });
+    row.outlineS = +((Date.now() - outlineStart) / 1000).toFixed(1);
     return row;
   } catch (e) {
     row.status = 'failed';

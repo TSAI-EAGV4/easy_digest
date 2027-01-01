@@ -180,43 +180,26 @@ can think longer than that on a long page.
 | Call | When | Returns |
 |---|---|---|
 | `core` | Overlay opens (cache miss) or Regenerate | The default view: title, overview, points (heading, summary, source quote), conclusion. Streamed and drawn as it arrives |
-| `overview_levels` | At the same time as `core` (it needs only the page) | Three bullets for −2 and the short overview for −1 |
-| `point_details` | As soon as `core` finishes | Each point's −1 gist and +1 detail |
+| `bullets` | First request for −2 | Three bullets for the page |
+| `outline` | First request for −1 | Short overview and a one-line gist per point |
+| `explained` | First request for +1 | Expanded summaries for the digest points |
 | `deepen_point` | A point is zoomed to +2 and has no cached detail | That point’s detailed view |
 | `deepen_all` | Global zoom to +2 with points missing cached detail | All remaining points in one call |
 
-### 10.1 `core`, `overview_levels` and `point_details` schemas
-
-The default view used to come from one call that wrote every level at once, which took 12–24 s.
-It is now split, so the first view only waits for what it shows:
+### 10.1 Default and zoom schemas
 
 ```json
-// core — fields in reading order, so the stream can be drawn top to bottom
 {
   "title": "string",
-  "overview": "string — 1–3 sentences",
+  "overview": "string",
   "points": [
-    { "heading": "string — 2–6 words", "summary": "string — 1–2 sentences", "source_quote": "verbatim, ≤ 25 words" }
+    { "heading": "string", "summary": "string", "source_quote": "verbatim, ≤ 25 words" }
   ],
-  "conclusion": "string — 1–2 sentences"
-}
-
-// overview_levels — from the page alone, so it runs in parallel with core
-{
-  "three_bullets": ["string", "string", "string"],
-  "overview_short": "string — level −1"
-}
-
-// point_details — given the core digest; point ids are an enum and the count is exact
-{
-  "points": [ { "id": "p1", "gist": "≤ 10 words — level −1", "detail": "3–5 sentences — level +1" } ]
+  "conclusion": "string"
 }
 ```
 
-The streamed JSON is parsed as it arrives (`src/shared/partialJson.ts` closes open strings and brackets)
-and sent to the overlay over a port about every 120 ms. Until the level calls return, levels −2, −1 and +1 show a
-"Preparing this level…" shimmer; if it fails, they show a Retry button. The page text comes first in
-every prompt so OpenAI's prompt caching can reuse it across the three kinds of call.
+The worker parses the default view as it streams and sends updates to the overlay. The other levels generate on request. Point-level responses identify their points by ID, and completed levels are stored alongside the default view.
 
 ### 10.2 `deepen_point` / `deepen_all` schema
 
@@ -252,6 +235,7 @@ The full page text is sent again so the model stays grounded in the original.
 - A revisit reuses the exact digest when available, then the latest saved digest for the normalised URL. Reopening a saved digest uses Chrome storage.
 - Open Previous Digests, Previous Chats, or My Debates from its tab or the toolbar icon’s menu. Each history row can be reopened or deleted after confirmation.
 - **Regenerate** ignores and replaces the cache entry for the page.
+- Successful web searches and source reads can be reused within the same account and browser session for ten minutes. Cache hits skip the MCP and Exa requests. Fresh lookups still use the usual research limits.
 
 ## 12. Error handling
 
@@ -272,7 +256,7 @@ The full page text is sent again so the model stays grounded in the original.
 1. On a typical blog post, clicking the icon shows the overlay with a skeleton within 300 ms, and the level-0 digest when the model responds.
 2. Level 0 always has: an overview of 1–3 lines, a numbered list where every item is `Heading: 1–2 lines`, and a 1–2 line conclusion.
 3. All five levels are reachable with + / −. The indicator and reading time update on every change.
-4. Switching between levels −2 … +1 makes **no** network request.
+4. Switching to a saved zoom level makes **no** model request. Zooming to an unsaved level generates just that level.
 5. Ctrl/⌘ + scroll and pinch over a point change only that point's level, one level per gesture, and never trigger browser page zoom.
 6. Plain scrolling over the panel scrolls the digest and never the page; the page can be scrolled, clicked and typed in while the panel is open.
 7. Point *n* keeps the same ID and heading across all levels.
@@ -309,9 +293,9 @@ Each milestone ends with a commit on `main` (clear title + message explaining wh
 - Site name comes from `og:site_name` / `application-name` / hostname, not Readability's publisher field.
 - Cmd/Ctrl + W is not used to close (Chrome reserves it); Esc, ✕ and the toolbar icon close the overlay.
 
-**Speed (December 2026 update)**
+**Speed (historical measurements, December 2026)**
 - Before: one call for every level, 16–24 s before anything showed on real sites.
-- Now: the split `core` call is streamed, with low effort for the first view (setting, on by default; measured
+- In that build, the split `core` call streamed with low effort for the first view (measured
   first text 0.7–1.7 s at low against 10–16 s at medium), and `levels` runs in the background at the chosen effort.
 - Real sites: first text in 1.0–2.4 s, full default view in 4.2–7.6 s, all levels ready in 10–18 s.
 
@@ -374,19 +358,12 @@ replies are replayed only to that provider) and is saved as `askModel`.
 - Input to the model is JSON: `{"question", "selected_text", "page": {"title", "url", "site", "words"}}`,
   appended to the earlier turns of the chat. The UI holds the conversation and sends it with each question,
   so the service worker keeps no state and survives being restarted.
-- Every tool call in a reply is run and its JSON result appended; then the model is called again. The model
-  always reads the **whole conversation**, but a request carries only what is new (`keep` in `TurnRequest`):
-  OpenAI continues from `previous_response_id` (`store: true`; the tools are sent each time, as they don't carry
-  over), Claude from `thread.previous_message_id` (beta `message-threads-2026-08-12`; system prompt and tools
-  only on the first request). Each assistant message keeps its reply id (`native.id`), so follow-ups and chats
-  restored after a reload continue too.
-- If the provider can't continue (`previous_response_not_found`, or any Claude `thread_*` error), the full
-  conversation is sent as a new start. The second time that happens in one question, the rest of it runs without
-  provider-side keeping. A request whose reply hasn't started after 25 s is sent once more (`sendTurn`). A Claude thread can't change its effort, so a new level starts a new thread.
+- Each tool result is appended to the active model turn. The browser replays a bounded recent history with compact references to older answers and keeps the full transcript in Chrome. Tool calls and their results stay paired.
+- The standalone benchmark can also use provider threads. OpenAI continues from `previous_response_id`; Claude uses the beta message-thread API. If the provider cannot continue, the benchmark resends the conversation and can finish without the thread.
 - **Prompt caching.** OpenAI: a cache breakpoint after the system prompt (with the tools it must exceed 1,024
   tokens), and automatic caching of the conversation. Claude: `cache_control` on the system prompt and at the top
   level. Deepen calls keep the page and outline in a `shared` first part with one schema for all points and levels,
-  since a different schema or effort misses the cache; other digest calls are never repeated and not cached.
+  since a different schema or effort can miss the cache. Completed digest levels are saved locally for reuse.
 - The loop ends when the model calls `give_answer` with arguments that pass `ANSWER_SCHEMA`
   (`title`, 1–5 `sections` of `{heading, body}`, `sources[]`, `from_page`, 3–4 `follow_ups`). Validation errors
   go back as that call's result. A plain-text reply gets one nudge to use `give_answer`. At most 12 model calls;
@@ -479,7 +456,7 @@ Digest works with a model key. The Store build also requires a Firebase account 
 
 ### Saved debates and follow-ups
 
-The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile.
+The extension stores digests, chat history, and saved debates in the Chrome profile. Ask and Debate history is scoped to the active account within that profile. Long follow-ups send recent turns and compact excerpts of older answers and source URLs. The full history stays available in Chrome.
 
 For a new debate, the model can return a structured comparison with its final answer. The worker adds the question and original article metadata, verifies the source quotes against the fetched text, and saves a valid comparison locally. The bundled viewer uses the saved record to render the arguments, source links and quotes.
 

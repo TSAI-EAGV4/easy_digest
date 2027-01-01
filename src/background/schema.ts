@@ -1,3 +1,6 @@
+import type { DigestZoom } from '../shared/types';
+import type { Schema } from '../shared/validate';
+
 // JSON schemas for OpenAI structured outputs (SPEC §10). strict: true requires
 // every property to be listed in `required` and additionalProperties: false.
 //
@@ -47,48 +50,44 @@ export function coreSchema(words: number) {
   };
 }
 
-/** Runs alongside call 1: levels -2 and the -1 overview, from the page alone. */
-export function overviewLevelsSchema() {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['three_bullets', 'overview_short'],
-    properties: {
-      three_bullets: {
-        type: 'array',
-        minItems: 3,
-        maxItems: 3,
-        description: 'Level -2: exactly three short bullets, each under 14 words.',
-        items: { type: 'string' },
-      },
-      overview_short: str('Level -1: one-sentence overview, under 25 words.'),
-    },
-  };
-}
-
-/** After call 1: each point's -1 gist and +1 detail. */
-export function pointDetailsSchema(ids: string[]) {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['points'],
-    properties: {
-      points: {
-        type: 'array',
-        minItems: ids.length,
-        maxItems: ids.length,
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'gist', 'detail'],
-          properties: {
-            id: { type: 'string', enum: ids },
-            gist: str('Level -1: under 10 words.'),
-            detail: str('Level +1: a short paragraph of 3 to 5 sentences explaining the point.'),
-          },
+/** Describe only the level the reader requested. */
+export function zoomSchema(level: DigestZoom, ids: string[]): Schema {
+  if (level === -2) {
+    return {
+      type: 'object',
+      additionalProperties: false,
+      required: ['three_bullets'],
+      properties: {
+        three_bullets: {
+          type: 'array',
+          minItems: 3,
+          maxItems: 3,
+          description: 'Exactly three short bullets, each under 14 words.',
+          items: { type: 'string' },
         },
       },
+    };
+  }
+  const field = level === -1 ? 'gist' : 'detail';
+  const points = {
+    type: 'array',
+    minItems: ids.length,
+    maxItems: ids.length,
+    items: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', field],
+      properties: {
+        id: { type: 'string', enum: ids },
+        [field]: str(level === -1 ? 'Under 10 words.' : 'A short paragraph of 3 to 5 sentences explaining the point.'),
+      },
     },
+  };
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: level === -1 ? ['overview_short', 'points'] : ['points'],
+    properties: level === -1 ? { overview_short: str('One-sentence overview, under 25 words.'), points } : { points },
   };
 }
 

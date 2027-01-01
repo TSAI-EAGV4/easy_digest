@@ -9,7 +9,9 @@ import {
   type ChatKind,
   type DeepCache,
   type Digest,
+  type DigestRef,
   type DigestResponse,
+  type DigestZoom,
   type HistoryTab,
   type SavedDigest,
   type SavedDigestData,
@@ -22,7 +24,9 @@ import {
 import {
   deepFor,
   effectiveLevel,
+  mergeDigestLevel,
   missingDeep,
+  savedDigestLevel,
   showsPoints,
   toMarkdown,
   viewReadingTime,
@@ -65,7 +69,14 @@ export interface PageHost {
 
 /** idle = opened on Ask; the digest starts when its tab is first shown. */
 type Status = 'idle' | 'loading' | 'streaming' | 'ready' | 'error' | 'short' | 'empty' | 'deleted';
-type LevelsStatus = 'pending' | 'ready' | 'error';
+type ZoomJobs = Partial<Record<DigestZoom, true | AppError>>;
+const ZOOM_LEVELS: DigestZoom[] = [-2, -1, 1];
+
+function usedZoomLevels(digest: Digest, global: Level, pointLevels: PointLevels): DigestZoom[] {
+  if (global === -2) return [-2];
+  const visible = digest.points.map(({ id }) => effectiveLevel(id, global, pointLevels));
+  return ZOOM_LEVELS.filter((level) => level === global || visible.includes(level));
+}
 /** What a zoom gesture would change right now: a point id, the whole article, or nothing. */
 type Target = string | 'article' | null;
 
@@ -82,11 +93,10 @@ const STAGES = [
   { at: 12000, text: 'Still thinking — long pages take a little longer…' },
 ];
 
-interface Loaded {
+interface Loaded extends DigestRef {
   digest: Digest;
   model: string;
   cached: boolean;
-  cacheKey?: string;
 }
 
 export interface AppProps {
@@ -113,8 +123,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const [page, setPage] = useState<PageInput | null>(null);
   const [partial, setPartial] = useState<Digest | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
-  const [levels, setLevels] = useState<LevelsStatus>('pending');
-  const [levelsError, setLevelsError] = useState<AppError | undefined>();
+  const [zoomJobs, setZoomJobs] = useState<ZoomJobs>({});
   const [deep, setDeep] = useState<DeepCache>({});
   const [global, setGlobalLevel] = useState<Level>(0);
   const [pointLevels, setPointLevels] = useState<PointLevels>({});
@@ -260,11 +269,11 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   }
 
   function showDigest(r: DigestResponse) {
-    setData({ digest: r.digest, model: r.model, cached: r.cached, cacheKey: r.cacheKey });
+    const { deep: savedDeep, ...loaded } = r;
+    setData(loaded);
     setPartial(null);
-    setDeep(r.deep ?? {});
-    setLevels(r.levelsReady ? 'ready' : r.cached ? 'error' : 'pending');
-    setLevelsError(r.cached && !r.levelsReady ? { code: 'unknown', message: 'This level was not saved.' } : undefined);
+    setDeep(savedDeep);
+    setZoomJobs({});
     setGlobalLevel(0);
     setPointLevels({});
     setPending({});
@@ -305,16 +314,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
         if (!live()) return;
         showDigest(r);
       },
-      onLevels(d, done) {
-        if (!live()) return;
-        setData((cur) => (cur ? { ...cur, digest: d } : cur));
-        if (done) setLevels('ready');
-      },
-      onLevelsError(e) {
-        if (!live()) return;
-        setLevels('error');
-        setLevelsError(e);
-      },
       onError(e) {
         if (!live()) return;
         setError(e);
@@ -323,21 +322,25 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     });
   }
 
-  async function retryLevels() {
+  async function requestZoom(level: DigestZoom) {
     if (!data || !page) return;
     const id = runId.current;
-    setLevels('pending');
-    setLevelsError(undefined);
-    const r = await api.levels(page, data.digest);
+    setZoomJobs((jobs) => ({ ...jobs, [level]: true }));
+    const { cacheKey, generation } = data;
+    const r = await api.levels(page, { cacheKey, generation }, level);
     if (id !== runId.current) return;
     if (r.ok) {
-      setData((cur) => (cur ? { ...cur, digest: r.data } : cur));
-      setLevels('ready');
-    } else {
-      setLevels('error');
-      setLevelsError(r.error);
+      setData((cur) => (cur ? { ...cur, digest: mergeDigestLevel(cur.digest, r.data) } : cur));
     }
+    setZoomJobs((jobs) => ({ ...jobs, [level]: r.ok ? undefined : r.error }));
   }
+
+  useEffect(() => {
+    if (status !== 'ready' || !data || digestHistory || view !== 'digest') return;
+    for (const level of usedZoomLevels(data.digest, global, pointLevels)) {
+      if (!zoomJobs[level] && !savedDigestLevel(data.digest, level)) void requestZoom(level);
+    }
+  }, [status, data, global, pointLevels, zoomJobs, digestHistory, view]);
 
   useEffect(() => {
     const removed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
@@ -454,7 +457,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     const keys = ids.map((id) => `${level}:${id}`);
     setPending((p) => ({ ...p, ...Object.fromEntries(keys.map((k) => [k, true as const])) }));
     const runAtRequest = runId.current;
-    const r = await api.deepen(page, data.digest, level, ids);
+    const { cacheKey, generation } = data;
+    const r = await api.deepen(page, { cacheKey, generation }, ids);
     if (runId.current !== runAtRequest) return; // digest was regenerated meanwhile
     setPending((p) => {
       const n = { ...p };
@@ -1051,8 +1055,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                 deepErrors={deepErrors}
                 found={found}
                 page={page}
-                levels={levels}
-                levelsError={levelsError}
+                zoomJobs={zoomJobs}
                 target={ready ? target : null}
                 zoomKey={zoomKey}
                 flash={flash}
@@ -1061,7 +1064,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
                 onZoom={zoomPoint}
                 onJump={jump}
                 onReset={resetPoint}
-                onRetryLevels={retryLevels}
+                onRetryZoom={requestZoom}
                 onRetry={(level, id) =>
                   setDeepErrors((e) => {
                     const n = { ...e };
@@ -1164,7 +1167,6 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               <IconRefresh /> Regenerate
             </button>
             <span class="ed-footer-meta" data-testid="model-meta">
-              {levels === 'pending' && <span data-testid="levels-pending">preparing other levels… · </span>}
               {data!.model}
               {data!.cached ? ' · from cache' : ''}
             </span>
@@ -1219,8 +1221,8 @@ function SavedDigestBody({ entry, level, onLevel }: {
         </label>
       )}
       <DigestBody digest={digest} streaming={false} global={level} pointLevels={{}} deep={deep} pending={{}}
-        deepErrors={{}} found={{}} page={null} levels="ready" target={null} zoomKey={false} flash={null}
-        interactive={false} zoomHint="" onZoom={noop} onJump={noop} onReset={noop} onRetry={noop} onRetryLevels={noop} />
+        deepErrors={{}} found={{}} page={null} zoomJobs={{}} target={null} zoomKey={false} flash={null}
+        interactive={false} zoomHint="" onZoom={noop} onJump={noop} onReset={noop} onRetry={noop} onRetryZoom={noop} />
     </article>
   );
 }
@@ -1235,8 +1237,7 @@ function DigestBody(props: {
   deepErrors: Record<string, AppError>;
   found: Record<string, boolean>;
   page: PageInput | null;
-  levels: LevelsStatus;
-  levelsError?: AppError;
+  zoomJobs: ZoomJobs;
   target: Target;
   zoomKey: boolean;
   flash: Target;
@@ -1246,30 +1247,21 @@ function DigestBody(props: {
   onJump: (id: string, quote: string) => void;
   onReset: (id: string) => void;
   onRetry: (level: Level, id: string) => void;
-  onRetryLevels: () => void;
+  onRetryZoom: (level: DigestZoom) => void;
 }) {
-  const { digest, global, pointLevels, deep, pending, deepErrors, found, levels } = props;
-  const levelsPending = levels === 'pending';
-  const levelsError = levels === 'error' ? props.levelsError : undefined;
-
-  const waitingForLevels = (lines: number) =>
-    levelsError ? (
-      <div class="ed-inline-error" role="alert">
-        <span>{levelsError.message}</span>
-        {!isReviewerModelError(levelsError.code) && (
-          <button class="ed-btn is-small" onClick={props.onRetryLevels}>Retry</button>
+  const { digest, global, pointLevels, deep, pending, deepErrors, found, zoomJobs } = props;
+  const zoomError = (level: DigestZoom) => {
+    const job = zoomJobs[level];
+    if (!job || job === true) return null;
+    return (
+      <div key={level} class="ed-inline-error" role="alert">
+        <span>{job.message}</span>
+        {!isReviewerModelError(job.code) && (
+          <button class="ed-btn is-small" onClick={() => props.onRetryZoom(level)}>Retry</button>
         )}
       </div>
-    ) : (
-      <div class="ed-shimmer" data-testid="levels-shimmer">
-        <div class="ed-status is-inline">
-          <span class="ed-spinner" /> Preparing this level…
-        </div>
-        {Array.from({ length: lines }, (_, i) => (
-          <div key={i} class="ed-bar" style={{ width: `${90 - i * 12}%` }} />
-        ))}
-      </div>
     );
+  };
 
   if (global === -2) {
     return (
@@ -1281,7 +1273,14 @@ function DigestBody(props: {
             ))}
           </ul>
         ) : (
-          waitingForLevels(3)
+          zoomError(-2) ?? (
+            <div class="ed-shimmer" data-testid="levels-shimmer">
+              <div class="ed-status is-inline">
+                <span class="ed-spinner" /> Preparing this level…
+              </div>
+              {[90, 78, 66].map((width) => <div key={width} class="ed-bar" style={{ width: `${width}%` }} />)}
+            </div>
+          )
         )}
         <Coverage note={digest.coverage_note} />
       </div>
@@ -1296,6 +1295,7 @@ function DigestBody(props: {
           {overview}
         </p>
       )}
+      {usedZoomLevels(digest, global, pointLevels).map(zoomError)}
       <ol class="ed-points" data-testid="points">
         {digest.points.map((p, i) => {
           const level = effectiveLevel(p.id, global, pointLevels);
@@ -1309,8 +1309,7 @@ function DigestBody(props: {
               deep={deepFor(deep, level, p.id)}
               loading={!!pending[key]}
               error={deepErrors[key]}
-              levelsPending={levelsPending}
-              levelsError={levelsError}
+              levelsPending={(level === -1 || level === 1) && zoomJobs[level] === true}
               overridden={pointLevels[p.id] !== undefined}
               sourceFound={found[p.id] !== false}
               sourceLabel={props.page?.source ? locatePart(props.page, p.source_quote) : null}
@@ -1323,7 +1322,6 @@ function DigestBody(props: {
               onJump={() => props.onJump(p.id, p.source_quote)}
               onReset={() => props.onReset(p.id)}
               onRetry={() => props.onRetry(level, p.id)}
-              onRetryLevels={props.onRetryLevels}
             />
           );
         })}

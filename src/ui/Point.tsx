@@ -9,9 +9,8 @@ export interface PointProps {
   /** Level +2 content is being generated. */
   loading: boolean;
   error?: AppError;
-  /** Levels -1/+1 for all points are still being generated in the background. */
+  /** The selected -1 or +1 level is being generated. */
   levelsPending: boolean;
-  levelsError?: AppError;
   overridden: boolean;
   sourceFound: boolean;
   /** PDF page or video time of the source; shown instead of the jump button. */
@@ -27,7 +26,6 @@ export interface PointProps {
   onJump: () => void;
   onReset: () => void;
   onRetry: () => void;
-  onRetryLevels: () => void;
 }
 
 function Shimmer({ lines }: { lines: number }) {
@@ -40,25 +38,11 @@ function Shimmer({ lines }: { lines: number }) {
   );
 }
 
-function LevelsState({ pending, error, onRetry, lines }: { pending: boolean; error?: AppError; onRetry: () => void; lines: number }) {
-  if (error) {
-    return (
-      <div class="ed-inline-error" role="alert">
-        <span>{error.message}</span>
-        {!isReviewerModelError(error.code) && (
-          <button class="ed-btn is-small" onClick={onRetry}>Retry</button>
-        )}
-      </div>
-    );
-  }
-  return pending ? <Shimmer lines={lines} /> : null;
-}
-
 function Body(props: PointProps) {
   const { point, level, deep, loading, error, onRetry } = props;
   if (level <= -1) {
     return point.gist ? (
-      <p class="ed-point-line">
+      <p class="ed-point-line" data-testid="point-gist">
         <span class="ed-point-heading">{point.heading}:</span> {point.gist}
       </p>
     ) : (
@@ -66,7 +50,7 @@ function Body(props: PointProps) {
         <p class="ed-point-line">
           <span class="ed-point-heading">{point.heading}</span>
         </p>
-        <LevelsState pending={props.levelsPending} error={props.levelsError} onRetry={props.onRetryLevels} lines={1} />
+        {props.levelsPending && <Shimmer lines={1} />}
       </>
     );
   }
@@ -82,11 +66,11 @@ function Body(props: PointProps) {
       <>
         <div class="ed-point-title">{point.heading}</div>
         {point.detail ? (
-          <p class="ed-point-text">{point.detail}</p>
+          <p class="ed-point-text" data-testid="point-explanation">{point.detail}</p>
         ) : (
           <>
             <p class="ed-point-text">{point.summary}</p>
-            <LevelsState pending={props.levelsPending} error={props.levelsError} onRetry={props.onRetryLevels} lines={3} />
+            {props.levelsPending && <Shimmer lines={3} />}
           </>
         )}
       </>

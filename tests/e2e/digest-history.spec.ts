@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { apiCalls, FIXTURES, launch, overlay, setSettings, toggle } from './helpers';
 
 test('reopens previous digests and revisits the same URL without a provider call', async () => {
@@ -78,24 +78,30 @@ test('reopens previous digests and revisits the same URL without a provider call
 });
 
 
-test('reuses a generated Digest after Chromium restarts on the same profile', async ({}, testInfo) => {
+test('generates only requested Digest zoom levels, coalesces open tabs, and reuses them after restart', async ({}, testInfo) => {
   const profile = testInfo.outputPath('digest-restart-profile');
   const url = `${FIXTURES}/article.html`;
   const overview = 'Sourdough uses wild yeast and lactic acid bacteria.';
+  const outline = 'Wild yeast and bacteria ferment the starter.';
+  const explanation = 'The starter ferments as it sits.';
+  const choose = (page: Page, name: string) =>
+    page.getByRole('group', { name: 'Digest depth' }).getByRole('button', { name: new RegExp(`^Level ${name} ·`) }).click();
   const first = await launch(profile);
   try {
     await setSettings(first.sw, { model: 'gpt-6-luna', apiKeyOverride: 'fixture-only-model-key' });
-    await first.sw.evaluate((overview) => {
+    await first.sw.evaluate(({ overview, outline, explanation }) => {
       const original = globalThis.fetch.bind(globalThis);
       globalThis.fetch = async (input, init) => {
         if (/^https:\/\/api\.(openai|anthropic)\.com\/.*models$/.test(String(input))) {
           return new Response(null, { status: 204 });
         }
         if (String(input) !== 'https://api.openai.com/v1/responses') return original(input, init);
-        const { name, schema } = JSON.parse(String(init?.body)).text.format;
+        const request = JSON.parse(String(init?.body));
+        const { name, schema } = request.text.format;
         let output;
         switch (name) {
           case 'easydigest_core':
+            await new Promise((resolve) => setTimeout(resolve, 700));
             output = {
               title: 'How sourdough works', overview, conclusion: 'Give fermentation enough time.',
               points: Array.from({ length: schema.properties.points.minItems }, (_, i) => ({
@@ -104,14 +110,30 @@ test('reuses a generated Digest after Chromium restarts on the same profile', as
               })),
             };
             break;
-          case 'easydigest_overview_levels':
-            output = { three_bullets: ['Flour', 'Water', 'Time'], overview_short: overview };
+          case 'easydigest_bullets':
+            output = { three_bullets: ['Flour', 'Water', 'Time'] };
             break;
-          case 'easydigest_point_details':
-            output = { points: schema.properties.points.items.properties.id.enum.map((id: string) => ({
-              id, gist: 'Give the starter time.', detail: 'The starter ferments as it sits.',
+          case 'easydigest_outline':
+            output = { overview_short: outline, points: schema.properties.points.items.properties.id.enum.map((id: string) => ({
+              id, gist: 'Give the starter time.',
             })) };
             break;
+          case 'easydigest_explained':
+            await new Promise((resolve) => setTimeout(resolve, 700));
+            output = { points: schema.properties.points.items.properties.id.enum.map((id: string) => ({
+              id, detail: explanation,
+            })) };
+            break;
+          case 'easydigest_deeper': {
+            await new Promise((resolve) => setTimeout(resolve, 700));
+            const input = request.input.find((item: { role: string }) => item.role === 'user').content[1].text as string;
+            const ids = [...input.matchAll(/p[0-9]+/g)].map(([id]) => id);
+            output = { points: ids.map((id) => ({
+              id, blocks: [{ heading: 'The fermentation process', text: 'Yeast ferments the dough over time.' }],
+              figures: [], quotes: [],
+            })) };
+            break;
+          }
           default:
             return new Response(null, { status: 400 });
         }
@@ -121,14 +143,33 @@ test('reuses a generated Digest after Chromium restarts on the same profile', as
         };
         return new Response(`data: ${JSON.stringify(event)}\n\n`);
       };
-    }, overview);
+    }, { overview, outline, explanation });
 
     const page = await first.context.newPage();
-    await page.goto(url);
+    const other = await first.context.newPage();
+    await Promise.all([page.goto(url), other.goto(url)]);
     await toggle(first.sw, page);
-    await expect(page.getByTestId('overview')).toHaveText(overview);
-    await expect(page.getByTestId('levels-pending')).toHaveCount(0);
+    await toggle(first.sw, other);
+    for (const tab of [page, other]) await expect(tab.getByTestId('overview')).toHaveText(overview);
+    expect(await apiCalls(first.sw)).toBe(1);
+    // Jump straight to +2. Two tabs share one request, and +1 stays ungenerated.
+    await Promise.all([choose(page, '[+]2'), choose(other, '[+]2')]);
+    for (const tab of [page, other]) await expect(tab.locator('.ed-blocks').first()).toContainText('The fermentation process');
+    expect(await apiCalls(first.sw)).toBe(2);
+    await Promise.all([choose(page, '[+]1'), choose(other, '[+]1')]);
+    for (const tab of [page, other]) await expect(tab.locator('.ed-point-text').first()).toHaveText(explanation);
     expect(await apiCalls(first.sw)).toBe(3);
+
+    // Jumping straight to -2 must not generate -1.
+    await choose(page, '-2');
+    await expect(page.getByTestId('bullets').locator('li')).toHaveText(['Flour', 'Water', 'Time']);
+    expect(await apiCalls(first.sw)).toBe(4);
+    await choose(page, '-1');
+    await expect(page.getByTestId('overview')).toHaveText(outline);
+    expect(await apiCalls(first.sw)).toBe(5);
+    await choose(other, '-1');
+    await expect(other.getByTestId('overview')).toHaveText(outline);
+    expect(await apiCalls(first.sw)).toBe(5);
   } finally {
     await first.context.close();
   }
@@ -147,6 +188,14 @@ test('reuses a generated Digest after Chromium restarts on the same profile', as
     await toggle(restarted.sw, page);
     await expect(page.getByTestId('overview')).toHaveText(overview);
     await expect(page.getByTestId('model-meta')).toContainText('from cache');
+    await choose(page, '-2');
+    await expect(page.getByTestId('bullets').locator('li')).toHaveText(['Flour', 'Water', 'Time']);
+    await choose(page, '-1');
+    await expect(page.getByTestId('overview')).toHaveText(outline);
+    await choose(page, '[+]1');
+    await expect(page.locator('.ed-point-text').first()).toHaveText(explanation);
+    await choose(page, '[+]2');
+    await expect(page.locator('.ed-blocks').first()).toContainText('The fermentation process');
     expect(await apiCalls(restarted.sw)).toBe(0);
   } finally {
     await restarted.context.close();

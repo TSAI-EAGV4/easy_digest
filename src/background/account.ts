@@ -55,18 +55,25 @@ export async function canUseAccountFeatures(): Promise<boolean> {
 }
 
 /** Bind a hosted connection to this account for its lifetime, including approval pauses. */
-export async function hostedTokenProvider(): Promise<(() => Promise<string>) | undefined> {
+export async function hostedTokenProvider(expectedAccount?: string): Promise<(() => Promise<string>) | undefined> {
   const auth = getAccountAuth();
   if (!auth) return undefined;
   await auth.authStateReady();
   const user = auth.currentUser;
-  if (!user) return undefined;
+  if (!user || (expectedAccount !== undefined && user.uid !== expectedAccount)) return undefined;
   return async () => {
     if (auth.currentUser !== user) throw new Error('EasyDigest account changed.');
     const token = await user.getIdToken();
     if (auth.currentUser !== user) throw new Error('EasyDigest account changed.');
     return token;
   };
+}
+
+export async function isVerifiedResearchAccount(account: string): Promise<boolean> {
+  const auth = getAccountAuth();
+  await auth?.authStateReady();
+  const user = auth?.currentUser;
+  return user?.uid === account && user.emailVerified;
 }
 
 function accountStatus(auth?: Auth): AccountStatus {

@@ -3,8 +3,9 @@ import { clampLevel, countWords, hash, normalizeForMatch, normalizeUrl, readingT
 import { missingDeep, showsPoints, toMarkdown, viewWords } from '../../src/shared/view';
 import { SAMPLE_DEEP, SAMPLE_DIGEST } from '../fixtures/sample-digest';
 import { deepenPrompt } from '../../src/background/prompts';
-import { coreSchema, deepenSchema, overviewLevelsSchema, pointDetailsSchema, pointRange } from '../../src/background/schema';
-import { coreToDigest, mergeLevels } from '../../src/background/digest';
+import { coreSchema, deepenSchema, zoomSchema, pointRange } from '../../src/background/schema';
+import { coreToDigest } from '../../src/background/digest';
+import { mergeDigestLevel, savedDigestLevel } from '../../src/shared/view';
 import { MAX_LEVEL, MIN_LEVEL, POINT_MIN_LEVEL, type PageInput } from '../../src/shared/types';
 
 describe('normalizeUrl', () => {
@@ -91,8 +92,7 @@ describe('schemas', () => {
       if (s?.type === 'array') check(s.items);
     };
     check(coreSchema(1000));
-    check(overviewLevelsSchema());
-    check(pointDetailsSchema(['p1', 'p2']));
+    for (const level of [-2, -1, 1] as const) check(zoomSchema(level, ['p1', 'p2']));
     check(deepenSchema());
   });
   it('every deepen call of a page starts with the same text, so the prompt cache matches', () => {
@@ -108,7 +108,7 @@ describe('schemas', () => {
   });
 });
 
-describe('coreToDigest / mergeLevels', () => {
+describe('coreToDigest / mergeDigestLevel', () => {
   const page: PageInput = { url: 'https://ex.com', title: 'T', siteName: '', text: '', wordCount: 100, coveragePct: 40 };
   const core = {
     title: ' ',
@@ -136,11 +136,12 @@ describe('coreToDigest / mergeLevels', () => {
   });
   it('merges levels by id and falls back for missing points', () => {
     const previous = { ...coreToDigest(core, page), takeaway: 'Big idea.' };
-    const d = mergeLevels(previous, {
-      three_bullets: ['a', 'b', 'c', 'd'],
-      overview_short: 'Short.',
-      points: [{ id: 'p2', gist: 'Two gist', detail: 'Two detail' }],
+    const withBullets = mergeDigestLevel(previous, { level: -2, three_bullets: ['a', 'b', 'c'] });
+    const withOutline = mergeDigestLevel(withBullets, {
+      level: -1, overview_short: 'Short.', points: [{ id: 'p2', gist: 'Two gist' }],
     });
+    expect(savedDigestLevel(withOutline, 1)).toBeNull();
+    const d = mergeDigestLevel(withOutline, { level: 1, points: [{ id: 'p2', detail: 'Two detail' }] });
     expect(d.takeaway).toBe(previous.takeaway);
     expect(d.three_bullets).toEqual(['a', 'b', 'c']);
     expect(d.points[1]).toMatchObject({ gist: 'Two gist', detail: 'Two detail', summary: 'Two.' });

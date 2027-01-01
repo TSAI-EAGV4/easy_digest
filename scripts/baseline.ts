@@ -13,7 +13,7 @@ import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runCore, runDeepen, runOverviewLevels, runPointDetails } from '../src/background/digest';
+import { runCore, runDeepen, runZoom } from '../src/background/digest';
 import { newReport, type CallReport } from '../src/background/llm/harness';
 import { pointRange } from '../src/background/schema';
 import { DEFAULT_SETTINGS, isClaude, type Digest, type PageInput, type Settings } from '../src/shared/types';
@@ -39,7 +39,8 @@ const PAGES = [
   'https://lilianweng.github.io/posts/2023-06-23-agent/',
 ];
 
-type TaskName = 'default view' | 'zoom-out levels' | 'point details' | 'deepen +2';
+const ZOOM_TASKS = [[-2, 'bullets −2'], [-1, 'outline −1'], [1, 'explain +1']] as const;
+type TaskName = 'default view' | (typeof ZOOM_TASKS)[number][1] | 'deepen +2';
 
 interface Row {
   model: string;
@@ -154,18 +155,15 @@ async function runPage(model: string, page: PageInput, settings: Settings): Prom
     row('default view', rep, coreMs, coreOk, `${n} points, ${Math.round(qf * 100)}% quotes found`, first),
   );
 
-  // 2 + 3. Levels, as the extension runs them: zoom-out in parallel, point details after.
-  const o = newReport();
-  const d = newReport();
-  t0 = performance.now();
-  const [ov, pd] = await Promise.all([
-    runOverviewLevels(page, settings, o).then((r) => ({ r, ms: performance.now() - t0 })),
-    runPointDetails(page, core.data, settings, d).then((r) => ({ r, ms: performance.now() - t0 })),
-  ]);
-  rows.push(row('zoom-out levels', o, ov.ms, ov.r.ok, ov.r.ok ? '' : ov.r.error.message));
-  rows.push(row('point details', d, pd.ms, pd.r.ok, pd.r.ok ? '' : pd.r.error.message));
+  // Each zoom level uses the default Digest and is requested independently.
+  for (const [level, task] of ZOOM_TASKS) {
+    rep = newReport();
+    t0 = performance.now();
+    const r = await runZoom(page, core.data, level, settings, rep);
+    rows.push(row(task, rep, performance.now() - t0, r.ok, r.ok ? '' : r.error.message));
+  }
 
-  // 4. Deepen the first two points to +2.
+  // Deepen the first two points to +2.
   rep = newReport();
   t0 = performance.now();
   const ids = core.data.points.slice(0, 2).map((p) => p.id);
@@ -234,7 +232,7 @@ function report(rows: Row[], pages: PageInput[], startedAt: Date): string {
   L();
   L('| Model | Task | Success | Valid JSON (first reply) | Median latency | Mean tokens in / out | Cost |');
   L('|---|---|---|---|---|---|---|');
-  const tasks: TaskName[] = ['default view', 'zoom-out levels', 'point details', 'deepen +2'];
+  const tasks: TaskName[] = ['default view', ...ZOOM_TASKS.map(([, task]) => task), 'deepen +2'];
   for (const m of MODELS) {
     for (const t of tasks) {
       const rs = rows.filter((r) => r.model === m && r.task === t);

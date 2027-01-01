@@ -2,9 +2,10 @@
 // Key = normalised URL + hash of the extracted text + model, so an edited page
 // or a different model can keep a distinct version. Debate topic suggestions have their own limit.
 
-import type { DeepCache, DeepResult, Digest, PageInput, SavedDigest, Topics } from '../shared/types';
+import type { DeepCache, DeepResult, Digest, DigestLevelOutput, DigestRef, PageInput, SavedDigest, SavedDigestData, Topics } from '../shared/types';
 import { hash, normalizeUrl } from '../shared/util';
 import { validate } from '../shared/validate';
+import { mergeDigestLevel } from '../shared/view';
 import { deepenSchema } from './schema';
 
 const PREFIX = 'cache:';
@@ -23,8 +24,9 @@ export interface CacheEntry {
   model: string;
   digest: Digest;
   deep: DeepCache;
-  /** False until levels -2 to -1 and +1 have been generated. Older entries omit this. */
+  /** Retained when reading records from the eager level generation release. */
   levelsReady?: boolean;
+  generation?: string;
   createdAt: number;
 }
 
@@ -93,10 +95,11 @@ const deepPointSchema = deepenSchema().properties.points.items;
 
 function isSavedEntry(value: unknown): value is CacheEntry {
   if (!record(value)) return false;
-  const { url, model, digest, deep, levelsReady, createdAt } = value;
+  const { url, model, digest, deep, levelsReady, createdAt, generation } = value;
   if (typeof url !== 'string' || !URL.canParse(url) || typeof model !== 'string' || !model.trim()
     || typeof createdAt !== 'number' || !Number.isFinite(createdAt)
-    || (levelsReady !== undefined && typeof levelsReady !== 'boolean')) return false;
+    || (levelsReady !== undefined && typeof levelsReady !== 'boolean')
+    || (generation !== undefined && typeof generation !== 'string')) return false;
 
   if (!record(digest) || !hasStrings(digest, ['title', 'takeaway', 'overview_short', 'overview', 'conclusion', 'coverage_note'])
     || !Array.isArray(digest.three_bullets) || !digest.three_bullets.every((bullet) => typeof bullet === 'string')
@@ -165,31 +168,43 @@ async function write(key: string, entry: CacheEntry | Topics, kind: CacheKind) {
   await touch(key, kind);
 }
 
-export function putDigest(page: PageInput, model: string, digest: Digest, levelsReady: boolean): Promise<void> {
-  return locked(() =>
-    write(cacheKey(page, model), { url: page.url, model, digest, deep: {}, levelsReady, createdAt: Date.now() }, 'digest'),
-  );
+export function digestGeneration(entry: CacheEntry): string {
+  return entry.generation ?? `saved:${entry.createdAt}`;
 }
 
-/** Store the digest once the background levels call has filled in -3..-1 and +1. */
-export function putLevels(page: PageInput, model: string, digest: Digest, levelsReady = true): Promise<void> {
+export function savedDigestData(key: string, entry: CacheEntry): SavedDigestData {
+  const { digest, deep, model } = entry;
+  return { digest, deep, model, cacheKey: key, generation: digestGeneration(entry) };
+}
+
+export function putDigest(page: PageInput, model: string, digest: Digest): Promise<CacheEntry> {
   return locked(async () => {
-    const key = cacheKey(page, model);
-    const entry = await getSavedDigest(key);
-    if (!entry) return;
-    await write(key, { ...entry, digest, levelsReady }, 'digest');
+    const entry: CacheEntry = { url: page.url, model, digest, deep: {}, generation: crypto.randomUUID(), createdAt: Date.now() };
+    await write(cacheKey(page, model), entry, 'digest');
+    return entry;
   });
 }
 
-/** Merge deepened points into the page's entry (if it is still cached). */
-export function putDeep(page: PageInput, model: string, result: DeepResult): Promise<void> {
+/** Merge against the latest saved fields, but never update a different generation. */
+function updateDigest(ref: DigestRef, update: (entry: CacheEntry) => CacheEntry): Promise<boolean> {
   return locked(async () => {
-    const key = cacheKey(page, model);
-    const entry = await getSavedDigest(key);
-    if (!entry) return;
+    const entry = await getSavedDigest(ref.cacheKey);
+    if (!entry || digestGeneration(entry) !== ref.generation) return false;
+    await write(ref.cacheKey, update(entry), 'digest');
+    return true;
+  });
+}
+
+export function putLevel(ref: DigestRef, result: DigestLevelOutput): Promise<boolean> {
+  return updateDigest(ref, (entry) => ({ ...entry, digest: mergeDigestLevel(entry.digest, result) }));
+}
+
+/** Merge deepened points into the same saved generation. */
+export function putDeep(ref: DigestRef, result: DeepResult): Promise<boolean> {
+  return updateDigest(ref, (entry) => {
     const lvl = { ...(entry.deep[result.level] ?? {}) };
     for (const p of result.points) lvl[p.id] = p;
-    await write(key, { ...entry, deep: { ...entry.deep, [result.level]: lvl } }, 'digest');
+    return { ...entry, deep: { ...entry.deep, [result.level]: lvl } };
   });
 }
 

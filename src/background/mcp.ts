@@ -114,6 +114,24 @@ const RESEARCH_TOOLS: AgentTool[] = [
   },
 ];
 
+type ResearchArgs = { query: string; num_results: number } | { url: string };
+
+/** Normalize the arguments once so cache lookups and live requests match. */
+export function researchArgs(name: string, raw: unknown): ResearchArgs | null {
+  const args = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  if (name === 'web_search' && typeof args.query === 'string' && args.query.trim().length >= 2 && args.query.length <= 400) {
+    const n = typeof args.num_results === 'number' && Number.isInteger(args.num_results) ? args.num_results : 4;
+    return { query: args.query.trim(), num_results: Math.min(8, Math.max(1, n)) };
+  }
+  if (name === 'read_url' && typeof args.url === 'string' && args.url.length <= 2000 && URL.canParse(args.url)) {
+    const url = new URL(args.url);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return null;
+    url.hash = '';
+    return { url: url.href };
+  }
+  return null;
+}
+
 /** The extension can send only research arguments to its MCP server. */
 export function researchClient(localToken: string, hosted?: HostedConnection): ResearchClient {
   const connection = hosted ?? { url: MCP_URL, token: async () => localToken };
@@ -122,22 +140,10 @@ export function researchClient(localToken: string, hosted?: HostedConnection): R
   return {
     tools: RESEARCH_TOOLS,
     async call(name, raw) {
-      const args = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
-      let payload: { query: string; num_results: number } | { url: string } | Record<string, never>;
-      if (name === 'web_search' && typeof args.query === 'string' && args.query.trim().length >= 2 && args.query.length <= 400) {
-        const n = typeof args.num_results === 'number' && Number.isInteger(args.num_results) ? args.num_results : 4;
-        payload = { query: args.query.trim(), num_results: Math.min(8, Math.max(1, n)) };
-      } else if (name === 'read_url' && typeof args.url === 'string' && args.url.length <= 2000 && URL.canParse(args.url)) {
-        const url = new URL(args.url);
-        if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) {
-          return { ok: false, error: 'Use a public web address.', hint: 'Choose a public source from web search.' };
-        }
-        url.hash = '';
-        payload = { url: url.href };
-      } else if (hosted && name === 'research_usage') {
-        payload = {};
-      } else {
-        return { ok: false, error: 'This research request is unavailable or has invalid arguments.', hint: 'Use only the listed web tools with their required arguments.' };
+      const payload = hosted && name === 'research_usage' ? {} : researchArgs(name, raw);
+      if (!payload) {
+        if (name === 'read_url') return bad('Use a public web address.', 'Choose a public source from web search.');
+        return bad('This research request is unavailable or has invalid arguments.', 'Use only the listed web tools with their required arguments.');
       }
       return callTool(connection, name, payload, RESEARCH_MS, notRunning, badToken);
     },

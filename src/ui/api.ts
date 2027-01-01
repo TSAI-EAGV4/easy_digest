@@ -9,10 +9,12 @@ import type {
   AskStep,
   ChatKind,
   DebateRef,
-  DeepLevel,
   DeepResult,
   Digest,
+  DigestLevelOutput,
+  DigestRef,
   DigestResponse,
+  DigestZoom,
   PageInput,
   PageLink,
   Result,
@@ -24,9 +26,6 @@ export interface DigestStream {
   onPartial(digest: Digest): void;
   /** Level 0 is complete (or served from cache). */
   onCore(res: DigestResponse): void;
-  /** More of levels -3..-1 and +1 arrived; `done` once all of them are in. */
-  onLevels(digest: Digest, done: boolean): void;
-  onLevelsError(error: AppError): void;
   onError(error: AppError): void;
 }
 
@@ -62,8 +61,8 @@ export interface Api {
   ask(req: AskRequest, stream: AskStream): AskRun;
   /** Starts a digest; returns a function that stops listening. */
   digest(page: PageInput, force: boolean, stream: DigestStream): () => void;
-  levels(page: PageInput, digest: Digest): Promise<Result<Digest>>;
-  deepen(page: PageInput, digest: Digest, level: DeepLevel, ids: string[]): Promise<Result<DeepResult>>;
+  levels(page: PageInput, ref: DigestRef, level: DigestZoom): Promise<Result<DigestLevelOutput>>;
+  deepen(page: PageInput, ref: DigestRef, ids: string[]): Promise<Result<DeepResult>>;
 }
 
 function lostConnection(e: unknown): AppError {
@@ -84,7 +83,7 @@ const OUTDATED: AppError = {
 
 export const backgroundApi: Api = {
   digest(page, force, s) {
-    let stage: 'core' | 'levels' | 'done' = 'core';
+    let done = false;
     let port: chrome.runtime.Port;
     try {
       port = chrome.runtime.connect({ name: DIGEST_PORT });
@@ -93,45 +92,24 @@ export const backgroundApi: Api = {
       return () => {};
     }
     port.onMessage.addListener((m: DigestPortOut) => {
-      switch (m.type) {
-        case 'partial':
-          if (stage === 'core') s.onPartial(m.digest);
-          break;
-        case 'core':
-          stage = m.data.levelsReady ? 'done' : 'levels';
-          s.onCore(m.data);
-          if (stage === 'done') port.disconnect();
-          break;
-        case 'levels':
-          if (stage !== 'levels') break;
-          s.onLevels(m.digest, m.done);
-          if (m.done) {
-            stage = 'done';
-            port.disconnect();
-          }
-          break;
-        case 'levelsError':
-          stage = 'done';
-          s.onLevelsError(m.error);
-          port.disconnect();
-          break;
-        case 'error':
-          stage = 'done';
-          s.onError(m.error);
-          port.disconnect();
-          break;
+      if (done) return;
+      if (m.type === 'partial') {
+        s.onPartial(m.digest);
+        return;
       }
+      done = true;
+      if (m.type === 'core') s.onCore(m.data);
+      else s.onError(m.error);
+      port.disconnect();
     });
     port.onDisconnect.addListener(() => {
-      const err = lostConnection(chrome.runtime?.lastError?.message);
-      if (stage === 'core') s.onError(err);
-      else if (stage === 'levels') s.onLevelsError(err);
-      stage = 'done';
+      if (!done) s.onError(lostConnection(chrome.runtime?.lastError?.message));
+      done = true;
     });
     port.postMessage({ type: 'start', page, force } satisfies DigestPortIn);
     return () => {
-      if (stage !== 'done') {
-        stage = 'done';
+      if (!done) {
+        done = true;
         port.disconnect();
       }
     };
@@ -178,16 +156,16 @@ export const backgroundApi: Api = {
       },
     };
   },
-  async levels(page, digest) {
+  async levels(page, ref, level) {
     try {
-      return await send({ type: 'levels', page, digest });
+      return await send({ type: 'levels', page, ref, level });
     } catch (e) {
       return { ok: false, error: lostConnection(e) };
     }
   },
-  async deepen(page, digest, level, ids) {
+  async deepen(page, ref, ids) {
     try {
-      return await send({ type: 'deepen', page, digest, level, ids });
+      return await send({ type: 'deepen', page, ref, ids });
     } catch (e) {
       return { ok: false, error: lostConnection(e) };
     }

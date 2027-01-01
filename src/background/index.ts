@@ -15,20 +15,12 @@ import {
   type ResponseMap,
 } from '../shared/messages';
 import type { DebateDetail } from '../shared/debateView';
-import type { AppError, Digest, Settings } from '../shared/types';
+import type { Settings } from '../shared/types';
 import { isAccountRequest, type AccountRequest } from '../shared/account';
 import { isModelKeyRequest, type ModelKeyRequest } from '../shared/modelKeys';
-import { canUseAccountFeatures, handleAccount, hostedTokenProvider, sessionAccountId } from './account';
-import { cacheKey, clearCache, deleteSavedDigest, getCached, getLatestDigestForUrl, getSavedDigest, getTopics, listSavedDigests, putDeep, putDigest, putLevels, putTopics } from './cache';
-import {
-  mergeOverviewLevels,
-  mergePointDetails,
-  runCore,
-  runDeepen,
-  runLevels,
-  runOverviewLevels,
-  runPointDetails,
-} from './digest';
+import { canUseAccountFeatures, handleAccount, hostedTokenProvider, isVerifiedResearchAccount, sessionAccountId } from './account';
+import { cacheKey, clearCache, deleteSavedDigest, getCached, getLatestDigestForUrl, getSavedDigest, getTopics, listSavedDigests, putTopics, savedDigestData } from './cache';
+import { generateDeep, generateDigest, generateZoom } from './digestJobs';
 import { runAgent, type AgentContext } from './agent';
 import { clearChats, deleteAskChat, deleteDebateChats, findAskChat, forgetTab, listChats, loadPage, openChat, saveChat, saveView } from './chats';
 import { createMenu, onMenuClick } from './menu';
@@ -90,9 +82,9 @@ async function loadDebateData(request: Extract<Request, { type: 'debateData' }>,
     : debate;
 }
 
-async function connectResearch(): Promise<ResearchClient | NoServer> {
+async function connectResearch(expectedAccount?: string): Promise<ResearchClient | NoServer> {
   if (hostedUrl) {
-    const token = await hostedTokenProvider();
+    const token = await hostedTokenProvider(expectedAccount);
     return token
       ? researchClient('', { url: hostedUrl, token })
       : { problem: 'Sign in to EasyDigest for web research.' };
@@ -125,7 +117,7 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
       const { key, entry } = hit;
       const shown = post({
         type: 'core',
-        data: { digest: entry.digest, deep: entry.deep, cached: true, model: entry.model, levelsReady: entry.levelsReady ?? true, cacheKey: key },
+        data: { ...savedDigestData(key, entry), cached: true },
       });
       if (shown) report?.('digest');
       return;
@@ -139,40 +131,12 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
       return;
     }
   }
-  // Levels -2 and the -1 overview need only the page, so they are written at
-  // the same time as the first view; each point's gist / detail follows it.
-  const overview = runOverviewLevels(page, settings);
-  const core = await runCore(page, settings, (digest) => post({ type: 'partial', digest }));
+  const core = await generateDigest(page, settings, force, (digest) => post({ type: 'partial', digest }));
   if (!core.ok) {
     post({ type: 'error', error: core.error });
     return;
   }
-  await putDigest(page, settings.model, core.data, false);
-  const shown = post({
-    type: 'core',
-    data: { digest: core.data, deep: {}, cached: false, model: settings.model, levelsReady: false, cacheKey: cacheKey(page, settings.model) },
-  });
-  if (shown) report?.('digest');
-  let current = core.data;
-  let failed: AppError | null = null;
-  let left = 2;
-  const settle = async (merge: ((d: Digest) => Digest) | AppError) => {
-    if (typeof merge === 'function') current = merge(current);
-    else failed ??= merge;
-    if (--left > 0) {
-      if (typeof merge === 'function') post({ type: 'levels', digest: current, done: false });
-      return;
-    }
-    await putLevels(page, settings.model, current, !failed);
-    post({ type: 'levels', digest: current, done: !failed });
-    if (failed) post({ type: 'levelsError', error: failed });
-  };
-  await Promise.all([
-    overview.then((r) => settle(r.ok ? (d) => mergeOverviewLevels(d, r.data) : r.error)),
-    runPointDetails(page, core.data, settings).then((r) =>
-      settle(r.ok ? (d) => mergePointDetails(d, r.data) : r.error),
-    ),
-  ]);
+  if (post({ type: 'core', data: core.data })) report?.('digest');
 }
 
 // ---------- The agent (port) ----------
@@ -204,7 +168,12 @@ function answerOnPort(port: chrome.runtime.Port) {
         post({ type: 'error', error: missingKey(msg.model).error });
         return;
       }
-      const research = cachedResearch(await connectResearch());
+      const research = cachedResearch(await connectResearch(account), {
+        scope: JSON.stringify([hostedUrl, account]),
+        canReuse: () => hostedUrl && account
+          ? isVerifiedResearchAccount(account)
+          : sessionAccountId().then((current) => current === account),
+      });
       const library = localDebateLibrary(research.readSource, account);
       const question = msg.kind === 'debate' ? msg.newDebateQuestion?.trim() : undefined;
       let debateContext: DebateDetail | undefined;
@@ -289,19 +258,11 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       const out = await server.call('research_usage', {});
       return out.ok ? { ok: true, data: out.data as ResearchUsage } : fail('server', out.error);
     }
-    case 'levels': {
-      const settings = await getSettings();
-      const r = await runLevels(msg.page, msg.digest, settings);
-      if (r.ok) await putLevels(msg.page, settings.model, r.data);
-      return r;
-    }
-    case 'deepen': {
-      if (msg.level !== 2) return fail('unknown', 'Digest can show detail through level +2.');
-      const settings = await getSettings();
-      const r = await runDeepen(msg.page, msg.digest, msg.level, msg.ids, settings);
-      if (r.ok) await putDeep(msg.page, settings.model, r.data);
-      return r;
-    }
+    case 'levels':
+      if (msg.level !== -2 && msg.level !== -1 && msg.level !== 1) return fail('unknown', 'Choose a supported Digest level.');
+      return generateZoom(msg.page, msg.ref, msg.level);
+    case 'deepen':
+      return generateDeep(msg.page, msg.ref, msg.ids);
     case 'getSettings': {
       const settings = await getSettings();
       return { settings: { ...settings, apiKeyOverride: '' }, hasEnvKey: !!envKeyFor(settings.model) };
@@ -315,13 +276,13 @@ async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | A
       return listSavedDigests();
     case 'openSavedDigest': {
       const entry = await getSavedDigest(msg.key);
-      return entry ? { digest: entry.digest, deep: entry.deep, model: entry.model, levelsReady: entry.levelsReady ?? true } : null;
+      return entry ? savedDigestData(msg.key, entry) : null;
     }
     case 'findSavedDigest': {
       const match = await getLatestDigestForUrl(msg.url);
       if (!match) return null;
       const { key, entry } = match;
-      return { digest: entry.digest, deep: entry.deep, model: entry.model, levelsReady: entry.levelsReady ?? true, cacheKey: key };
+      return savedDigestData(key, entry);
     }
     case 'deleteSavedDigest':
       return { removed: await deleteSavedDigest(msg.key) };

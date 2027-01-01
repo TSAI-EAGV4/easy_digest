@@ -1,7 +1,7 @@
 // Pure functions that decide what is shown at each zoom level.
 // Used by the overlay (rendering + reading time) and by "Copy as Markdown".
 
-import type { DeepCache, DeepPoint, Digest, DigestPoint, Level } from './types';
+import type { DeepCache, DeepPoint, Digest, DigestLevelOutput, DigestPoint, DigestZoom, Level } from './types';
 import { countWords, readingTime } from './util';
 
 export type PointLevels = Record<string, Level>;
@@ -16,15 +16,36 @@ export function effectiveLevel(id: string, global: Level, pointLevels: PointLeve
   return pointLevels[id] ?? global;
 }
 
+/** Read the generated fields directly so legacy and partially completed entries still work. */
+export function savedDigestLevel(digest: Digest, level: DigestZoom): DigestLevelOutput | null {
+  if (level === -2) return digest.three_bullets.length ? { level, three_bullets: digest.three_bullets } : null;
+  if (level === -1) {
+    const points = digest.points.map(({ id, gist }) => ({ id, gist }));
+    return digest.overview_short && points.every(({ gist }) => gist) ? { level, overview_short: digest.overview_short, points } : null;
+  }
+  const points = digest.points.map(({ id, detail }) => ({ id, detail }));
+  return points.every(({ detail }) => detail) ? { level, points } : null;
+}
+
+export function mergeDigestLevel(digest: Digest, output: DigestLevelOutput): Digest {
+  if (output.level === -2) return { ...digest, three_bullets: output.three_bullets };
+  if (output.level === -1) {
+    const gists = new Map(output.points.map(({ id, gist }) => [id, gist]));
+    return { ...digest, overview_short: output.overview_short, points: digest.points.map((p) => ({ ...p, gist: gists.get(p.id) || p.heading })) };
+  }
+  const details = new Map(output.points.map(({ id, detail }) => [id, detail]));
+  return { ...digest, points: digest.points.map((p) => ({ ...p, detail: details.get(p.id) || p.summary })) };
+}
+
 export function deepFor(deep: DeepCache, level: Level, id: string): DeepPoint | undefined {
   return level === 2 ? deep[2]?.[id] : undefined;
 }
 
 function pointMarkdown(p: DigestPoint, n: number, level: Level, deep: DeepCache): string {
-  if (level <= -1) return `${n}. **${p.heading}:** ${p.gist}`;
+  if (level <= -1) return p.gist ? `${n}. **${p.heading}:** ${p.gist}` : `${n}. **${p.heading}**`;
   if (level === 0) return `${n}. **${p.heading}:** ${p.summary}`;
   const d = deepFor(deep, level, p.id);
-  if (level === 1 || !d) return `${n}. **${p.heading}**\n\n   ${p.detail}`;
+  if (level === 1 || !d) return `${n}. **${p.heading}**\n\n   ${p.detail || p.summary}`;
   const lines = [`${n}. **${p.heading}**`, ''];
   for (const b of d.blocks) lines.push(`   - **${b.heading}:** ${b.text}`);
   if (d.figures.length) {
@@ -46,7 +67,7 @@ export function toMarkdown(
   if (global === -2) {
     for (const b of digest.three_bullets) out.push(`- ${b}`);
   } else {
-    out.push(global === -1 ? digest.overview_short : digest.overview, '');
+    out.push(global === -1 ? digest.overview_short || digest.overview : digest.overview, '');
     digest.points.forEach((p, i) => {
       out.push(pointMarkdown(p, i + 1, effectiveLevel(p.id, global, pointLevels), deep), '');
     });
