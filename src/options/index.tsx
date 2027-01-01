@@ -32,6 +32,7 @@ async function refreshPageTheme() {
 void send({ type: 'getSettings' }).then((view) => applyTheme(view.settings.theme)).catch(() => applyTheme());
 void refreshPageTheme().then((sidePanel) => {
   if (!sidePanel) return;
+  document.body.classList.add('is-side-panel');
   chrome.tabs.onActivated.addListener(() => void refreshPageTheme());
   window.addEventListener('focus', () => void refreshPageTheme());
 });
@@ -45,10 +46,24 @@ style.textContent =
   body { background: var(--bg); }
   body { min-height: 100vh; }
   .ed-options { max-width: 640px; margin: 0 auto; padding: 48px 28px; }
-  .ed-options .ed-brand { display: flex; margin: 0 0 28px; font-size: 15px; }
+  .ed-options .ed-brand { display: flex; justify-content: space-between; margin: 0 0 28px; font-size: 15px; }
+  .ed-options-wordmark { display: inline-flex; align-items: center; gap: 8px; }
   .ed-account { margin-bottom: 36px; }
   .ed-account .ed-settings-actions { flex-wrap: wrap; }
   .ed-key-actions { flex-wrap: wrap; margin-top: 10px; padding-top: 0; border-top: 0; }
+  .is-side-panel .ed-options { padding: 22px 16px 30px; }
+  .is-side-panel .ed-options .ed-brand {
+    justify-content: flex-end;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .is-side-panel .ed-options-wordmark { display: none; }
+  .is-side-panel .ed-account { margin-bottom: 24px; }
+  .is-side-panel .ed-account + .ed-settings {
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
   @media (max-width: 480px) {
     .ed-options { padding: 24px 16px; }
     .ed-options .ed-settings-actions { flex-wrap: wrap; }
@@ -76,8 +91,7 @@ function Options() {
   return (
     <div class="ed-options">
       <div class="ed-brand">
-        <Mark /> EasyDigest
-        <span class="ed-spacer" />
+        <span class="ed-options-wordmark"><Mark /> EasyDigest</span>
         <PrivacyPolicyLink />
       </div>
       {stage !== 'model' && (

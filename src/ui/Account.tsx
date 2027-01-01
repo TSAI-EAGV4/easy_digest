@@ -11,6 +11,18 @@ type Mode = 'signIn' | 'create';
 
 const UNAVAILABLE = 'EasyDigest could not reach its account service. Try again.';
 
+function ResearchAllowance({ label, used, limit }: { label: string; used: number; limit: number }) {
+  const remaining = Math.max(0, Math.min(limit, limit - used));
+  const percent = limit > 0 ? (remaining / limit) * 100 : 0;
+  return (
+    <li class="ed-allowance-metric">
+      <span class="ed-allowance-label">{label}</span>
+      <strong class="ed-allowance-ring" style={{ '--remaining': `${percent}%` }}>{remaining}</strong>
+      <span class="ed-allowance-total">of {limit} left</span>
+    </li>
+  );
+}
+
 export function Account({ onFinish, onReviewerEnabled, onBack }: {
   onFinish?: () => void;
   onReviewerEnabled?: () => void;
@@ -117,6 +129,15 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
   }, [hasHostedResearch, user?.id, user?.emailVerified, usageRefresh]);
 
   const refresh = () => runAccountAction(() => send({ type: 'accountStatus' }));
+  const researchDetails = !!__HOSTED_MCP_URL__ && (
+    <div class="ed-field ed-account-details">
+      <p class="ed-field-help">
+        {!user && 'Ask and Debate share a daily web research allowance. '}
+        Web research sends search queries and source URLs to EasyDigest and Exa.
+      </p>
+      <p class="ed-field-help">Saved chats and debates stay in this Chrome profile. While you’re signed in, EasyDigest stores daily feature-use and research counts for your account.</p>
+    </div>
+  );
 
   return (
     <section class="ed-settings ed-account" aria-labelledby="ed-account-title" aria-busy={busy}>
@@ -124,12 +145,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
       {account?.configured && !user && (
         <p class="ed-settings-sub">Sign in or create an account to use Ask and Debate. Digest works without an account.</p>
       )}
-      {!!__HOSTED_MCP_URL__ && (
-        <>
-          <p class="ed-field-help">Ask and Debate share a daily web research allowance. Web research sends search queries and source URLs to EasyDigest and Exa.</p>
-          <p class="ed-field-help">Saved chats and debates stay in this Chrome profile. While you’re signed in, EasyDigest stores daily feature-use and research counts for your account.</p>
-        </>
-      )}
+      {!user && researchDetails}
       {!account && busy && <p class="ed-field-help" role="status">Checking sign-in…</p>}
       {!account && !busy && <button class="ed-btn" onClick={refresh}>Try again</button>}
       {account && !account.configured && <p class="ed-field-help">Sign-in is unavailable in this build.</p>}
@@ -195,7 +211,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
 
       {user && (
         <>
-          <p class="ed-field-help">{user.email ? <>Signed in as <strong>{user.email}</strong>.</> : 'Signed in.'}</p>
+          <p class="ed-field-help ed-account-identity">{user.email ? <>Signed in as <strong>{user.email}</strong>.</> : 'Signed in.'}</p>
           {!user.emailVerified && <p class="ed-field-help">Verify your email address to confirm this account.</p>}
           <div class="ed-settings-actions">
             {!user.emailVerified && (
@@ -234,21 +250,33 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
       )}
 
       {hasHostedResearch && (
-        <div class="ed-field" aria-live="polite">
-          <strong>Web research allowance</strong>
-          {usage ? (
-            <>
+        <section class="ed-allowance" aria-labelledby="ed-allowance-title">
+          <h3 id="ed-allowance-title">Web research allowance</h3>
+          <p class="ed-field-help">Daily allowance shared by Ask and Debate.</p>
+          <div aria-live="polite">
+            {usage ? (
+              <>
+                <ul class="ed-allowance-metrics" role="list">
+                  <ResearchAllowance label="Searches" {...usage.searches} />
+                  <ResearchAllowance label="Source reads" {...usage.source_reads} />
+                </ul>
+                {!usage.available && <p class="ed-allowance-paused">Web research is currently paused for this account.</p>}
+              </>
+            ) : <p class="ed-field-help">{usageLoading ? 'Checking allowance…' : 'Couldn’t check your allowance.'}</p>}
+          </div>
+          <div class="ed-allowance-footer">
+            {usage && (
               <p class="ed-field-help">
-                {usage.searches.limit - usage.searches.used} of {usage.searches.limit} searches and{' '}
-                {usage.source_reads.limit - usage.source_reads.used} of {usage.source_reads.limit} source reads left for web research in Ask and Debate.
+                Resets <time dateTime={usage.resets_at}>{new Date(usage.resets_at).toLocaleString([], {
+                  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+                })}</time>.
               </p>
-              <p class="ed-field-help">Resets {new Date(usage.resets_at).toLocaleString([], { timeZoneName: 'short' })}.</p>
-              {!usage.available && <p class="ed-field-help">Web research is currently paused for this account.</p>}
-            </>
-          ) : <p class="ed-field-help">{usageLoading ? 'Checking allowance…' : 'Couldn’t check your allowance.'}</p>}
-          <button class="ed-btn" disabled={usageLoading} onClick={() => setUsageRefresh((n) => n + 1)}>Refresh allowance</button>
-        </div>
+            )}
+            <button class="ed-btn is-small" disabled={usageLoading} onClick={() => setUsageRefresh((n) => n + 1)}>Refresh allowance</button>
+          </div>
+        </section>
       )}
+      {user && researchDetails}
       {hasHostedResearch && <AnalyticsSettings key={user?.id} />}
       {account && busy && <p class="ed-field-help" role="status">Working…</p>}
       {notice && <p class="ed-saved" role="status">{notice}</p>}

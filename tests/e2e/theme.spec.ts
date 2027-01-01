@@ -53,24 +53,29 @@ test('Account and model settings matches the article theme in the side panel', a
     await settings.goto(new URL('options.html', sw.url()).href);
     const body = settings.locator('body');
     await expect(body).toHaveClass(/\bis-dark\b/);
+    await expect(body).not.toHaveClass(/\bis-side-panel\b/);
+    await expect(settings.locator('.ed-options-wordmark')).toBeVisible();
 
-    // Headless Chromium cannot render the browser side panel. Supply its context
-    // for this document while using real messaging with the article tab.
-    await sw.evaluate(async (url) => {
-      const [tab] = await chrome.tabs.query({ url });
+    // Headless Chromium cannot render the global side panel. Supply its context
+    // while using real active-tab lookup and messaging with the article.
+    await sw.evaluate(() => {
       const getContexts = chrome.runtime.getContexts.bind(chrome.runtime);
       chrome.runtime.getContexts = async (filter) => {
         if (!filter.contextTypes?.includes('SIDE_PANEL')) return getContexts(filter);
         return [{
-          contextId: 'test-side-panel', contextType: 'SIDE_PANEL',
-          documentId: filter.documentIds?.[0], tabId: tab.id!,
-          windowId: tab.windowId, frameId: 0, incognito: false,
+          contextId: 'test-side-panel', contextType: 'SIDE_PANEL' as const,
+          documentId: filter.documentIds?.[0], tabId: -1,
+          windowId: -1, frameId: 0, incognito: false,
         }];
       };
-    }, article.url());
+    });
+    await article.bringToFront();
     await settings.reload();
     await expect(settings.getByTestId('theme-auto')).toBeVisible();
+    await expect(body).toHaveClass(/\bis-side-panel\b/);
     await expect(body).not.toHaveClass(/\bis-dark\b/);
+    await expect(settings.locator('.ed-options-wordmark')).toBeHidden();
+    await expect(settings.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
     await settings.getByTestId('theme-dark').click();
     await expect(body).toHaveClass(/\bis-dark\b/);
     await settings.getByTestId('theme-auto').click();
