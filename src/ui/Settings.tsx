@@ -13,6 +13,19 @@ const LOST = 'EasyDigest was updated or reloaded. Refresh this page and try agai
 type KeyResponse = ResponseMap['modelKeyStatus'];
 type KeyStatus = Extract<KeyResponse, { ok: true }>['data'];
 
+export function PrivacyPolicyLink() {
+  return (
+    <a
+      class="ed-link-btn"
+      href="https://arjuntheprogrammer.github.io/easy_digest/privacy.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Privacy policy
+    </a>
+  );
+}
+
 export function Settings(props: {
   onDone?: () => void;
   onConfigured?: () => void;
@@ -134,6 +147,7 @@ export function Settings(props: {
   return (
     <div class="ed-settings ed-anim" data-testid="settings">
       <h2>{onboarding ? 'Set up your model' : 'Settings'}</h2>
+      {!extensionPage && <p class="ed-field"><PrivacyPolicyLink /></p>}
       {onboarding && (
         <p class="ed-settings-sub">
           Choose a model and save its API key. Digest works without an account. Sign in to EasyDigest to use Ask and Debate.

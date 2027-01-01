@@ -5,7 +5,7 @@ import { useState } from 'preact/hooks';
 import css from '../ui/styles.css';
 import { Account } from '../ui/Account';
 import { Mark } from '../ui/icons';
-import { Settings } from '../ui/Settings';
+import { PrivacyPolicyLink, Settings } from '../ui/Settings';
 import { send } from '../shared/messages';
 import type { ThemeChoice } from '../shared/types';
 
@@ -24,7 +24,7 @@ style.textContent =
   body { background: var(--bg); }
   body { min-height: 100vh; }
   .ed-options { max-width: 640px; margin: 0 auto; padding: 48px 28px; }
-  .ed-options .ed-brand { margin-bottom: 28px; font-size: 15px; }
+  .ed-options .ed-brand { display: flex; margin: 0 0 28px; font-size: 15px; }
   .ed-account { margin-bottom: 36px; }
   .ed-account .ed-settings-actions { flex-wrap: wrap; }
   .ed-key-actions { flex-wrap: wrap; margin-top: 10px; padding-top: 0; border-top: 0; }
@@ -65,6 +65,8 @@ function Options() {
     <div class="ed-options">
       <div class="ed-brand">
         <Mark /> EasyDigest
+        <span class="ed-spacer" />
+        <PrivacyPolicyLink />
       </div>
       {stage !== 'model' && <Account onFinish={stage === 'research' ? finishWelcome : undefined} />}
       {stage === 'model' && <Settings key="setup" onConfigured={finishModelSetup} />}

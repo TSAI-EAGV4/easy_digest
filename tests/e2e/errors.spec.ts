@@ -43,11 +43,16 @@ test('short pages ask before digesting; restricted pages get a badge', async () 
   await context.close();
 });
 
+const PRIVACY_POLICY_URL = 'https://arjuntheprogrammer.github.io/easy_digest/privacy.html';
+
 test('settings: the two models, effort and save', async () => {
   const { context, sw } = await launch();
   const page = await context.newPage();
   const extId = new URL(sw.url()).host;
-  await page.goto(`chrome-extension://${extId}/options.html`);
+  const optionsUrl = `chrome-extension://${extId}/options.html`;
+  await page.goto(optionsUrl);
+  const privacyLink = page.getByRole('link', { name: 'Privacy policy', exact: true });
+  await expect(privacyLink).toHaveAttribute('href', PRIVACY_POLICY_URL);
   const select = page.getByTestId('model-select');
   await expect(select).toHaveValue('gpt-6-luna');
   const values = await select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
@@ -68,6 +73,19 @@ test('settings: the two models, effort and save', async () => {
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
   expect(saved2).toMatchObject({ effort: 'medium', model: 'gpt-6-luna' });
+
+  await page.goto(`${optionsUrl}?welcome=1`);
+  await expect(page.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
+  await expect(privacyLink).toHaveAttribute('href', PRIVACY_POLICY_URL);
+  await context.route(PRIVACY_POLICY_URL, (route) => route.fulfill({ body: 'EasyDigest Privacy Policy' }));
+  const [policyTab] = await Promise.all([context.waitForEvent('page'), privacyLink.click()]);
+  await expect(policyTab).toHaveURL(PRIVACY_POLICY_URL);
+  await expect(page).toHaveURL(`${optionsUrl}?welcome=1`);
+  await policyTab.close();
+
+  await page.goto(`${optionsUrl}?welcome=research`);
+  await expect(page.getByRole('heading', { name: 'EasyDigest account' })).toBeVisible();
+  await expect(privacyLink).toHaveAttribute('href', PRIVACY_POLICY_URL);
   await context.close();
 });
 
@@ -78,6 +96,7 @@ test('settings: opens account and model settings beside the current page', async
     await page.goto(`${FIXTURES}/short.html`);
     await toggle(sw, page);
     await page.getByTestId('settings-btn').click();
+    await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', PRIVACY_POLICY_URL);
 
     const { tabId, tabCount, panelPath } = await sw.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
