@@ -179,10 +179,10 @@ def dev_verifier(token: str) -> StaticTokenVerifier:
     return StaticTokenVerifier({token: {"client_id": "easydigest-dev", "scopes": []}})
 
 
-def hosted_api_keys() -> tuple[str, str, str]:
+def hosted_api_keys() -> tuple[str, str, str, str]:
     raw = os.environ.get("EASYDIGEST_SECRETS")
     if raw is None and not os.environ.get("K_SERVICE"):
-        return os.environ.get("EXA_API_KEY", ""), os.environ.get("EASYDIGEST_GA_API_SECRET", ""), ""
+        return os.environ.get("EXA_API_KEY", ""), os.environ.get("EASYDIGEST_GA_API_SECRET", ""), "", ""
 
     names = ("EXA_API_KEY", "EASYDIGEST_GA_API_SECRET")
     try:
@@ -191,14 +191,20 @@ def hosted_api_keys() -> tuple[str, str, str]:
         raise RuntimeError("EASYDIGEST_SECRETS must contain a JSON object.") from None
     if not isinstance(data, dict) or not all(isinstance(data.get(name), str) and data[name].strip() for name in names):
         raise RuntimeError("EASYDIGEST_SECRETS must contain nonempty EXA_API_KEY and EASYDIGEST_GA_API_SECRET values.")
-    review_key = data.get("OPENAI_API_KEY")
-    return data[names[0]].strip(), data[names[1]].strip(), review_key.strip() if isinstance(review_key, str) else ""
+    reviewer_key, google_secret = (data.get(name) for name in ("OPENAI_API_KEY", "GOOGLE_OAUTH_CLIENT_SECRET"))
+    return (
+        data[names[0]].strip(),
+        data[names[1]].strip(),
+        reviewer_key.strip() if isinstance(reviewer_key, str) else "",
+        google_secret.strip() if isinstance(google_secret, str) else "",
+    )
 
 
 def run_hosted() -> None:
     from firebase_admin import firestore
 
     from analytics import MeasurementProtocol
+    from google_oauth import add_google_exchange_route
     from hosted_auth import FirebaseTokenVerifier, initialize
     from hosted_data import FirestoreServices
     from reviewer_model import add_reviewer_model_route
@@ -206,7 +212,7 @@ def run_hosted() -> None:
     project_id = os.environ.get("EASYDIGEST_FIREBASE_PROJECT", "").strip()
     if not project_id:
         sys.exit("Set EASYDIGEST_FIREBASE_PROJECT before starting EasyDigest on Cloud Run.")
-    exa_api_key, analytics_api_secret, reviewer_model_key = hosted_api_keys()
+    exa_api_key, analytics_api_secret, reviewer_model_key, google_client_secret = hosted_api_keys()
     os.environ["EXA_API_KEY"] = exa_api_key
     options = http_options(hosted=True)
     app = initialize(project_id)
@@ -221,6 +227,12 @@ def run_hosted() -> None:
         services,
         uid=os.environ.get("EASYDIGEST_REVIEWER_UID", "").strip(),
         api_key=reviewer_model_key,
+        allowed_origins=options["allowed_origins"],
+    )
+    add_google_exchange_route(
+        server,
+        client_id=os.environ.get("EASYDIGEST_GOOGLE_WEB_CLIENT_ID", "").strip(),
+        client_secret=google_client_secret,
         allowed_origins=options["allowed_origins"],
     )
     port = int(os.environ.get("PORT", "8080"))

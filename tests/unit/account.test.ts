@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { handleAccount } from '../../src/background/account';
 
 const firebase = vi.hoisted(() => {
@@ -16,7 +17,7 @@ vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
 vi.mock('firebase/auth/web-extension', () => ({
   initializeAuth: () => firebase.auth,
   indexedDBLocalPersistence: {},
-  GoogleAuthProvider: { credential: (_idToken: null, accessToken: string) => ({ accessToken }) },
+  GoogleAuthProvider: { credential: (idToken: string | null, accessToken?: string) => idToken ? { idToken } : { accessToken } },
   signInWithCredential: firebase.signIn,
   signInWithEmailAndPassword: firebase.signInWithEmail,
 }));
@@ -30,6 +31,10 @@ const signedIn = {
   },
 };
 
+const callbackUrl = 'https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/google';
+const hostedMcpUrl = 'https://easydigest.example.test/mcp';
+const googleClientId = 'test-web-client.apps.googleusercontent.com';
+
 function mockChrome() {
   let activeTabId = 17;
   const query = vi.fn(async () => [{ id: activeTabId, windowId: 3 }]);
@@ -40,13 +45,20 @@ function mockChrome() {
   });
   const updateTab = vi.fn(async (id: number) => ({ id, windowId: 5 }));
   const updateWindow = vi.fn(async () => {});
+  const launchWebAuthFlow = vi.fn(async ({ url }: { url: string }): Promise<string | undefined> => {
+    activeTabId = 28;
+    const callback = new URL(callbackUrl);
+    callback.searchParams.set('state', new URL(url).searchParams.get('state')!);
+    callback.searchParams.set('code', 'google-code');
+    return callback.href;
+  });
 
   vi.stubGlobal('chrome', {
-    identity: { getAuthToken },
+    identity: { getAuthToken, getRedirectURL: () => callbackUrl, launchWebAuthFlow },
     tabs: { query, update: updateTab },
     windows: { update: updateWindow },
   });
-  return { query, getAuthToken, updateTab, updateWindow };
+  return { query, getAuthToken, updateTab, updateWindow, launchWebAuthFlow };
 }
 
 beforeEach(() => {
@@ -107,5 +119,54 @@ describe('returning to the article after Google sign-in', () => {
     expect(getAuthToken).not.toHaveBeenCalled();
     expect(updateTab).not.toHaveBeenCalled();
     expect(updateWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('choosing a Google account in Store builds', () => {
+  beforeEach(() => {
+    vi.stubGlobal('__GOOGLE_WEB_CLIENT_ID__', googleClientId);
+    vi.stubGlobal('__HOSTED_MCP_URL__', hostedMcpUrl);
+  });
+
+  it('requests an account choice, exchanges the code, and signs in to Firebase', async () => {
+    const { getAuthToken, launchWebAuthFlow, updateTab } = mockChrome();
+    const exchange = vi.fn(async (_url: URL, _request: RequestInit) => Response.json({ idToken: 'google-id-token' }));
+    vi.stubGlobal('fetch', exchange);
+
+    await expect(handleAccount({ type: 'accountGoogle' })).resolves.toEqual(signedIn);
+
+    expect(getAuthToken).not.toHaveBeenCalled();
+    const [flow] = launchWebAuthFlow.mock.calls[0];
+    expect(flow).toMatchObject({ interactive: true });
+    const url = new URL(flow.url);
+    expect(url.origin).toBe('https://accounts.google.com');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      client_id: googleClientId, prompt: 'select_account', redirect_uri: callbackUrl,
+      response_type: 'code', code_challenge_method: 'S256', scope: 'openid email profile',
+    });
+    const [exchangeUrl, request] = exchange.mock.calls[0];
+    expect(exchangeUrl.href).toBe('https://easydigest.example.test/auth/google/exchange');
+    expect(request).toMatchObject({ method: 'POST', redirect: 'error', credentials: 'omit' });
+    const body = JSON.parse(String(request.body));
+    expect(body.code).toBe('google-code');
+    expect(url.searchParams.get('code_challenge')).toBe(createHash('sha256').update(body.codeVerifier).digest('base64url'));
+    expect(firebase.signIn).toHaveBeenCalledWith(firebase.auth, { idToken: 'google-id-token' });
+    expect(updateTab).toHaveBeenCalledWith(17, { active: true });
+  });
+
+  it.each([
+    undefined,
+    callbackUrl + '?state=wrong-state&code=google-code',
+    'https://unexpected.example.test/google?code=google-code',
+  ])('stays signed out when the chooser is cancelled or the callback is invalid (%s)', async (result) => {
+    const { launchWebAuthFlow, getAuthToken } = mockChrome();
+    launchWebAuthFlow.mockResolvedValueOnce(result);
+    const exchange = vi.fn();
+    vi.stubGlobal('fetch', exchange);
+
+    await expect(handleAccount({ type: 'accountGoogle' })).resolves.toMatchObject({ ok: false });
+    expect(exchange).not.toHaveBeenCalled();
+    expect(firebase.signIn).not.toHaveBeenCalled();
+    expect(getAuthToken).not.toHaveBeenCalled();
   });
 });

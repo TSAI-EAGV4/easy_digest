@@ -15,6 +15,7 @@ import {
 } from 'firebase/auth/web-extension';
 import type { AccountRequest, AccountStatus } from '../shared/account';
 import type { AppError, Result } from '../shared/types';
+import { chooseGoogleAccount, hostedGoogleClientId } from './googleSignIn';
 
 let accountAuth: Auth | undefined;
 
@@ -32,8 +33,12 @@ function getAccountAuth() {
 }
 
 function googleAvailable() {
+  if (typeof chrome === 'undefined') return false;
+  if (hostedGoogleClientId()) {
+    return typeof chrome.identity?.launchWebAuthFlow === 'function' && typeof chrome.identity?.getRedirectURL === 'function';
+  }
   return typeof __GOOGLE_SIGN_IN_ENABLED__ !== 'undefined' && __GOOGLE_SIGN_IN_ENABLED__
-    && typeof chrome !== 'undefined' && typeof chrome.identity?.getAuthToken === 'function';
+    && typeof chrome.identity?.getAuthToken === 'function';
 }
 
 /** Undefined means this is an unconfigured local build. Null means signed out. */
@@ -130,13 +135,20 @@ export async function handleAccount(request: AccountRequest, sourceTabId?: numbe
         if (!googleAvailable()) return fail('Google sign-in is unavailable in this build.');
         // A side panel has no sender tab. Capture its article before Chrome can open sign-in UI.
         const tabId = sourceTabId ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []))[0]?.id;
-        const result = await chrome.identity.getAuthToken({ interactive: true }).catch(() => undefined);
-        if (!result?.token) return fail('Google sign-in did not finish. Check that you’re signed into Chrome and try again.');
-        try {
-          await signInWithCredential(auth, GoogleAuthProvider.credential(null, result.token));
-        } catch (error) {
-          await chrome.identity.removeCachedAuthToken({ token: result.token }).catch(() => {});
-          throw error;
+        const clientId = hostedGoogleClientId();
+        if (clientId) {
+          const result = await chooseGoogleAccount(clientId, __HOSTED_MCP_URL__);
+          if (!result.ok) return result;
+          await signInWithCredential(auth, GoogleAuthProvider.credential(result.data));
+        } else {
+          const result = await chrome.identity.getAuthToken({ interactive: true }).catch(() => undefined);
+          if (!result?.token) return fail('Google sign-in did not finish. Check that you’re signed into Chrome and try again.');
+          try {
+            await signInWithCredential(auth, GoogleAuthProvider.credential(null, result.token));
+          } catch (error) {
+            await chrome.identity.removeCachedAuthToken({ token: result.token }).catch(() => {});
+            throw error;
+          }
         }
         if (tabId != null) {
           const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => undefined);
@@ -170,7 +182,7 @@ export async function handleAccount(request: AccountRequest, sourceTabId?: numbe
       }
       case 'accountSignOut':
         await signOut(auth);
-        if (typeof chrome.identity?.clearAllCachedAuthTokens === 'function') {
+        if (!hostedGoogleClientId() && typeof chrome.identity?.clearAllCachedAuthTokens === 'function') {
           await chrome.identity.clearAllCachedAuthTokens().catch(() => {});
         }
         break;

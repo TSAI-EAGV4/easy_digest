@@ -56,7 +56,7 @@ function requireStoreValue(name) {
 function storeSettings() {
   const itemId = requireStoreValue('EASYDIGEST_STORE_EXTENSION_ID');
   const publicKey = requireStoreValue('EASYDIGEST_STORE_EXTENSION_PUBLIC_KEY');
-  const googleClientId = requireStoreValue('EASYDIGEST_STORE_GOOGLE_CLIENT_ID');
+  const googleWebClientId = requireStoreValue('EASYDIGEST_GOOGLE_WEB_CLIENT_ID');
   const backendUrl = requireStoreValue('EASYDIGEST_HOSTED_MCP_URL');
   const der = Buffer.from(publicKey, 'base64');
   try {
@@ -68,8 +68,8 @@ function storeSettings() {
   const digest = createHash('sha256').update(der).digest('hex').slice(0, 32);
   const computedId = Array.from(digest, (digit) => String.fromCharCode(97 + parseInt(digit, 16))).join('');
   if (itemId !== computedId) throw new Error('The Store public key does not match EASYDIGEST_STORE_EXTENSION_ID.');
-  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(googleClientId)) {
-    throw new Error('EASYDIGEST_STORE_GOOGLE_CLIENT_ID must be the OAuth client ID for the Store extension.');
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(googleWebClientId)) {
+    throw new Error('EASYDIGEST_GOOGLE_WEB_CLIENT_ID must be the Google OAuth web application client ID.');
   }
 
   const url = URL.canParse(backendUrl) ? new URL(backendUrl) : null;
@@ -78,7 +78,7 @@ function storeSettings() {
     || /\.(localhost|local|internal|test)$/.test(url.hostname)) {
     throw new Error('EASYDIGEST_HOSTED_MCP_URL must be the public HTTPS Cloud Run /mcp endpoint.');
   }
-  return { publicKey, googleClientId, url };
+  return { publicKey, googleWebClientId, url };
 }
 
 function readFirebaseConfig(raw) {
@@ -106,7 +106,8 @@ const firebaseEmulator = isTest ? (process.env.EASYDIGEST_AUTH_EMULATOR_URL ?? '
 const firebaseConfig = firebaseEmulator
   ? { apiKey: 'demo-api-key', projectId: 'demo-easy-digest', appId: '1:1234:web:5678', authDomain: 'demo-easy-digest.firebaseapp.com' }
   : !isTest ? readFirebaseConfig(isStore ? requireStoreValue('EASYDIGEST_FIREBASE_CONFIG') : configValue('EASYDIGEST_FIREBASE_CONFIG')) : null;
-const googleClientId = store?.googleClientId ?? (!isTest && firebaseConfig ? configValue('EASYDIGEST_GOOGLE_CLIENT_ID') : '');
+const googleClientId = !isStore && !isTest && firebaseConfig ? configValue('EASYDIGEST_GOOGLE_CLIENT_ID') : '';
+const googleWebClientId = store?.googleWebClientId ?? '';
 const requireOwnModelKeys = !!firebaseConfig;
 const noBundledSecrets = isStore || !!firebaseEmulator;
 // Playwright can override the development model in the shell.
@@ -149,6 +150,7 @@ const common = {
     __DEFAULT_MODEL__: JSON.stringify(model),
     __FIREBASE_WEB_CONFIG__: JSON.stringify(firebaseConfig),
     __GOOGLE_SIGN_IN_ENABLED__: JSON.stringify(!!googleClientId),
+    __GOOGLE_WEB_CLIENT_ID__: JSON.stringify(googleWebClientId),
     __FIREBASE_AUTH_EMULATOR__: JSON.stringify(firebaseEmulator),
     __HOSTED_MCP_URL__: JSON.stringify(store?.url.href ?? ''),
   },
@@ -187,8 +189,8 @@ async function copyStatic() {
   if (firebaseConfig) {
     manifest.host_permissions.push('https://identitytoolkit.googleapis.com/*', 'https://securetoken.googleapis.com/*');
   }
+  if (googleClientId || googleWebClientId) manifest.permissions.push('identity');
   if (googleClientId) {
-    manifest.permissions.push('identity');
     manifest.oauth2 = {
       client_id: googleClientId,
       scopes: ['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile'],

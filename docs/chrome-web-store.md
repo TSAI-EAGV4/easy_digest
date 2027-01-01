@@ -5,7 +5,7 @@ EasyDigest helps readers understand a page they choose by summarizing it, answer
 ## Set up the Store item
 
 1. Enable two-step verification on the publisher account. Create and upload an initial Store draft for a new item. Chrome assigns the item ID during this upload. [Publishing steps](https://developer.chrome.com/docs/webstore/publish), [package requirements](https://developer.chrome.com/docs/webstore/prepare)
-2. From the draft's **Package** tab, copy the **Item ID** and the contents of **View public key** as a single line without PEM markers. Create a Google OAuth client of type **Chrome Extension** for that item ID. Add `chrome-extension://<item-id>` to Firebase Authentication's authorized domains. Configure the OAuth audience and branding for external users. [Chrome OAuth setup](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth), [Firebase extension setup](https://firebase.google.com/docs/auth/web/chrome-extension)
+2. From the draft's **Package** tab, copy the **Item ID** and the contents of **View public key** as a single line without PEM markers. In the same Google Cloud project as Firebase Authentication, use the Google OAuth **Web application** client configured for Firebase's Google provider. Add `https://<item-id>.chromiumapp.org/google` to its authorized redirect URIs. Keep the existing Firebase redirect URI. Add `chrome-extension://<item-id>` to Firebase Authentication's authorized domains. Configure the OAuth audience and branding for external users. [Chrome identity redirects](https://developer.chrome.com/docs/extensions/reference/api/identity#getRedirectURL), [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server), [Firebase extension setup](https://firebase.google.com/docs/auth/web/chrome-extension)
 3. Verify the deployed Cloud Run HTTPS MCP endpoint, Google and email sign-in, isolated browser-local libraries, daily feature counters and research limits. Use the same Firebase project for the app configuration and server authentication.
 4. Set the following public build configuration in `.env`, then run `npm run build:store`. The build uses the system `zip` utility and produces `easydigest-chrome-web-store.zip` with `manifest.json` at the archive root.
 
@@ -13,13 +13,17 @@ EasyDigest helps readers understand a page they choose by summarizing it, answer
    | --- | --- |
    | `EASYDIGEST_STORE_EXTENSION_ID` | The dashboard item ID |
    | `EASYDIGEST_STORE_EXTENSION_PUBLIC_KEY` | The item's single-line public key |
-   | `EASYDIGEST_STORE_GOOGLE_CLIENT_ID` | The OAuth client ID registered for the Store extension |
+   | `EASYDIGEST_GOOGLE_WEB_CLIENT_ID` | The public OAuth Web client ID configured for the Google account picker |
    | `EASYDIGEST_FIREBASE_CONFIG` | The public Firebase Web app configuration JSON |
    | `EASYDIGEST_HOSTED_MCP_URL` | The production Cloud Run URL with the `/mcp` path |
 
 5. Unpack the Store ZIP and load it in a clean Chrome profile. Check its ID against the dashboard and test the flows below. Use this ZIP for the Store draft update. Increase the manifest version for later uploads. [Manifest key and extension ID](https://developer.chrome.com/docs/extensions/reference/manifest/key), [review process](https://developer.chrome.com/docs/webstore/review-process)
 
 The development and test builds can contain API keys or local server tokens. Only the Store build is for the Chrome Web Store.
+
+Set the same `EASYDIGEST_GOOGLE_WEB_CLIENT_ID` on Cloud Run. Add `GOOGLE_OAUTH_CLIENT_SECRET` to a numbered version of the existing `easy-digest-secret` JSON and preserve its other fields. Pin Cloud Run to that version. The server uses the exact allowed extension origin to choose the redirect URI. It exchanges the one-time code with Google and returns a Google ID token for Firebase Authentication. The Web client secret stays on the server.
+
+From a clean Chrome profile, open **Sign in with Google** and confirm it offers **Use another account**. Choose a different Google account, verify the email in Settings, and check that the article tab regains focus. Also cancel the chooser once and verify that the extension stays signed out.
 
 ### Initial draft package
 
@@ -82,7 +86,7 @@ Set `EASYDIGEST_REVIEWER_UID` on Cloud Run to the Firebase UID of the dedicated 
 | `identity` | Start Google sign-in when requested by the user. |
 | OpenAI and Anthropic hosts | Send model requests and test the API key the user provided. |
 | Firebase Identity Toolkit and Secure Token hosts | Sign in, verify email, reset passwords and refresh the Firebase session. |
-| Cloud Run host | Request web research, enforce usage limits, and report signed-in feature counts. |
+| Cloud Run host | Complete Google sign-in, request web research, enforce usage limits, and report signed-in feature counts. |
 | `file:///*` | Open the PDF the user invokes after separately enabling Chrome's Allow access to file URLs setting. [Chrome file access](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions#allow-access) |
 
 `debate.html` is web accessible because the extension embeds its renderer on the user's selected site. The renderer uses the extension origin, demands a short-lived grant from the extension and receives data directly from the service worker.
