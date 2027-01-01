@@ -65,7 +65,7 @@ export function AnalyticsSettings() {
         When enabled, Google Analytics receives feature events and a resettable identifier while you’re signed in. EasyDigest keeps separate daily feature and research counts for your account.
         {awaitingConsent && ' Sharing starts when you choose Start sharing.'}
       </p>
-      {awaitingConsent && <button class="ed-btn" disabled={busy} onClick={() => void update(true)}>Start sharing</button>}
+      {awaitingConsent && <button class="ed-btn is-primary" disabled={busy} onClick={() => void update(true)}>Start sharing</button>}
       {busy && <p class="ed-field-help" role="status">{status ? 'Saving Analytics preference…' : 'Checking Analytics availability…'}</p>}
       {status && !status.available && <p class="ed-field-help" role="status">Google Analytics is currently unavailable.</p>}
       {error && <p class="ed-field-help" role="alert">{error}</p>}

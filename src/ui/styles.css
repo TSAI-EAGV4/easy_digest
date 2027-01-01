@@ -983,6 +983,19 @@
 .ed-advanced-fields {
   padding: 4px 12px 0;
 }
+.ed-analytics-prompt {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.ed-analytics-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
 .ed-account-identity {
   overflow-wrap: anywhere;
 }

@@ -32,7 +32,7 @@ export function Settings(props: {
   embedded?: { saveLabel: string; requireKey?: boolean };
   /** Called when the theme choice changes, before saving, for a live preview. */
   onThemePreview?: (t: ThemeChoice) => void;
-  onSaved?: (s: SettingsT) => void;
+  onSaved?: (s: SettingsT, savedKey: boolean) => void | Promise<void>;
 }) {
   const [settings, setSettings] = useState<SettingsT | null>(null);
   const [environmentModel, setEnvironmentModel] = useState<string | null>(null);
@@ -109,7 +109,7 @@ export function Settings(props: {
     const result = await send({ type: 'saveSettings', settings: next });
     if (result.ok !== true) throw new Error('Settings could not be saved');
     setStatus(forKey ? `${provider} API key saved.` : 'Saved');
-    props.onSaved?.(next);
+    await props.onSaved?.(next, !!typedKey);
     props.onConfigured?.();
   }, forKey || keySetup);
 

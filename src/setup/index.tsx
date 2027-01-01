@@ -3,6 +3,7 @@ import { send } from '../shared/messages';
 import { SETUP_CHANNEL, type SetupFrameInit } from '../shared/setup';
 import { resolveTheme, type PageTheme, type ThemeChoice } from '../shared/types';
 import { Account } from '../ui/Account';
+import { useAnalyticsConsent } from '../ui/AnalyticsConsent';
 import { PrivacyPolicyLink, Settings } from '../ui/Settings';
 import css from '../ui/styles.css';
 
@@ -32,26 +33,27 @@ function Setup({ mode, returnTo, pageTheme }: SetupFrameInit) {
   const label = LABELS[returnTo];
   const done = () => notifyParent('done');
   const model = mode === 'model';
+  const analytics = useAnalyticsConsent();
   return (
     <div class="ed-setup">
       <div class="ed-setup-tools">
         <PrivacyPolicyLink />
       </div>
-      {mode === 'sign-in' ? (
-        <Account signInFor={label} onSignedIn={done} />
+      {analytics.prompt ?? (mode === 'sign-in' ? (
+        <Account signInFor={label} onSignedIn={() => void analytics.offer(done, true)} />
       ) : (
         <>
-          {!model && <Account />}
+          {!model && <Account onSignedIn={() => void analytics.offer(() => {}, true)} />}
           <Settings
             embedded={{ requireKey: model, saveLabel: `Save and return to ${label}` }}
             onThemePreview={(choice) => {
               setTheme(choice, pageTheme);
               notifyParent('theme', choice);
             }}
-            onSaved={done}
+            onSaved={(_, savedKey) => savedKey ? analytics.offer(done) : done()}
           />
         </>
-      )}
+      ))}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import css from '../ui/styles.css';
 import { Account } from '../ui/Account';
+import { useAnalyticsConsent } from '../ui/AnalyticsConsent';
 import { Mark } from '../ui/icons';
 import { PrivacyPolicyLink, Settings } from '../ui/Settings';
 import { send, type ContentMessage } from '../shared/messages';
@@ -81,6 +82,7 @@ document.head.appendChild(style);
 document.body.classList.add('ed');
 
 function Options() {
+  const analytics = useAnalyticsConsent();
   const [stage, setStage] = useState<'model' | 'sign-in' | 'research' | 'settings'>(() => {
     const welcome = new URLSearchParams(location.search).get('welcome');
     if (welcome === 'research' || welcome === 'sign-in') return welcome;
@@ -102,28 +104,35 @@ function Options() {
         <span class="ed-options-wordmark"><Mark /> EasyDigest</span>
         <PrivacyPolicyLink />
       </div>
-      {stage !== 'model' && (
-        <Account
-          onFinish={stage === 'research' ? finishWelcome : undefined}
-          onReviewerEnabled={stage !== 'settings' ? finishWelcome : undefined}
-          onBack={stage === 'sign-in' ? () => showStage('model') : undefined}
-        />
-      )}
-      {(stage === 'model' || stage === 'sign-in') && (
-        <div hidden={stage === 'sign-in'}>
-          <Settings
-            key="setup"
-            onConfigured={() => showStage(__FIREBASE_WEB_CONFIG__ ? 'research' : 'settings')}
-            onSignIn={__HOSTED_MCP_URL__ ? () => showStage('sign-in') : undefined}
+      {analytics.prompt ?? <>
+        {stage !== 'model' && (
+          <Account
+            onSignedIn={() => void analytics.offer(() => {}, true)}
+            onFinish={stage === 'research' ? finishWelcome : undefined}
+            onReviewerEnabled={stage !== 'settings' ? finishWelcome : undefined}
+            onBack={stage === 'sign-in' ? () => showStage('model') : undefined}
           />
-        </div>
-      )}
-      {stage === 'settings' && (
-        <Settings key="settings" onThemePreview={applyTheme} onSaved={(s) => {
-          applyTheme(s.theme);
-          if (isSidePanel) void sendToActivePage({ type: 'modelSettingsSaved' }).catch(() => {});
-        }} />
-      )}
+        )}
+        {(stage === 'model' || stage === 'sign-in') && (
+          <div hidden={stage === 'sign-in'}>
+            <Settings
+              key="setup"
+              onSaved={(_, savedKey) => savedKey ? analytics.offer(() => {}) : undefined}
+              onConfigured={() => showStage(__FIREBASE_WEB_CONFIG__ ? 'research' : 'settings')}
+              onSignIn={__HOSTED_MCP_URL__ ? () => showStage('sign-in') : undefined}
+            />
+          </div>
+        )}
+        {stage === 'settings' && (
+          <Settings key="settings" onThemePreview={applyTheme} onSaved={(s, savedKey) => {
+            applyTheme(s.theme);
+            const notifyReader = () => {
+              if (isSidePanel) void sendToActivePage({ type: 'modelSettingsSaved' }).catch(() => {});
+            };
+            return savedKey ? analytics.offer(notifyReader) : notifyReader();
+          }} />
+        )}
+      </>}
     </div>
   );
 }

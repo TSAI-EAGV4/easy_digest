@@ -60,7 +60,7 @@ Configure these only on Cloud Run:
 | `EASYDIGEST_SECRETS` | The `easy-digest-secret` JSON value mounted as an environment variable. Pin a numbered version. |
 | `EASYDIGEST_GA_MEASUREMENT_ID` | The linked web stream’s public measurement ID, set separately as a regular environment variable. |
 
-Validate the six allowlisted events through Google’s validation endpoint before forwarding any production data. These events support feature counts in the Events report. The extension does not supply page-view, session attribution, or engagement-time data. Check that the default selection awaits **Start sharing** before sending events. Check that consenting sends the expected events and that switching it off stops new events without disabling EasyDigest or resetting Firestore research allowances. [Validate Measurement Protocol events](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events)
+Validate the six allowlisted events through Google’s validation endpoint before forwarding any production data. These events support feature counts in the Events report. The extension does not supply page-view, session attribution, or engagement-time data. After saving a key and signing in, check that an account without a preference can choose **Start sharing** or **Not now**. Check that consenting sends the expected events and that declining or switching it off stops new events without disabling EasyDigest or resetting Firestore research allowances. [Validate Measurement Protocol events](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events)
 
 ## Enable reviewer model access
 
