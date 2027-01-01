@@ -80,6 +80,25 @@ describe('callStructured: validate every reply, retry once with the errors', () 
     expect(report.errors).toHaveLength(2);
   });
 
+  it('counts the silent connection and its retry as separate model attempts', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn<(_url: string, init: RequestInit) => Promise<Response>>();
+      fetch.mockImplementationOnce((_url, init) => new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      })).mockResolvedValueOnce(sse(JSON.stringify(good)));
+      vi.stubGlobal('fetch', fetch);
+
+      const report = newReport();
+      const result = callStructured({ ...base, report });
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect((await result).ok).toBe(true);
+      expect(report).toMatchObject({ requests: 2, usage: { input: 100, cached: 40, output: 10 } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a valid first reply makes one request', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => sse(JSON.stringify(good))));
     const report = newReport();

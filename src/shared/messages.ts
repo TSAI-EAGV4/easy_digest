@@ -1,3 +1,4 @@
+import type { PerformancePreference, PerformanceRequest, PerformanceView } from './performance';
 // Typed messages between the content script / options page and the background worker.
 
 import type { Msg, Usage } from '../background/llm/types';
@@ -46,6 +47,8 @@ export interface AnalyticsPreference {
 
 export type Request =
   | AnalyticsRequest
+  | PerformanceRequest
+  | PerformanceView
   | AccountRequest
   | ModelKeyRequest
   | { type: 'reviewerAccess' }
@@ -114,6 +117,9 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   enableReviewerAccess: Result<ReviewerAccess>;
   analyticsStatus: Result<AnalyticsPreference>;
   setAnalytics: Result<AnalyticsPreference>;
+  performanceStatus: Result<PerformancePreference>;
+  setPerformance: Result<PerformancePreference>;
+  performanceView: { ok: true };
   levels: Result<DigestLevelOutput>;
   deepen: Result<DeepResult>;
   getSettings: SettingsView;

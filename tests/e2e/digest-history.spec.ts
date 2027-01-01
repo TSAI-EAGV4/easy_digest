@@ -8,6 +8,11 @@ test('reopens previous digests and revisits the same URL without a provider call
     const key = 'cache:00000001';
     const otherKey = 'cache:00000002';
     await sw.evaluate(async ({ key, otherKey, url }) => {
+      const performanceViews: Array<{ level: number; reused: boolean }> = [];
+      Object.assign(globalThis, { performanceViews });
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message.type === 'performanceView') performanceViews.push({ level: message.level, reused: message.reused });
+      });
       const digest = {
         title: 'Saved sourdough digest', takeaway: 'An older one-line summary.',
         three_bullets: ['Flour', 'Water', 'Time'], overview_short: 'An outline.',
@@ -59,6 +64,10 @@ test('reopens previous digests and revisits the same URL without a provider call
     await expect(fresh.getByTestId('saved-digest-body').getByTestId('overview')).toHaveText('A previously generated summary.');
     const options = fresh.getByTestId('saved-digest-body').getByRole('combobox').getByRole('option');
     await expect(options).toHaveText(['-2 · Three bullets', '-1 · Outline', '0 · Default', '+1 · Explained', '+2 · Detailed']);
+
+    await expect.poll(() => sw.evaluate(() => (globalThis as unknown as { performanceViews: unknown[] }).performanceViews)).toEqual(
+      [-1, -2, 0, 1, 2].map((level) => ({ level, reused: true })),
+    );
 
     await fresh.getByTestId('back-to-digest-history').click();
     const row = fresh.getByRole('listitem').filter({ hasText: 'Saved sourdough digest' });

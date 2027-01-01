@@ -21,9 +21,10 @@ from fastmcp.server.auth import AccessToken, TokenVerifier
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.middleware import Middleware
-from pydantic import Field, StrictBool, ValidationError
+from pydantic import UUID4, Field, StrictBool, ValidationError
 
 import web
+from performance import PerformanceRows
 
 log = logging.getLogger("easydigest")
 HERE = Path(__file__).parent
@@ -32,7 +33,10 @@ USAGE_KIND = Literal["panel_open", "digest", "ask", "debate"]
 READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 CHANGES = {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}
 WEB = {"readOnlyHint": True, "openWorldHint": True}
-TOOL_NAMES = {"web_search", "read_url", "research_usage", "record_usage", "analytics_status", "set_analytics"}
+TOOL_NAMES = {
+    "web_search", "read_url", "research_usage", "record_usage", "analytics_status", "set_analytics",
+    "performance_status", "set_performance", "record_performance",
+}
 
 
 class HostedServices(Protocol):
@@ -41,6 +45,9 @@ class HostedServices(Protocol):
     async def record_usage(self, uid: str, kind: USAGE_KIND, *, email: str | None = None) -> bool: ...
     async def analytics_status(self, uid: str) -> dict: ...
     async def set_analytics(self, uid: str, enabled: bool, *, email: str | None = None) -> dict: ...
+    async def performance_status(self, uid: str) -> dict: ...
+    async def set_performance(self, uid: str, enabled: bool) -> dict: ...
+    async def record_performance(self, uid: str, batch_id: str, rows: PerformanceRows) -> bool: ...
 
 
 class ResearchLog(Middleware):
@@ -137,6 +144,24 @@ def create_server(token_verifier: TokenVerifier, *, services: HostedServices | N
         """For EasyDigest: enable or disable Analytics for the signed-in account."""
         caller = require_caller()
         return await services.set_analytics(caller.client_id, enabled, email=caller.claims.get("email"))
+
+    @server.tool(annotations=READ_ONLY)
+    async def performance_status() -> dict:
+        """For EasyDigest: read the account's optional performance sharing preference."""
+        return await services.performance_status(require_caller().client_id)
+
+    @server.tool(annotations=CHANGES)
+    async def set_performance(enabled: StrictBool) -> dict:
+        """For EasyDigest: enable or disable performance sharing for this account."""
+        return await services.set_performance(require_caller().client_id, enabled)
+
+    @server.tool(annotations=CHANGES)
+    async def record_performance(batch_id: UUID4, rows: PerformanceRows) -> dict:
+        """For EasyDigest: add opted-in numeric performance counts to today's app totals."""
+        caller = require_caller()
+        if len({row.dimension for row in rows}) != len(rows):
+            raise ToolError("The performance batch must contain unique dimensions.")
+        return {"recorded": await services.record_performance(caller.client_id, str(batch_id), rows)}
 
     return server
 

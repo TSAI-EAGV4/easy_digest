@@ -199,7 +199,7 @@ def test_source_dns_rejects_non_public_addresses_in_both_modes(monkeypatch):
 
 
 def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatch, caplog):
-    quota, usage_calls = [], []
+    quota, usage_calls, performance_calls = [], [], []
 
     class Services:
         async def usage(self, uid, enabled):
@@ -218,6 +218,18 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
         async def set_analytics(self, uid, enabled, *, email):
             assert (uid, email) == ("alice", "alice@example.test")
             return {"enabled": enabled, "available": True}
+
+        async def performance_status(self, uid):
+            assert uid == "alice"
+            return {"enabled": False}
+
+        async def set_performance(self, uid, enabled):
+            assert uid == "alice"
+            return {"enabled": enabled}
+
+        async def record_performance(self, uid, batch_id, rows):
+            performance_calls.append((uid, batch_id, [row.model_dump() for row in rows]))
+            return True
 
     def verify(token, **_):
         if token not in ("alice", "bob", "unverified"):
@@ -249,7 +261,10 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
 
         listing = rpc(client, "alice", "tools/list", {})
         tools = {tool["name"] for tool in listing.json()["result"]["tools"]}
-        assert tools == {"web_search", "read_url", "research_usage", "record_usage", "analytics_status", "set_analytics"}
+        assert tools == {
+            "web_search", "read_url", "research_usage", "record_usage", "analytics_status", "set_analytics",
+            "performance_status", "set_performance", "record_performance",
+        }
         for tool in ("save_debate", "update_debate", "delete_debate", "get_debate", "list_debates", "show_debate", "preview_change"):
             rejected = post(client, "alice", tool, {"content": "private input marker"}).json()
             assert rejected.get("error") or rejected.get("result", {}).get("isError")
@@ -270,6 +285,30 @@ def test_hosted_tools_require_identity_and_exclude_all_debate_content(monkeypatc
         assert json.loads(result("alice", "set_analytics", {"enabled": True})["content"][0]["text"]) == {"enabled": True, "available": True}
         assert result("alice", "set_analytics", {"enabled": "true"})["isError"]
         assert result("alice", "set_analytics", {"enabled": True, "client_id": "107.42"})["isError"]
+        assert json.loads(result("alice", "performance_status")["content"][0]["text"]) == {"enabled": False}
+        assert json.loads(result("alice", "set_performance", {"enabled": True})["content"][0]["text"]) == {"enabled": True}
+        assert result("alice", "set_performance", {"enabled": "true"})["isError"]
+        row = {
+            "feature": "digest", "provider": "openai", "level": 0, "views": 1, "reuses": 0,
+            "model_requests": 1, "input_tokens": 100, "cached_input_tokens": 25,
+            "cache_write_tokens": 50, "output_tokens": 12,
+        }
+        batch = {"batch_id": "1b312e41-5b49-4fd8-a86e-7718b5fe1940", "rows": [row]}
+        assert post(client, "invalid", "record_performance", batch).status_code == 401
+        assert json.loads(result("alice", "record_performance", batch)["content"][0]["text"]) == {"recorded": True}
+        assert result("alice", "record_performance", {**batch, "rows": [row, row]})["isError"]
+        assert result("alice", "record_performance", {**batch, "rows": []})["isError"]
+        assert result("alice", "record_performance", {**batch, "batch_id": "invalid"})["isError"]
+        assert result("alice", "record_performance", {**batch, "uid": "bob"})["isError"]
+        for changes in (
+            {"page": "private input marker"}, {"feature": "digest_url"},
+            {"feature": "ask"}, {"level": True}, {"views": "1"},
+            {"model_requests": -1}, {"reuses": 2}, {"cached_input_tokens": 80},
+            {"output_tokens": 100_000_001},
+        ):
+            invalid_row = {**row, **changes}
+            assert result("alice", "record_performance", {**batch, "rows": [invalid_row]})["isError"]
+        assert performance_calls == [("alice", batch["batch_id"], [row])]
         assert not result("alice", "web_search", {"query": "remote work"})["isError"]
         assert not result("bob", "read_url", {"url": "https://example.org/study"})["isError"]
         assert quota == [("alice", "search", "alice@example.test"), ("bob", "read", "bob@example.test")]

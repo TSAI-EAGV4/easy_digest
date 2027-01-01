@@ -11,6 +11,7 @@ from google.cloud import firestore
 import hosted_data
 from analytics import MeasurementProtocol
 from hosted_data import FirestoreServices
+from performance import PerformanceRow
 from web import ResearchLimit
 
 BUDGET_DOC = ("easy_digest_research", "app_budget")
@@ -49,14 +50,20 @@ class Transaction:
     def set(self, ref, values, merge=False):
         assert not self.read_only
         record = dict(self.data.get(ref.path, {})) if merge else {}
+        self.data[ref.path] = self.apply_fields(record, values)
+
+    @staticmethod
+    def apply_fields(record, values):
         for key, value in values.items():
             if value is firestore.DELETE_FIELD:
                 record.pop(key, None)
             elif isinstance(value, firestore.Increment):
                 record[key] = record.get(key, 0) + value.value
+            elif isinstance(value, dict):
+                record[key] = Transaction.apply_fields(dict(record.get(key, {})), value)
             else:
                 record[key] = value
-        self.data[ref.path] = record
+        return record
 
 
 class Database:
@@ -202,6 +209,61 @@ def test_feature_counts_are_daily_isolated_and_concurrent(setup):
         assert db.data[(*days, "2027-01-31")]["ask_uses"] == 2
         assert db.data[(*days, "2027-02-01")]["ask_uses"] == 1
         assert db.data[(*days, "2027-02-01")]["searches"] == 1
+
+    asyncio.run(record())
+
+
+def test_opted_in_performance_batches_aggregate_and_deduplicate(setup, monkeypatch):
+    db, services, clock = setup
+    monkeypatch.setattr(hosted_data, "DAILY_PERFORMANCE_BATCH_MAX", 2)
+    digest = PerformanceRow(
+        feature="digest", provider="openai", level=-1, views=3, reuses=2, model_requests=1,
+        input_tokens=100, cached_input_tokens=20, cache_write_tokens=40, output_tokens=10,
+    )
+    ask = PerformanceRow(
+        feature="ask", provider="anthropic", level=None, views=1, reuses=0, model_requests=3,
+        input_tokens=300, cached_input_tokens=100, cache_write_tokens=50, output_tokens=25,
+    )
+    default_day = ("easy_digest_performance", "2027-01-31")
+    next_day = ("easy_digest_performance", "2027-02-01")
+    alice_receipts = ("easy_digest_users", "alice", "performance_batches", "recent")
+    alice = ("easy_digest_users", "alice")
+    db.data[alice] = {"email": "alice@example.test", "plan": "legacy"}
+
+    async def record():
+        assert await services.performance_status("alice") == {"enabled": False, "consentRequired": True}
+        assert not await services.record_performance("alice", "batch", [digest])
+        assert default_day not in db.data
+        assert alice_receipts not in db.data
+        assert await services.set_performance("alice", True) == {"enabled": True}
+        assert await services.performance_status("alice") == {"enabled": True, "consentRequired": False}
+        await services.set_performance("bob", True)
+        duplicate_requests = await asyncio.gather(
+            services.record_performance("alice", "batch", [digest, ask]),
+            services.record_performance("alice", "batch", [digest, ask]),
+            services.record_performance("bob", "another", [digest]),
+        )
+        assert duplicate_requests == [True, True, True]
+        assert await services.record_performance("alice", "second", [ask])
+        assert not await services.record_performance("alice", "over-cap", [ask])
+        assert await services.record_performance("alice", "batch", [digest])
+        assert db.data[default_day] == {"totals": {
+            digest.dimension: {name: getattr(digest, name) * 2 for name in hosted_data.COUNTERS},
+            ask.dimension: {name: getattr(ask, name) * 2 for name in hosted_data.COUNTERS},
+        }}
+        assert db.data[alice_receipts] == {"2027-01-31": ["batch", "second"]}
+        assert db.data[alice] == {
+            "email": "alice@example.test", "plan": "legacy", "performance_metrics_enabled": True,
+        }
+
+        clock[0] = datetime(2027, 2, 1, 0, tzinfo=timezone.utc)
+        assert await services.record_performance("alice", "batch", [digest])
+        assert next_day not in db.data
+        assert await services.record_performance("alice", "next-day", [digest])
+        assert db.data[next_day]["totals"][digest.dimension]["views"] == digest.views
+        assert await services.set_performance("alice", False) == {"enabled": False}
+        assert not await services.record_performance("alice", "after-revocation", [digest])
+        assert db.data[next_day]["totals"][digest.dimension]["views"] == digest.views
 
     asyncio.run(record())
 

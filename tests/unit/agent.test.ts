@@ -103,8 +103,11 @@ describe('agent loop (OpenAI)', () => {
     ];
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => (bodies.push(JSON.parse(init.body)), replies.shift()!())));
     const steps: any[] = [];
-    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx(), (s) => steps.push(s));
+    const onModelUsage = vi.fn();
+    const r = await runAgent({ kind: 'ask', question: 'q', selected: '', page, apiKey: 'k', model: 'gpt-test', history: [] }, ctx({ onModelUsage }), (s) => steps.push(s));
     expect(r.ok).toBe(true);
+    const usage = { input: 50, cached: 0, written: 0, output: 5 };
+    expect(onModelUsage.mock.calls).toEqual([[usage], [undefined], [usage], [usage]]);
     expect(bodies.map((b) => b.previous_response_id)).toEqual([undefined, 'r1', undefined, 'r2']);
     expect(bodies.map((b) => b.input.map((i: any) => i.role ?? i.type))).toEqual([
       ['developer', 'user'],

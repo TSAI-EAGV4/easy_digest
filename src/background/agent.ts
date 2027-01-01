@@ -170,6 +170,8 @@ export interface AgentContext extends ToolContext {
   useProviderThread?: boolean;
   /** Aborted when the user stops the question or leaves the page. */
   signal?: AbortSignal;
+  /** One notification per model request, with usage when the provider reports it. */
+  onModelUsage?: (usage: Usage | undefined) => void;
 }
 
 /** The question as the JSON object the model receives. */
@@ -275,7 +277,7 @@ export async function runAgent(input: AskInput, ctx: AgentContext, onStep: (s: A
     const callModel = async () => {
       const started = Date.now();
       const trace: Exchange = { endpoint: '', request: null, response: null };
-      const r = await sendTurn({ apiKey: input.apiKey, reviewer: input.reviewer, model: input.model, system: SYSTEM[input.kind], messages: [...projected.messages, modelQuestion, ...messages], tools, opt, keep, trace, cancel: ctx.signal }, timeoutMs);
+      const r = await sendTurn({ apiKey: input.apiKey, reviewer: input.reviewer, model: input.model, system: SYSTEM[input.kind], messages: [...projected.messages, modelQuestion, ...messages], tools, opt, keep, trace, cancel: ctx.signal }, timeoutMs, ctx.onModelUsage);
       const done = r.kind === 'done';
       onStep({
         type: 'model',

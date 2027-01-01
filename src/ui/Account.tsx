@@ -4,6 +4,7 @@ import { REVIEWER_LIMIT_MESSAGE } from '../shared/types';
 import { send, type ResearchUsage, type ResponseMap } from '../shared/messages';
 import type { Result } from '../shared/types';
 import { AnalyticsSettings } from './AnalyticsSettings';
+import { PerformanceSettings } from './PerformanceSettings';
 
 type AccountResponse = ResponseMap['accountStatus'];
 type ReviewerAccess = Extract<ResponseMap['reviewerAccess'], { ok: true }>['data'];
@@ -283,6 +284,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack, onSignedIn, signI
       )}
       {user && researchDetails}
       {hasHostedResearch && <AnalyticsSettings key={user?.id} />}
+      {hasHostedResearch && user && <PerformanceSettings key={user.id} />}
       {account && busy && <p class="ed-field-help" role="status">Working…</p>}
       {notice && <p class="ed-saved" role="status">{notice}</p>}
       {error && <p class="ed-field-help" role="alert">{error}</p>}

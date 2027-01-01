@@ -28,6 +28,12 @@ The Google Analytics switch is selected by default in EasyDigest Settings. Shari
 
 Analytics events exclude your Firebase account ID, email, page addresses, page content, prompts, answers, saved debates, and model keys. EasyDigest disables advertising data use and personalized advertising in these requests. The Google Analytics choice is separate from the daily usage counts that EasyDigest keeps in Firestore. [Google’s privacy policy](https://policies.google.com/privacy)
 
+## Optional performance metrics
+
+While signed in, you can choose **Share performance metrics with EasyDigest** in the sharing prompt or Settings. EasyDigest uses these counts to improve speed and reduce model costs. The extension sends counts of views, reuse of saved results, model requests, and total, cached, and output tokens to EasyDigest on Google Cloud Run. The counts are grouped by feature, model provider, and Digest zoom level. EasyDigest does not send these metrics to Google Analytics.
+
+Cloud Run checks your preference and stores app-wide daily totals in Firestore. The totals exclude account identifiers, article text, page addresses, prompts, answers, and model keys. Firestore stores your preference and a limited set of batch identifiers with your account to prevent duplicate uploads. You can turn sharing off in Settings at any time. Previously contributed counts remain in the aggregate totals.
+
 ## Web research and saved debates
 
 When you use hosted research, EasyDigest sends your research query or source URL to its service on Google Cloud Run. The service may share that query or URL with Exa to find sources or retrieve their text. An EasyDigest account identifier lets the service apply your usage limits. EasyDigest validates quotes locally using retrieved source text and automatically saves new debates in your Chrome profile. The saved record includes the question, article title and URL, arguments, source links, and quotes. You can delete a saved debate from My Debates.

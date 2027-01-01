@@ -78,14 +78,20 @@ export function Ask(
 
     const current = chat.state;
     const last = current.turns.at(-1);
-    if (last?.answer && askQuestionKey(last.question) === askQuestionKey(q) && last.selected === selected) return;
+    if (last?.answer && askQuestionKey(last.question) === askQuestionKey(q) && last.selected === selected) {
+      void send({ type: 'performanceView', feature: 'ask', model: current.model, level: null, reused: true }).catch(() => {});
+      return;
+    }
     // The same words can mean something different in the middle of a conversation.
     if (!current.turns.length) {
       lookingUp.current = true;
       try {
         const saved = await send({ type: 'findAskChat', url: page.url, question: q, selected }).catch(() => null);
         if (chat.state.id !== current.id) return;
-        if (saved && await chat.open(saved.id, current.id)) return;
+        if (saved && await chat.open(saved.id, current.id)) {
+          void send({ type: 'performanceView', feature: 'ask', model: chat.state.model, level: null, reused: true }).catch(() => {});
+          return;
+        }
       } finally {
         lookingUp.current = false;
       }

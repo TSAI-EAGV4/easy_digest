@@ -2,6 +2,7 @@
 // Every request is one HTTP POST with a JSON-RPC message and a token; there is no session.
 
 import type { AnalyticsPreference, AnalyticsRequest } from '../shared/messages';
+import type { PerformancePreference, PerformanceRow } from '../shared/performance';
 import type { Result } from '../shared/types';
 import { fail } from './llm/harness';
 import type { ToolSpec } from './llm/types';
@@ -170,6 +171,25 @@ export async function hostedAnalyticsPreference(
   const status: AnalyticsPreference = { enabled: data.enabled, available: data.available };
   if (typeof data.consentRequired === 'boolean') status.consentRequired = data.consentRequired;
   return { ok: true, data: status };
+}
+
+export async function hostedPerformancePreference(
+  connection: HostedConnection,
+  enabled?: boolean,
+): Promise<Result<PerformancePreference>> {
+  const name = enabled === undefined ? 'performance_status' : 'set_performance';
+  const unavailable = 'Couldn’t reach performance settings. Try again.';
+  const result = await callTool(connection, name, enabled === undefined ? {} : { enabled }, CONTROL_MS, unavailable, HOSTED_SIGN_IN);
+  if (!result.ok || !result.data || typeof result.data !== 'object' || !('enabled' in result.data)
+    || typeof result.data.enabled !== 'boolean') return fail('server', unavailable);
+  const consentRequired = 'consentRequired' in result.data && result.data.consentRequired === true;
+  return { ok: true, data: { enabled: result.data.enabled, available: true, consentRequired } };
+}
+
+export async function recordHostedPerformance(connection: HostedConnection, batch_id: string, rows: PerformanceRow[]) {
+  const result = await callTool(connection, 'record_performance', { batch_id, rows }, CONTROL_MS, HOSTED_UNAVAILABLE, HOSTED_SIGN_IN);
+  return result.ok && !!result.data && typeof result.data === 'object'
+    && 'recorded' in result.data && result.data.recorded === true;
 }
 
 async function callTool(

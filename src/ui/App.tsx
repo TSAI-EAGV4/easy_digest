@@ -299,7 +299,11 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     if (p.wordCount === 0 || (p.wordCount < MIN_WORDS && !allowShort)) {
       const saved = !force && await send({ type: 'findSavedDigest', url: p.url }).catch(() => null);
       if (id !== runId.current) return;
-      if (saved) return showDigest({ ...saved, cached: true });
+      if (saved) {
+        showDigest({ ...saved, cached: true });
+        void send({ type: 'performanceView', feature: 'digest', model: saved.model, level: 0, reused: true }).catch(() => {});
+        return;
+      }
       return setStatus(p.wordCount === 0 ? 'empty' : 'short');
     }
 
@@ -492,15 +496,27 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     flashTimer.current = window.setTimeout(() => setFlash(null), 650);
   }
 
+  function recordZoomView(level: Level, pointId?: string) {
+    if (!data || status !== 'ready' || view !== 'digest' || digestHistory) return;
+    const reused = level === 0 || (level === 2
+      ? pointId ? !!deepFor(deep, level, pointId) : data.digest.points.every(({ id }) => deepFor(deep, level, id))
+      : !!savedDigestLevel(data.digest, level));
+    void send({ type: 'performanceView', feature: 'digest', model: data.model, level, reused }).catch(() => {});
+  }
+
   function setGlobal(l: number) {
     const next = clampLevel(l, MIN_LEVEL, MAX_LEVEL) as Level;
     if (l !== next && next === global) return;
+    if (next !== global || Object.keys(pointLevels).length) recordZoomView(next);
     setGlobalLevel(next);
     setPointLevels({});
     pulse('article');
   }
 
   function zoomPoint(id: string, dir: 1 | -1) {
+    const current = effectiveLevel(id, global, pointLevels);
+    const targetLevel = clampLevel(current + dir, POINT_MIN_LEVEL, MAX_LEVEL) as Level;
+    if (targetLevel !== current) recordZoomView(targetLevel, id);
     setPointLevels((prev) => {
       const cur = prev[id] ?? global;
       const next = clampLevel(cur + dir, POINT_MIN_LEVEL, MAX_LEVEL) as Level;
@@ -514,6 +530,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   }
 
   function resetPoint(id: string) {
+    if (pointLevels[id] !== undefined) recordZoomView(global, id);
     setPointLevels((prev) => {
       const copy = { ...prev };
       delete copy[id];

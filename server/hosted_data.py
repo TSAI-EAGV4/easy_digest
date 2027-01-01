@@ -9,6 +9,7 @@ from typing import Literal
 from google.cloud import firestore
 
 from analytics import MeasurementProtocol, client_id, new_client_id
+from performance import COUNTERS, PerformanceRow
 from web import ResearchLimit
 
 ResearchKind = Literal["search", "read"]
@@ -20,6 +21,8 @@ USAGE_FIELDS = (*FEATURE_FIELDS.values(), *RESEARCH_FIELDS.values())
 USAGE_RETENTION_DAYS = 90
 # Bound optional telemetry per account without affecting feature use or research quotas.
 DAILY_FEATURE_COUNT_MAX = 1_000
+DAILY_PERFORMANCE_BATCH_MAX = 96
+PERFORMANCE_OPT_IN = "performance_metrics_enabled"
 # US dollar mills, reserved conservatively before each Exa request.
 # Auto Search with up to 10 results is $7/1000, and one Contents page is $1/1000.
 EXA_COST = {"search": 7, "read": 1}
@@ -72,6 +75,7 @@ class FirestoreServices:
         self.db = db
         self.users = db.collection("easy_digest_users")
         self.budget = db.collection("easy_digest_research").document("app_budget")
+        self.performance = db.collection("easy_digest_performance")
         self.analytics = analytics or MeasurementProtocol()
 
     def _reviewer_model_record(self, uid: str) -> firestore.DocumentReference:
@@ -155,6 +159,55 @@ class FirestoreServices:
         recorded, identifier = await asyncio.to_thread(record, self.db.transaction())
         await self.analytics.send(identifier, kind)
         return recorded
+
+    async def performance_status(self, uid: str) -> dict:
+        account = await asyncio.to_thread(_read, self.users.document(_account_id(uid)))
+        return {"enabled": account.get(PERFORMANCE_OPT_IN) is True, "consentRequired": PERFORMANCE_OPT_IN not in account}
+
+    async def set_performance(self, uid: str, enabled: bool) -> dict:
+        user = self.users.document(_account_id(uid))
+
+        @firestore.transactional
+        def set_preference(transaction):
+            account = _read(user, transaction)
+            if account.get(PERFORMANCE_OPT_IN) is not enabled:
+                transaction.set(user, {
+                    "plan": account.get("plan", "free"),
+                    PERFORMANCE_OPT_IN: enabled,
+                }, merge=True)
+
+        await asyncio.to_thread(set_preference, self.db.transaction())
+        return {"enabled": enabled}
+
+    async def record_performance(self, uid: str, batch_id: str, rows: list[PerformanceRow]) -> bool:
+        user = self.users.document(_account_id(uid))
+        receipts = user.collection("performance_batches").document("recent")
+        today = _utc_now().date()
+        day = today.isoformat()
+        yesterday = (today - timedelta(days=1)).isoformat()
+        totals = {
+            row.dimension: {name: firestore.Increment(getattr(row, name)) for name in COUNTERS}
+            for row in rows
+        }
+
+        @firestore.transactional
+        def record(transaction):
+            account = _read(user, transaction)
+            if account.get(PERFORMANCE_OPT_IN) is not True:
+                return False
+            recent = _read(receipts, transaction)
+            current = recent.get(day, [])
+            previous = recent.get(yesterday, [])
+            if batch_id in current or batch_id in previous:
+                return True
+            if len(current) >= DAILY_PERFORMANCE_BATCH_MAX:
+                return False
+            # Keep only bounded receipt IDs. Yesterday's IDs cover a retry across UTC midnight.
+            transaction.set(receipts, {day: [*current, batch_id], **({yesterday: previous} if previous else {})})
+            transaction.set(self.performance.document(day), {"totals": totals}, merge=True)
+            return True
+
+        return await asyncio.to_thread(record, self.db.transaction())
 
     async def reserve(self, uid: str, kind: ResearchKind, *, email: str | None = None) -> None:
         user = self.users.document(_account_id(uid))

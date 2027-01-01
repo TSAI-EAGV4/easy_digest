@@ -15,7 +15,8 @@ import {
   type ResponseMap,
 } from '../shared/messages';
 import type { DebateDetail } from '../shared/debateView';
-import type { Settings } from '../shared/types';
+import { isKnownModel, type Settings } from '../shared/types';
+import { validPerformanceLevel, type PerformanceRequest, type PerformanceView } from '../shared/performance';
 import { isAccountRequest, type AccountRequest } from '../shared/account';
 import { isModelKeyRequest, type ModelKeyRequest } from '../shared/modelKeys';
 import { canUseAccountFeatures, handleAccount, hostedTokenProvider, isVerifiedResearchAccount, sessionAccountId } from './account';
@@ -28,6 +29,7 @@ import { fail, missingKey, stats } from './llm/harness';
 import { localDebateLibrary } from './debateLibrary';
 import { hostedAnalyticsPreference, researchClient, type NoServer, type ResearchClient } from './mcp';
 import { cachedResearch } from './research';
+import { clearPerformanceSession, handlePerformancePreference, modelPerformance, performanceReporter } from './performance';
 import { handleModelKey } from './modelKeySettings';
 import { reviewerAccess } from './reviewer';
 import { envKeyFor, getSettings, modelAccessFor, saveSettings } from './settings';
@@ -101,12 +103,14 @@ async function notifyPanels(message: ContentMessage) {
 
 async function closeSignedOutPanels() {
   frameGrants.clear();
+  await clearPerformanceSession().catch(() => {});
   await notifyPanels({ type: 'signedOut' });
 }
 
 // ---------- Digest stream (port) ----------
 
 async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boolean) {
+  const performance = performanceReporter().catch(() => undefined);
   const report = await usageReporter();
   const { page, force } = msg;
   const settings = await getSettings();
@@ -119,7 +123,10 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
         type: 'core',
         data: { ...savedDigestData(key, entry), cached: true },
       });
-      if (shown) report?.('digest');
+      if (shown) {
+        report?.('digest');
+        void performance.then((record) => record?.('digest', entry.model, 0, { views: 1, reuses: 1 }));
+      }
       return;
     }
   }
@@ -136,7 +143,10 @@ async function streamDigest(msg: DigestPortIn, post: (m: DigestPortOut) => boole
     post({ type: 'error', error: core.error });
     return;
   }
-  if (post({ type: 'core', data: core.data })) report?.('digest');
+  if (post({ type: 'core', data: core.data })) {
+    report?.('digest');
+    void performance.then((record) => record?.('digest', core.data.model, 0, { views: 1, reuses: Number(core.data.cached) }));
+  }
 }
 
 // ---------- The agent (port) ----------
@@ -161,6 +171,7 @@ function answerOnPort(port: chrome.runtime.Port) {
         post({ type: 'error', error: signInRequired().error });
         return;
       }
+      const performance = performanceReporter(account).catch(() => undefined);
       const report = await usageReporter();
       const settings = await getSettings();
       const access = await modelAccessFor(settings, msg.model);
@@ -191,6 +202,9 @@ function answerOnPort(port: chrome.runtime.Port) {
         debateContext,
         webResearch: research.client,
         signal: stopped.signal,
+        onModelUsage: (usage) => {
+          void performance.then((record) => record?.(msg.kind, msg.model, null, modelPerformance(usage)));
+        },
         ...(question && {
           saveComparison: async (comparison: unknown) => {
             if (await sessionAccountId() !== account) return signInRequired();
@@ -209,7 +223,10 @@ function answerOnPort(port: chrome.runtime.Port) {
         (step) => post({ type: 'step', step }),
       );
       post(r.ok ? { type: 'answer', ...r.data } : { type: 'error', error: r.error });
-      if (r.ok && !stopped.signal.aborted) report?.(msg.kind);
+      if (r.ok && !stopped.signal.aborted) {
+        report?.(msg.kind);
+        void performance.then((record) => record?.(msg.kind, msg.model, null, { views: 1 }));
+      }
     } catch (e) {
       post({ type: 'error', error: { code: 'unknown', message: String((e as Error)?.message ?? e) } });
     }
@@ -243,7 +260,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' | 'setupFrameGrant' | 'setupFrameClaim' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | PerformanceRequest | PerformanceView | { type: 'debateData' | 'debateFrameGrant' | 'setupFrameGrant' | 'setupFrameClaim' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
@@ -378,6 +395,10 @@ async function handleAnalytics(request: AnalyticsRequest): Promise<ResponseMap['
   return token ? hostedAnalyticsPreference({ url: hostedUrl, token }, request) : signInRequired();
 }
 
+function isPerformanceRequest(request: Request): request is PerformanceRequest {
+  return request.type === 'performanceStatus' || request.type === 'setPerformance';
+}
+
 function isAnalyticsRequest(request: Request): request is AnalyticsRequest {
   return request.type === 'analyticsStatus' || request.type === 'setAnalytics';
 }
@@ -411,11 +432,20 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
       .then(sendResponse, () => sendResponse(denied()));
     return true;
   }
-  if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg)) {
+  if (msg.type === 'performanceView') {
+    if (sender.id === chrome.runtime.id && sender.frameId === 0 && sender.tab?.id != null
+      && typeof msg.reused === 'boolean' && isKnownModel(msg.model) && validPerformanceLevel(msg.feature, msg.level)) {
+      void performanceReporter().then((record) => record?.(msg.feature, msg.model, msg.level, { views: 1, reuses: Number(msg.reused) })).catch(() => {});
+    }
+    sendResponse({ ok: true });
+    return;
+  }
+  if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg) || isPerformanceRequest(msg)) {
     const result = isSettingsPage(sender).then(async (allowed) => {
       if (!allowed) return fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.');
       if (isModelKeyRequest(msg)) return handleModelKey(msg);
       if (isAnalyticsRequest(msg)) return handleAnalytics(msg);
+      if (isPerformanceRequest(msg)) return handlePerformancePreference(msg);
       const response = await handleAccount(msg, sender.tab?.id);
       if (msg.type === 'accountSignOut' && response.ok) await closeSignedOutPanels().catch(() => {});
       return response;

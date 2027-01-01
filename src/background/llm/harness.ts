@@ -63,8 +63,21 @@ const START_MS = 25_000;
  * One request to whichever provider serves the model, with a timeout. A request that gets no reply
  * at all is sent once more: it is usually a connection that died while the browser was idle.
  */
-export async function sendTurn(req: Omit<TurnRequest, 'signal' | 'onStart'>, timeoutMs = TIMEOUT_MS): Promise<TurnResult> {
-  return (await attempt(req, timeoutMs, START_MS)) ?? (await attempt(req, timeoutMs, timeoutMs))!;
+export async function sendTurn(
+  req: Omit<TurnRequest, 'signal' | 'onStart'>,
+  timeoutMs = TIMEOUT_MS,
+  onUsage?: (usage: Usage | undefined) => void,
+): Promise<TurnResult> {
+  const run = async (startMs: number) => {
+    const result = await attempt(req, timeoutMs, startMs);
+    try {
+      onUsage?.(result?.kind === 'done' ? result.usage : undefined);
+    } catch {
+      // Reporting cannot change the result of a model call.
+    }
+    return result;
+  };
+  return (await run(START_MS)) ?? (await run(timeoutMs))!;
 }
 
 /** Null if the reply had not started after `startMs` (and there was time left). */
@@ -119,6 +132,7 @@ export function relaxOptions(opt: Options, message: string): boolean {
 
 /** Filled in by callStructured when passed: what happened, for the baseline benchmark. */
 export interface CallReport {
+  /** Model request attempts, including a retry after a silent connection. */
   requests: number;
   /** The first reply parsed and fitted the schema. */
   firstValid: boolean;
@@ -167,17 +181,20 @@ export async function callStructured<T>(call: StructuredCall): Promise<Result<T>
   let repaired = false;
   let validated = 0;
 
-  // Up to 5 attempts: one repair for a reply that fails validation, a retry for a
+  const report = call.report;
+  // Up to 5 turns: one repair for a reply that fails validation, a retry for a
   // cut-off reply, and fallbacks for models that reject an option.
   for (let i = 0; i < 5; i++) {
-    if (call.report) call.report.requests++;
     const r = await sendTurn(
       { apiKey: call.apiKey, reviewer: call.reviewer, model: call.model, system: call.system, messages, opt, format: { name: call.schemaName, schema: call.schema }, onText: call.onText, trace: call.trace },
       call.timeoutMs,
+      report && ((usage) => {
+        report.requests++;
+        if (usage) addUsage(report.usage, usage);
+      }),
     );
     switch (r.kind) {
       case 'done': {
-        if (call.report) addUsage(call.report.usage, r.usage);
         // Validate every reply against the schema we asked for (plus any extra checks).
         const { data, errors } = parseAndValidate<T>(r.message.text, call.schema as Schema);
         const all = data !== undefined && call.check ? call.check(data) : errors;

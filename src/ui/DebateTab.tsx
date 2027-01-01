@@ -91,7 +91,7 @@ export function DebateTab(props: ChatProps) {
       if (!latest.ok || chat.state.id !== chatId || chat.running) return;
       const existing = latest.data.find((d) => here(d) && plain(d.question) === plain(question));
       setDraft('');
-      if (existing) await open(existing);
+      if (existing) await openMatched(existing, chatId);
       else chat.ask(debatePrompt(question, count), '', page, props.links(), question);
     } finally {
       starting.current = false;
@@ -104,14 +104,23 @@ export function DebateTab(props: ChatProps) {
     chat.ask(question, '', page, props.links());
   }
 
+  async function openMatched(debate: DebateRef, expectedChat = chat.state.id) {
+    if (await open(debate, expectedChat)) {
+      void send({ type: 'performanceView', feature: 'debate', model: chat.state.model, level: null, reused: true }).catch(() => {});
+    }
+  }
+
   /** Opens a saved debate with the chat that made it, if that is still kept. */
-  async function open(d: DebateRef) {
+  async function open(d: DebateRef, expectedChat?: string) {
     const going = chat.others.find((c) => c.debate?.id === d.id && c.debate.question === d.question);
-    if (going) return void chat.open(going.id);
+    if (going) return chat.open(going.id, expectedChat);
     const chats = await send({ type: 'listChats', kind: 'debate' }).catch(() => []);
     // Ids start again in another library file, so the question must match too.
     const made = chats.find((c) => c.debate?.id === d.id && c.debate.question === d.question);
-    if (!made || !(await chat.open(made.id))) chat.openDebate({ id: d.id, question: d.question, page_title: d.page_title, page_url: d.page_url });
+    if (made && await chat.open(made.id, expectedChat)) return true;
+    if (expectedChat && chat.state.id !== expectedChat) return false;
+    chat.openDebate({ id: d.id, question: d.question, page_title: d.page_title, page_url: d.page_url });
+    return true;
   }
 
   /** A link inside the debate screen. */
@@ -227,7 +236,7 @@ export function DebateTab(props: ChatProps) {
                   const going = chat.others.find((c) => plain(questionIn(c.turns[0].question)) === plain(t.question));
                   return (
                     <li key={t.question}>
-                      <button data-testid="topic" disabled={!ready} onClick={() => (going ? chat.open(going.id) : before ? open(before) : start(t.question))}>
+                      <button data-testid="topic" disabled={!ready} onClick={() => (going ? chat.open(going.id) : before ? openMatched(before) : start(t.question))}>
                         <b>{t.question}</b>
                         <span>
                           This page says <em class={`is-${t.side}`}>{SIDES[t.side]}</em>. {t.why}
@@ -256,7 +265,7 @@ export function DebateTab(props: ChatProps) {
                     meta={`${here(d) ? 'This page' : `${d.page_title}, ${site(d.page_url)}`} · ${d.sources.length} source${d.sources.length === 1 ? '' : 's'} · ${day(d.updated)}`}
                     testId="saved-debate"
                     deleteTestId="delete-saved-debate"
-                    onOpen={() => open(d)}
+                    onOpen={() => void open(d)}
                     onDelete={() => deleteSaved(d.id)}
                   />
                 ))}
