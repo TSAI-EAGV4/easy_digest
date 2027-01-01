@@ -120,7 +120,12 @@ export interface PageLink {
 export type Effort = 'low' | 'medium' | 'high';
 
 /** auto = match the page's own light/dark look. */
-export type ThemeChoice = 'auto' | 'light' | 'dark';
+export type PageTheme = 'light' | 'dark';
+export type ThemeChoice = 'auto' | PageTheme;
+
+export function resolveTheme(choice: ThemeChoice, pageTheme: PageTheme): PageTheme {
+  return choice === 'auto' ? pageTheme : choice;
+}
 
 export interface Settings {
   model: string;

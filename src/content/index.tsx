@@ -214,6 +214,9 @@ function onMessage(msg: ContentMessage, _sender: unknown, sendResponse: (r: unkn
     }
     chats.clear();
     sendResponse({ ok: true });
+  } else if (msg.type === 'getPageTheme') {
+    // Use the reader's own theme sample while it is open.
+    sendResponse(hostEl ? host.pageTheme : null);
   } else if (msg.type === 'ping') {
     sendResponse({ ok: true });
   }

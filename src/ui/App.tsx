@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   isReviewerModelError,
+  resolveTheme,
   MAX_LEVEL,
   MIN_LEVEL,
   POINT_MIN_LEVEL,
@@ -14,6 +15,7 @@ import {
   type SavedDigestData,
   type Level,
   type PageInput,
+  type PageTheme,
   type PageLink,
   type ThemeChoice,
 } from '../shared/types';
@@ -53,7 +55,7 @@ export interface PageHost {
   squeezePage(px: number): void;
   copy(text: string): Promise<boolean>;
   /** The page's own look, measured when the overlay opened. */
-  pageTheme: 'light' | 'dark';
+  pageTheme: PageTheme;
   /** Panel width the user dragged to, in px; 0 = default. */
   panelWidth: number;
   savePanelWidth(w: number): void;
@@ -100,10 +102,6 @@ export interface AppProps {
   registerAsk?: (fn: (text: string) => void) => void;
   initialHistory?: HistoryTab;
   registerHistory?: (fn: (tab: HistoryTab) => void) => void;
-}
-
-export function resolveTheme(choice: ThemeChoice, pageTheme: 'light' | 'dark'): 'light' | 'dark' {
-  return choice === 'auto' ? pageTheme : choice;
 }
 
 export function App({ api, host, chats, hostEl, onClose, registerClose, initialSelection = '', registerAsk, initialHistory, registerHistory }: AppProps) {

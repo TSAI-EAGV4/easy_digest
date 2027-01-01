@@ -7,14 +7,35 @@ import { Account } from '../ui/Account';
 import { Mark } from '../ui/icons';
 import { PrivacyPolicyLink, Settings } from '../ui/Settings';
 import { send } from '../shared/messages';
-import type { ThemeChoice } from '../shared/types';
+import { resolveTheme, type PageTheme, type ThemeChoice } from '../shared/types';
 
-// "Match page" has no page here, so it follows the system setting.
-function applyTheme(choice: ThemeChoice) {
-  const dark = choice === 'dark' || (choice === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.body.classList.toggle('is-dark', dark);
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let themeChoice: ThemeChoice = 'auto';
+let pageTheme: PageTheme | null = null;
+let themeRequest = 0;
+
+function applyTheme(choice = themeChoice) {
+  themeChoice = choice;
+  const automatic = pageTheme ?? (systemDark.matches ? 'dark' : 'light');
+  document.body.classList.toggle('is-dark', resolveTheme(choice, automatic) === 'dark');
 }
-send({ type: 'getSettings' }).then((v) => applyTheme(v.settings.theme ?? 'auto'));
+
+async function refreshPageTheme() {
+  const request = ++themeRequest;
+  const context = await send({ type: 'settingsPageTheme' }).catch(() => undefined);
+  if (request !== themeRequest) return false;
+  pageTheme = context?.pageTheme ?? null;
+  applyTheme();
+  return context?.sidePanel ?? false;
+}
+
+void send({ type: 'getSettings' }).then((view) => applyTheme(view.settings.theme)).catch(() => applyTheme());
+void refreshPageTheme().then((sidePanel) => {
+  if (!sidePanel) return;
+  chrome.tabs.onActivated.addListener(() => void refreshPageTheme());
+  window.addEventListener('focus', () => void refreshPageTheme());
+});
+systemDark.addEventListener('change', () => applyTheme());
 
 const style = document.createElement('style');
 style.textContent =

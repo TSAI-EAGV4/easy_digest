@@ -22,6 +22,7 @@ import type {
   SavedDigestData,
   PageInput,
   PageLink,
+  PageTheme,
   Result,
   SavedDebate,
   Settings,
@@ -55,6 +56,7 @@ export type Request =
   | { type: 'levels'; page: PageInput; digest: Digest }
   | { type: 'deepen'; page: PageInput; digest: Digest; level: DeepLevel; ids: string[] }
   | { type: 'getSettings' }
+  | { type: 'settingsPageTheme' }
   | { type: 'saveSettings'; settings: Settings }
   | { type: 'clearCache' }
   | { type: 'listSavedDigests' }
@@ -110,6 +112,7 @@ export interface ResponseMap extends AccountResponses, KeyResponses {
   levels: Result<Digest>;
   deepen: Result<DeepResult>;
   getSettings: SettingsView;
+  settingsPageTheme: { sidePanel: boolean; pageTheme: PageTheme | null };
   saveSettings: { ok: true };
   clearCache: { ok: true; removed: number };
   listSavedDigests: SavedDigest[];
@@ -163,8 +166,8 @@ export type AskPortOut =
   | { type: 'answer'; answer: AskAnswer; history: Msg[]; usage: Usage; debate?: DebateRef }
   | { type: 'error'; error: AppError };
 
-/** Message sent from the background worker to the page. */
-export type ContentMessage = { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'openHistory'; tab: HistoryTab } | { type: 'askChatDeleted'; id: string } | { type: 'debateDeleted'; id: string } | { type: 'ask'; selected: string };
+/** Message sent from an extension context to the content script. */
+export type ContentMessage = { type: 'getPageTheme' } | { type: 'toggle' } | { type: 'ping' } | { type: 'signedOut' } | { type: 'openHistory'; tab: HistoryTab } | { type: 'askChatDeleted'; id: string } | { type: 'debateDeleted'; id: string } | { type: 'ask'; selected: string };
 
 /** Async, so that a lost connection to the extension is always a rejection: Chrome itself throws at once. */
 export async function send<T extends Request>(msg: T): Promise<ResponseMap[T['type']]> {
