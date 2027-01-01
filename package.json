@@ -1,6 +1,6 @@
 {
   "name": "easydigest",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "EasyDigest — a Chrome extension that turns any web page into a calm, zoomable digest.",
   "type": "module",
