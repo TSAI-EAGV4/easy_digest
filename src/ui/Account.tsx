@@ -23,10 +23,12 @@ function ResearchAllowance({ label, used, limit }: { label: string; used: number
   );
 }
 
-export function Account({ onFinish, onReviewerEnabled, onBack }: {
+export function Account({ onFinish, onReviewerEnabled, onBack, onSignedIn, signInFor }: {
   onFinish?: () => void;
   onReviewerEnabled?: () => void;
   onBack?: () => void;
+  onSignedIn?: () => void;
+  signInFor?: string;
 }) {
   const [account, setAccount] = useState<AccountStatus | null>(null);
   const [mode, setMode] = useState<Mode>('signIn');
@@ -68,13 +70,14 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
     }
   }
 
-  const runAccountAction = (action: () => Promise<AccountResponse>, confirmation = '') => run(action, (data) => {
+  const runAccountAction = (action: () => Promise<AccountResponse>, confirmation = '', afterSignIn?: () => void) => run(action, (data) => {
     setAccount(data);
     if (data.user) {
       setMode('signIn');
       if (data.user.email) setEmail(data.user.email);
     }
     setPassword('');
+    if (data.user) afterSignIn?.();
   }, confirmation);
 
   function selectMode(next: Mode) {
@@ -141,7 +144,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
 
   return (
     <section class="ed-settings ed-account" aria-labelledby="ed-account-title" aria-busy={busy}>
-      <h2 id="ed-account-title">EasyDigest account</h2>
+      <h2 id="ed-account-title">{signInFor ? `Sign in to use ${signInFor}` : 'EasyDigest account'}</h2>
       {account?.configured && !user && (
         <p class="ed-settings-sub">Sign in or create an account to use Ask and Debate. Digest works without an account.</p>
       )}
@@ -154,7 +157,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
         <>
           {account.googleAvailable && (
             <div class="ed-field">
-              <button class="ed-btn" disabled={busy} onClick={() => runAccountAction(() => send({ type: 'accountGoogle' }))}>
+              <button class="ed-btn" disabled={busy} onClick={() => runAccountAction(() => send({ type: 'accountGoogle' }), '', onSignedIn)}>
                 Sign in with Google
               </button>
             </div>
@@ -170,6 +173,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
             void runAccountAction(
               () => send({ type: 'accountEmail', mode, email: email.trim(), password }),
               mode === 'create' ? 'Account created.' : '',
+              onSignedIn,
             );
           }}>
             <div class="ed-field">
@@ -224,6 +228,7 @@ export function Account({ onFinish, onReviewerEnabled, onBack }: {
               </>
             )}
             <button class="ed-btn" disabled={busy} onClick={() => runAccountAction(() => send({ type: 'accountSignOut' }))}>Sign out</button>
+            {signInFor && <button class="ed-btn is-primary" disabled={busy} onClick={onSignedIn}>Continue to {signInFor}</button>}
           </div>
         </>
       )}

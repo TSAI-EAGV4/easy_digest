@@ -64,8 +64,9 @@ test('chat survives closing (even mid-answer), reloading, and its tab; past chat
 
   // They can be deleted in the settings.
   await other.getByTestId('settings-btn').click();
-  await other.getByTestId('clear-chats').click();
-  await expect(other.getByTestId('settings')).toContainText('Deleted 1 past chat');
+  const settings = other.frameLocator('[data-testid="setup-frame"]');
+  await settings.getByTestId('clear-chats').click();
+  await expect(settings.getByTestId('settings')).toContainText('Deleted 1 past chat');
   await other.getByTestId('tab-ask').click();
   await other.getByTestId('ask-previous').click();
   await expect(other.getByText('No previous chats yet.')).toBeVisible();

@@ -50,6 +50,8 @@ export type Request =
   | { type: 'enableReviewerAccess' }
   | { type: 'debateFrameGrant' }
   | { type: 'debateData'; id: string | null; grant: string }
+  | { type: 'setupFrameGrant' }
+  | { type: 'setupFrameClaim'; grant: string }
   | { type: 'researchUsage' }
   | { type: 'accountFeatures' }
   | { type: 'digestModelReady' }
@@ -103,6 +105,8 @@ type KeyResponses = Record<ModelKeyRequest['type'], Result<ModelKeyStatus>>;
 export interface ResponseMap extends AccountResponses, KeyResponses {
   debateFrameGrant: Result<{ grant: string }>;
   debateData: Result<DebateViewData>;
+  setupFrameGrant: { grant: string | null };
+  setupFrameClaim: { allowed: boolean };
   researchUsage: Result<ResearchUsage>;
   reviewerAccess: Result<ReviewerAccess>;
   enableReviewerAccess: Result<ReviewerAccess>;

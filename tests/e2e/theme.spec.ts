@@ -22,9 +22,11 @@ test('overlay follows the page theme, and the theme setting overrides it', async
 
   // Choosing Dark previews at once, and stays after saving.
   await page.getByTestId('settings-btn').click();
-  await page.getByTestId('theme-dark').click();
+  const embedded = page.frameLocator('[data-testid="setup-frame"]');
+  await embedded.getByTestId('theme-dark').click();
   await expect(ov).toHaveAttribute('data-theme', 'dark');
-  await page.getByTestId('save-settings').click();
+  await embedded.getByTestId('save-settings').click();
+  await expect(page.getByTestId('setup-frame')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await toggle(sw, page);
   await expect(ov).toHaveAttribute('data-theme', 'dark');

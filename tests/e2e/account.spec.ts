@@ -3,47 +3,9 @@ import { FIXTURES, launch, overlay, toggle } from './helpers';
 
 test.skip(!process.env.EASYDIGEST_AUTH_EMULATOR_URL, 'Requires the Firebase Auth emulator and an emulator build.');
 
-test('Digest works after model setup and Ask and Debate unlock after sign-in', async () => {
+test('model setup and sign-in return to the requesting reader tab', async () => {
   const { context, sw } = await launch();
   try {
-    const findWelcome = () => context.pages().find((p) => p.url().includes('/options.html?welcome'));
-    await expect.poll(() => !!findWelcome()).toBe(true);
-    const welcome = findWelcome()!;
-    await expect(welcome.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
-    await expect(welcome.getByTestId('model-select')).toHaveValue('gpt-6-luna');
-    await expect(welcome.getByTestId('save-settings')).toBeDisabled();
-    await welcome.getByTestId('key-input').fill('only-a-local-test-value');
-    await welcome.getByTestId('save-settings').click();
-    await expect(welcome.getByRole('heading', { name: 'EasyDigest account' })).toBeVisible();
-    await welcome.getByRole('button', { name: 'Continue without signing in' }).click();
-    await expect(welcome.getByTestId('effort-medium')).toHaveAttribute('aria-pressed', 'true');
-    await expect(welcome.getByTestId('remove-model-key')).toBeVisible();
-    await welcome.close();
-
-    const page = await context.newPage();
-    await page.goto(`${FIXTURES}/short.html`);
-    expect(await toggle(sw, page)).toBe('sent');
-    await expect(overlay(page)).toHaveAttribute('data-status', 'short');
-    for (const tab of ['ask', 'debate']) {
-      await page.getByTestId(`tab-${tab}`).click();
-      await expect(page.getByText('Sign in to use Ask and Debate')).toBeVisible();
-      await expect(page.getByTestId('ask-input')).toHaveCount(0);
-    }
-
-    const options = await context.newPage();
-    await options.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
-    const access = await options.evaluate(() => chrome.runtime.sendMessage({ type: 'accountFeatures' }));
-    expect(access).toEqual({ allowed: false });
-    await options.getByRole('button', { name: 'New account' }).click();
-    await options.getByLabel('Email', { exact: true }).fill(`welcome-${crypto.randomUUID()}@example.test`);
-    await options.getByLabel('Password', { exact: true }).fill('A-local-emulator-password-2026');
-    await options.getByRole('button', { name: 'Create account' }).click();
-    await expect(options.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await page.bringToFront();
-    await page.getByTestId('tab-digest').click();
-    await page.getByTestId('tab-ask').click();
-    const ask = page.getByTestId('ask');
-    await expect(ask.getByTestId('ask-effort-label')).toHaveText('Medium');
     await sw.evaluate(() => {
       const original = globalThis.fetch.bind(globalThis);
       globalThis.fetch = async (input, init) => {
@@ -51,9 +13,28 @@ test('Digest works after model setup and Ask and Debate unlock after sign-in', a
         if (new Headers(init?.headers).get('authorization') !== 'Bearer only-a-local-test-value') {
           return new Response(null, { status: 401 });
         }
+        const format = JSON.parse(String(init?.body)).text?.format;
+        if (format?.name === 'easydigest_core') {
+          const digest = {
+            title: 'Sourdough',
+            overview: 'The overview returns to the original article.',
+            conclusion: 'Give fermentation enough time.',
+            points: Array.from({ length: format.schema.properties.points.minItems }, (_, i) => ({
+              heading: `Fermentation point ${i + 1}`,
+              summary: 'A starter needs time.',
+              source_quote: 'A sourdough starter is a stable community of wild yeasts and lactic acid bacteria.',
+            })),
+          };
+          const event = {
+            type: 'response.completed',
+            response: { output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(digest) }] }] },
+          };
+          return new Response(`data: ${JSON.stringify(event)}\n\n`);
+        }
+        if (format?.name) return new Response(null, { status: 400 });
         const answer = {
           title: 'Answer from the page',
-          sections: [{ heading: 'Summary', body: 'The test page is short.' }],
+          sections: [{ heading: 'Summary', body: 'The test page is about sourdough.' }],
           sources: [],
           from_page: true,
           follow_ups: ['What is the main idea?', 'How does it conclude?', 'Can you explain the example?'],
@@ -68,27 +49,68 @@ test('Digest works after model setup and Ask and Debate unlock after sign-in', a
         return new Response(`data: ${JSON.stringify(event)}\n\n`);
       };
     });
+
+    const page = await context.newPage();
+    const articleUrl = `${FIXTURES}/article.html`;
+    await page.goto(articleUrl);
+    const tabCount = context.pages().length;
+    expect(await toggle(sw, page)).toBe('sent');
+    const setup = page.getByTestId('setup-frame').contentFrame();
+    await expect(page.getByRole('tab', { name: 'Digest' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('setup-frame')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Set up EasyDigest' }).click();
+    await expect(setup.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Digest', selected: true })).toHaveCount(0);
+    await expect(setup.getByTestId('model-select')).toHaveValue('gpt-6-luna');
+    const save = setup.getByRole('button', { name: 'Save and return to Digest' });
+    await expect(save).toBeDisabled();
+    await setup.getByTestId('key-input').fill('only-a-local-test-value');
+    await save.click();
+    await expect(page.getByTestId('overview')).toHaveText('The overview returns to the original article.');
+    await expect(page.getByTestId('setup-frame')).toHaveCount(0);
+    await expect(page).toHaveURL(articleUrl);
+    expect(context.pages()).toHaveLength(tabCount);
+    expect(context.pages().some((p) => p.url().includes('/options.html?welcome'))).toBe(false);
+
+    async function createAccountFor(tab: 'Ask' | 'Debate') {
+      const button = page.getByTestId(`tab-${tab.toLowerCase()}`);
+      await button.click();
+      await expect(page.getByTestId('setup-frame')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(setup.getByRole('heading', { name: `Sign in to use ${tab}` })).toBeVisible();
+      await expect(setup.getByTestId('key-input')).toHaveCount(0);
+      await setup.getByRole('button', { name: 'New account' }).click();
+      await setup.getByLabel('Email', { exact: true }).fill(`embedded-${crypto.randomUUID()}@example.test`);
+      await setup.getByLabel('Password', { exact: true }).fill('A-local-emulator-password-2026');
+      await setup.getByRole('button', { name: 'Create account' }).click();
+      await expect(page.getByTestId('setup-frame')).toHaveCount(0);
+      await expect(button).toHaveAttribute('aria-selected', 'true');
+    }
+
+    await createAccountFor('Ask');
+    const ask = page.getByTestId('ask');
+    await expect(ask.getByTestId('ask-effort-label')).toHaveText('Medium');
     await ask.getByTestId('ask-input').fill('What does the page say?');
     await ask.getByTestId('ask-send').click();
     await expect(ask.getByTestId('ask-answer')).toContainText('Answer from the page');
     await page.getByTestId('tab-debate').click();
     await expect(page.getByTestId('tab-debate')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('debate')).toBeVisible();
+    expect(context.pages()).toHaveLength(tabCount);
 
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
     const askHistory = () => options.evaluate(() => chrome.runtime.sendMessage({ type: 'listChats', kind: 'ask' }));
     await expect.poll(async () => (await askHistory()).length).toBe(1);
     await options.getByRole('button', { name: 'Sign out' }).click();
     await expect(options.getByRole('button', { name: 'Sign in with email' })).toBeVisible();
     await expect(overlay(page)).toHaveCount(0);
+    await page.goto(`${FIXTURES}/short.html`);
     expect(await toggle(sw, page)).toBe('sent');
     await expect(overlay(page)).toHaveAttribute('data-status', 'short');
 
-    const secondEmail = `second-${crypto.randomUUID()}@example.test`;
-    await options.getByRole('button', { name: 'New account' }).click();
-    await options.getByLabel('Email', { exact: true }).fill(secondEmail);
-    await options.getByLabel('Password', { exact: true }).fill('A-local-emulator-password-2026');
-    await options.getByRole('button', { name: 'Create account' }).click();
-    await expect(options.getByText(secondEmail, { exact: true })).toBeVisible();
+    await createAccountFor('Debate');
+    await expect(page.getByTestId('debate')).toBeVisible();
     expect(await askHistory()).toEqual([]);
   } finally {
     await context.close();

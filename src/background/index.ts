@@ -39,6 +39,7 @@ import { cachedResearch } from './research';
 import { handleModelKey } from './modelKeySettings';
 import { reviewerAccess } from './reviewer';
 import { envKeyFor, getSettings, modelAccessFor, saveSettings } from './settings';
+import { claimSetupFrame, forgetSetupFrame, grantSetupFrame, isAuthorizedSetupFrame } from './setupFrame';
 import { toggleOverlay } from './toggle';
 import { runTopics } from './topics';
 import { usageReporter } from './usage';
@@ -46,17 +47,14 @@ import { usageReporter } from './usage';
 chrome.action.onClicked.addListener((tab) => {
   void toggleOverlay(tab).catch(() => {});
 });
-chrome.runtime.onInstalled.addListener(({ reason }) => {
-  createMenu();
-  if (reason === 'install' && __FIREBASE_WEB_CONFIG__) {
-    chrome.windows.create({ url: chrome.runtime.getURL('options.html?welcome=1'), type: 'popup', width: 660, height: 720 })
-      .catch(() => {});
-  }
-});
+chrome.runtime.onInstalled.addListener(createMenu);
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   void onMenuClick(info, tab).catch(() => {});
 });
-chrome.tabs.onRemoved.addListener(forgetTab);
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void forgetTab(tabId);
+  void forgetSetupFrame(tabId).catch(() => {});
+});
 const signInRequired = () => fail('sign_in', 'Sign in to your EasyDigest account to continue.');
 const hostedUrl = typeof __HOSTED_MCP_URL__ === 'string' ? __HOSTED_MCP_URL__ : '';
 const frameGrants = new Map<string, { tabId: number; until: number; account: string | undefined }>();
@@ -276,7 +274,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // ---------- One-shot messages ----------
 
-async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
+async function handle(msg: Exclude<Request, AccountRequest | ModelKeyRequest | AnalyticsRequest | { type: 'debateData' | 'debateFrameGrant' | 'setupFrameGrant' | 'setupFrameClaim' } | { type: 'reviewerAccess' | 'enableReviewerAccess' }>, tab?: chrome.tabs.Tab): Promise<ResponseMap[Request['type']]> {
   switch (msg.type) {
     case 'accountFeatures':
       return { allowed: await canUseAccountFeatures() };
@@ -423,36 +421,44 @@ function isAnalyticsRequest(request: Request): request is AnalyticsRequest {
   return request.type === 'analyticsStatus' || request.type === 'setAnalytics';
 }
 
-function isSettingsPage(sender: chrome.runtime.MessageSender): boolean {
+async function isSettingsPage(sender: chrome.runtime.MessageSender): Promise<boolean> {
   const url = sender.url?.split(/[?#]/, 1)[0];
   return sender.id === chrome.runtime.id && (
     url === chrome.runtime.getURL('options.html') || url === chrome.runtime.getURL('side-panel.html')
+    || await isAuthorizedSetupFrame(sender)
   );
 }
 
 chrome.runtime.onMessage.addListener((msg: Request, sender, sendResponse) => {
+  if (msg.type === 'setupFrameGrant') {
+    grantSetupFrame(sender).then((grant) => sendResponse({ grant }), () => sendResponse({ grant: null }));
+    return true;
+  }
+  if (msg.type === 'setupFrameClaim') {
+    claimSetupFrame(msg.grant, sender).then((allowed) => sendResponse({ allowed }), () => sendResponse({ allowed: false }));
+    return true;
+  }
   if (msg.type === 'debateFrameGrant' || msg.type === 'debateData') {
     const result = msg.type === 'debateFrameGrant' ? grantDebateFrame(sender) : loadDebateData(msg, sender);
     result.then(sendResponse, () => sendResponse(grantFailure()));
     return true;
   }
   if (msg.type === 'reviewerAccess' || msg.type === 'enableReviewerAccess') {
-    if (!isSettingsPage(sender)) {
-      sendResponse(fail('unknown', 'Open EasyDigest Settings to check reviewer access.'));
-      return;
-    }
-    reviewerAccess(msg.type === 'enableReviewerAccess').then(sendResponse);
+    const denied = () => fail('unknown', 'Open EasyDigest Settings to check reviewer access.');
+    isSettingsPage(sender)
+      .then((allowed) => allowed ? reviewerAccess(msg.type === 'enableReviewerAccess') : denied())
+      .then(sendResponse, () => sendResponse(denied()));
     return true;
   }
   if (isAccountRequest(msg) || isModelKeyRequest(msg) || isAnalyticsRequest(msg)) {
-    if (!isSettingsPage(sender)) {
-      sendResponse(fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.'));
-      return;
-    }
-    const result = isAccountRequest(msg) ? handleAccount(msg, sender.tab?.id).then(async (response) => {
+    const result = isSettingsPage(sender).then(async (allowed) => {
+      if (!allowed) return fail('unknown', 'Open the EasyDigest settings page to manage your account, model keys, or analytics preference.');
+      if (isModelKeyRequest(msg)) return handleModelKey(msg);
+      if (isAnalyticsRequest(msg)) return handleAnalytics(msg);
+      const response = await handleAccount(msg, sender.tab?.id);
       if (msg.type === 'accountSignOut' && response.ok) await closeSignedOutPanels().catch(() => {});
       return response;
-    }) : isModelKeyRequest(msg) ? handleModelKey(msg) : handleAnalytics(msg);
+    });
     result.then(sendResponse, () => sendResponse(fail('unknown', 'Could not update EasyDigest Settings. Try again.')));
     return true;
   }

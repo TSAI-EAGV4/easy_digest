@@ -189,9 +189,9 @@ test('streamed digest, zoom levels, per-point zoom, deepen, jump to source, cach
   const place = await body.evaluate((e) => ((e.scrollTop = 150), e.scrollTop));
   expect(place).toBeGreaterThan(0);
   await page.getByTestId('settings-btn').click();
-  await expect(page.getByTestId('save-settings')).toBeVisible();
+  await expect(page.frameLocator('[data-testid="setup-frame"]').getByTestId('save-settings')).toBeVisible();
   expect(await body.evaluate((e) => e.scrollTop)).toBe(0);
-  await page.getByTestId('settings-btn').click();
+  await page.getByTestId('settings-done').click();
   await expect(page.getByTestId('article')).toBeVisible();
   expect(await body.evaluate((e) => e.scrollTop)).toBe(place);
 

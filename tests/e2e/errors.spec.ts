@@ -5,6 +5,12 @@ import { activeBadge, apiCalls, FIXTURES, launch, overlay, toggle } from './help
 
 test('invalid key shows "rejected" with a settings button, then recovers', async () => {
   const { context, sw } = await launch();
+  await sw.evaluate(() => {
+    const original = globalThis.fetch.bind(globalThis);
+    globalThis.fetch = (input, init) => String(input) === 'https://api.openai.com/v1/responses'
+      ? Promise.resolve(new Response(null, { status: 401 }))
+      : original(input, init);
+  });
   const options = await context.newPage();
   await options.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
   await options.getByTestId('key-input').fill('sk-invalid-easydigest-test-key');
@@ -17,14 +23,15 @@ test('invalid key shows "rejected" with a settings button, then recovers', async
   await expect(ov).toHaveAttribute('data-status', 'error', { timeout: 60_000 });
   await expect(page.getByTestId('notice')).toContainText('rejected');
   await page.getByTestId('open-settings').click();
-  await expect(page.getByTestId('settings')).toBeVisible();
+  const setup = page.frameLocator('[data-testid="setup-frame"]');
+  await expect(setup.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
   await expect(page.getByTestId('key-input')).toHaveCount(0);
   await options.getByTestId('remove-model-key').click();
   await expect(options.getByText('OpenAI API key removed.')).toBeVisible();
   await context.close();
 });
 
-test('an open Digest resumes when a key is saved in the side panel', async () => {
+test('first-use model setup returns to the open Digest', async () => {
   const { context, sw } = await launch();
   try {
     const key = 'local-test-key-for-digest-recovery';
@@ -61,12 +68,18 @@ test('an open Digest resumes when a key is saved in the side panel', async () =>
     await expect(page.getByTestId('notice')).toContainText('Add your API key');
     expect(await apiCalls(sw)).toBe(0);
 
-    const settings = await context.newPage();
-    await settings.goto(new URL('side-panel.html', sw.url()).href);
+    await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Set up EasyDigest' }).click();
+    await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'false');
+    const settings = page.frameLocator('[data-testid="setup-frame"]');
+    await expect(settings.getByRole('heading', { name: 'Set up your model' })).toBeVisible();
+    const save = settings.getByRole('button', { name: 'Save and return to Digest' });
+    await expect(save).toBeDisabled();
     await settings.getByTestId('key-input').fill(key);
-    await page.bringToFront();
-    await settings.getByRole('button', { name: 'Save key', exact: true }).evaluate((button) => (button as HTMLButtonElement).click());
-    await expect(settings.getByText('OpenAI API key saved.')).toBeVisible();
+    await save.click();
+    await expect(page.getByTestId('setup-frame')).toHaveCount(0);
+    await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
 
     await expect(page.getByTestId('overview')).toHaveText('The open reading panel picked up the saved key.');
     await expect(page).toHaveURL(`${FIXTURES}/article.html`);
@@ -140,35 +153,42 @@ test('settings: the two models, effort and save', async () => {
   await context.close();
 });
 
-test('settings: opens account and model settings beside the current page', async () => {
+test('one Settings tab contains account and model controls and returns to Digest', async () => {
   const { context, sw } = await launch();
   try {
+    await sw.evaluate(() => chrome.storage.local.set({ panelWidth: 360 }));
     const page = await context.newPage();
     await page.goto(`${FIXTURES}/short.html`);
     await toggle(sw, page);
-    await page.getByTestId('settings-btn').click();
-    await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', PRIVACY_POLICY_URL);
-
-    const { tabId, tabCount, panelPath } = await sw.evaluate(async () => {
-      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tablist = page.getByRole('tablist', { name: 'View' });
+    for (const label of ['Digest', 'Ask', 'Debate', 'Settings']) {
+      const item = tablist.getByRole('tab', { name: label, exact: true });
+      await expect(item).toBeVisible();
+      await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();
+    }
+    const openPanel = await sw.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
-      const panel = await chrome.sidePanel.getOptions({ tabId: tab.id });
-      // Headless Chromium cannot show the browser's panel chrome. Record the API call.
-      const panelCalls: chrome.sidePanel.OpenOptions[] = [];
-      Object.assign(globalThis, { panelCalls });
-      chrome.sidePanel.open = async (options) => { panelCalls.push(options); };
-      return { tabId: tab.id, tabCount: tabs.length, panelPath: panel.path };
+      Object.assign(globalThis, { nativePanelOpened: false });
+      chrome.sidePanel.open = async () => { Object.assign(globalThis, { nativePanelOpened: true }); };
+      return tabs.length;
     });
-
-    await page.getByTestId('open-extension-settings').click();
-    await expect.poll(() => sw.evaluate(() => (globalThis as any).panelCalls)).toEqual([{ tabId }]);
-    expect(panelPath).toBe('side-panel.html');
-    expect(await sw.evaluate(async () => (await chrome.tabs.query({})).length)).toBe(tabCount);
-    const [activeTabId] = await sw.evaluate(async () => {
-      return (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).map((tab) => tab.id);
-    });
-    expect(activeTabId).toBe(tabId);
-    await expect(page.getByTestId('settings')).toBeVisible();
+    const tab = page.getByRole('tab', { name: 'Settings' });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+    const settings = page.frameLocator('[data-testid="setup-frame"]');
+    await expect(settings.getByRole('heading', { name: 'EasyDigest account' })).toBeVisible();
+    await expect(settings.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', PRIVACY_POLICY_URL);
+    await expect(settings.getByTestId('fast-first-view')).toHaveCount(1);
+    await expect(settings.getByTestId('priority')).toHaveCount(1);
+    await expect(page.getByTestId('fast-first-view')).toHaveCount(0);
+    await settings.getByRole('button', { name: 'Save and return to Digest' }).click();
+    await expect(tab).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByTestId('tab-digest')).toHaveAttribute('aria-selected', 'true');
+    expect(await sw.evaluate(async () => ({
+      tabCount: (await chrome.tabs.query({})).length,
+      nativePanelOpened: (globalThis as any).nativePanelOpened,
+    }))).toEqual({ tabCount: openPanel, nativePanelOpened: false });
     await expect(page).toHaveURL(`${FIXTURES}/short.html`);
   } finally {
     await context.close();

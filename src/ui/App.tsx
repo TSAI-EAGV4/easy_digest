@@ -35,10 +35,11 @@ import { Ask, type Incoming } from './Ask';
 import type { PageChats } from './chat';
 import type { ChatProps } from './ChatView';
 import { DebateTab } from './DebateTab';
-import { IconAlert, IconBack, IconClose, IconCopy, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
+import { IconAlert, IconAsk, IconBack, IconClose, IconCopy, IconDebate, IconDigest, IconGear, IconLeaf, IconRefresh, IconZoom, Mark } from './icons';
 import { Point } from './Point';
 import { canScroll } from './scroll';
-import { Settings } from './Settings';
+import { SetupFrame } from './SetupFrame';
+import type { SetupMode } from '../shared/setup';
 import { SavedDigests } from './SavedDigests';
 import { levelLabel, ZoomControl } from './Zoom';
 
@@ -127,19 +128,23 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const savedLoad = useRef(0);
   const [tab, setTab] = useState<'digest' | ChatKind>(openOn);
   /** Settings cover the open tab; closing them brings it back as it was. */
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [setup, setSetup] = useState<SetupMode | null>(null);
+  const settingsOpen = setup !== null;
   const view = settingsOpen ? 'settings' : tab;
+  const setupSequence = useRef(0);
   const digestScroll = useRef(0);
   const setView = (next: 'digest' | ChatKind) => {
+    setupSequence.current++;
     setTab(next);
-    setSettingsOpen(false);
+    setSetup(null);
   };
-  const toggleSettings = () => {
+  const openSetup = (mode: SetupMode | null) => {
+    setupSequence.current++;
     // The settings use the digest's scroll box, so its place is kept here.
     if (view === 'digest') digestScroll.current = bodyRef.current?.scrollTop ?? 0;
     setThemePreview(null);
     setPopover(null);
-    setSettingsOpen(!settingsOpen);
+    setSetup(mode);
   };
   const [askState, setAskState] = useState(chats.ask.state);
   const [debateState, setDebateState] = useState(chats.debate.state);
@@ -178,6 +183,24 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const flashTimer = useRef<number>(0);
 
   const theme = resolveTheme(themePreview ?? themeChoice, host.pageTheme);
+
+  async function finishSetup() {
+    const sequence = setupSequence.current;
+    if (setup === 'sign-in') {
+      const account = await send({ type: 'accountFeatures' }).catch(() => null);
+      if (sequence !== setupSequence.current || !account?.allowed) return;
+      setAccountFeatures('allowed');
+    } else {
+      const updated = await send({ type: 'getSettings' }).catch(() => null);
+      if (sequence !== setupSequence.current) return;
+      if (updated?.settings) {
+        setThemeChoice(updated.settings.theme);
+        chats.ask.setDefaultModel(updated.settings.askModel);
+        chats.debate.setDefaultModel(updated.settings.askModel);
+      }
+    }
+    openSetup(null);
+  }
 
   // ---------- Loading the digest ----------
 
@@ -341,7 +364,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
     const check = async () => {
       const started = ++generation;
       const result = await send({ type: 'accountFeatures' }).catch(() => null);
-      if (started === generation) setAccountFeatures(!result ? 'error' : result.allowed ? 'allowed' : 'signIn');
+      if (started !== generation) return;
+      setAccountFeatures(!result ? 'error' : result.allowed ? 'allowed' : 'signIn');
     };
     void check();
     window.addEventListener('focus', check);
@@ -349,7 +373,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
       generation++;
       window.removeEventListener('focus', check);
     };
-  }, [inChat]);
+  }, [inChat, view]);
 
   useLayoutEffect(() => {
     if (tab === 'digest' && bodyRef.current) bodyRef.current.scrollTop = settingsOpen ? 0 : digestScroll.current;
@@ -367,9 +391,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
       if (document.hidden) return;
       const id = runId.current;
       const access = await send({ type: 'digestModelReady' }).catch(() => null);
-      if (!disposed && !document.hidden && id === runId.current && access?.ready) {
-        void run(false, (page?.wordCount ?? MIN_WORDS) < MIN_WORDS);
-      }
+      if (disposed || document.hidden || id !== runId.current) return;
+      if (access?.ready) void run(false, (page?.wordCount ?? MIN_WORDS) < MIN_WORDS);
     };
     const onMessage = (message: ContentMessage) => {
       if (message.type === 'modelSettingsSaved') void resume();
@@ -786,6 +809,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
   const zoomedCount = Object.keys(pointLevels).length;
   const shown = data?.digest ?? partial;
   const title = view === 'digest' && digestHistory ? savedDigest?.item.title || 'Previous Digests' : shown?.title || page?.title || document.title || 'This page';
+  const tabLabel = tab === 'digest' ? 'Digest' : tab === 'ask' ? 'Ask' : 'Debate';
+  const setupTitle = setup === 'model' ? 'EasyDigest setup' : setup === 'sign-in' ? `Sign in to use ${tabLabel}` : 'Settings';
   const kbd = host.isMac ? '⌘' : 'Ctrl';
   const ready = status === 'ready' && view === 'digest' && !digestHistory && !!data;
   const targetIndex =
@@ -799,6 +824,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
       class={`ed ed-root${theme === 'dark' ? ' is-dark' : ''}${peek ? ' is-peek' : ''}${closing ? ' is-closing' : ''}${resizing ? ' is-resizing' : ''}`}
       data-testid="overlay"
       data-status={status}
+      data-view={view}
       data-level={global}
       data-theme={theme}
     >
@@ -838,57 +864,58 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
             <div class="ed-tabs" role="tablist" aria-label="View">
               <button
                 role="tab"
+                class="ed-feature-tab"
                 data-testid="tab-digest"
-                aria-selected={tab === 'digest'}
+                aria-selected={view === 'digest'}
                 onClick={() => {
                   setThemePreview(null);
                   setView('digest');
                 }}
               >
-                Digest
+                <IconDigest /> Digest
               </button>
-              {([['ask', 'Ask'], ['debate', 'Debate']] as const).map(([kind, name]) => (
+              {([['ask', 'Ask', IconAsk], ['debate', 'Debate', IconDebate]] as const).map(([kind, name, Icon]) => (
                 <button
                   key={kind}
                   role="tab"
+                  class="ed-feature-tab"
                   data-testid={`tab-${kind}`}
-                  aria-selected={tab === kind}
+                  aria-selected={view === kind}
                   onClick={() => {
                     setThemePreview(null);
                     setPopover(null);
                     setView(kind);
                   }}
                 >
-                  {name}
+                  <Icon /> {name}
                 </button>
               ))}
+              <button role="tab" class="ed-feature-tab" data-testid="settings-btn" aria-selected={settingsOpen}
+                onClick={() => openSetup('settings')}>
+                <IconGear /> Settings
+              </button>
             </div>
             <span class="ed-spacer" />
-            {tab === 'digest' && !digestHistory && (
+            {view === 'digest' && !digestHistory && (
               <>
                 <span class={`ed-zoom-label${flash === 'article' ? ' is-flash' : ''}`}>Whole article</span>
                 <ZoomControl level={global} onChange={setGlobal} disabled={!ready} />
               </>
             )}
             <span class="ed-sep" />
-            <button
-              class="ed-icon-btn"
-              data-testid="settings-btn"
-              aria-label="Settings"
-              title="Settings"
-              aria-pressed={view === 'settings'}
-              onClick={toggleSettings}
-            >
-              <IconGear />
-            </button>
             <button class="ed-icon-btn" data-testid="close" aria-label="Close" title="Close (Esc)" onClick={close}>
               <IconClose />
             </button>
           </div>
-          <h1 class="ed-title" title={title}>
-            {title}
-          </h1>
-          <div class="ed-meta" hidden={tab !== 'digest' || digestHistory}>
+          {setup ? (
+            <div class="ed-setup-heading">
+              <h1 class="ed-title">{setupTitle}</h1>
+              <button class="ed-btn is-small" data-testid="settings-done" onClick={() => openSetup(null)}>
+                Back to {tabLabel}
+              </button>
+            </div>
+          ) : <h1 class="ed-title" title={title}>{title}</h1>}
+          <div class="ed-meta" hidden={settingsOpen || tab !== 'digest' || digestHistory}>
             {page?.siteName && <span>{page.siteName}</span>}
             {page?.source && !page.source.problem && (
               <>
@@ -929,7 +956,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           </div>
         )}
         <div
-          class="ed-body"
+          class={setup ? 'ed-body is-setup' : 'ed-body'}
           ref={bodyRef}
           data-testid="body"
           onPointerMove={ready ? onPointerMove : undefined}
@@ -938,17 +965,9 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
           onScroll={popover ? () => setPopover(null) : undefined}
           hidden={inChat}
         >
-          {view === 'settings' ? (
-            <div class="ed-content">
-              <Settings
-                onDone={toggleSettings}
-                onThemePreview={setThemePreview}
-                onSaved={(s) => {
-                  setThemeChoice(s.theme);
-                  setThemePreview(null);
-                }}
-              />
-            </div>
+          {setup ? (
+            <SetupFrame key={`${setup}:${tab}`} mode={setup} returnTo={tab} pageTheme={host.pageTheme}
+              onDone={() => void finishSetup()} onCancel={() => openSetup(null)} onTheme={setThemePreview} />
           ) : digestHistory ? (
             <div class="ed-content">
               {savedDigest ? (
@@ -968,7 +987,8 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
             </div>
           ) : status === 'error' && error ? (
             <div class="ed-content">
-              <ErrorNotice error={error} onRetry={() => run(false)} onSettings={toggleSettings} />
+              <ErrorNotice error={error} onRetry={() => run(false)}
+                onSettings={() => openSetup(error.code === 'sign_in' ? 'sign-in' : 'model')} />
             </div>
           ) : status === 'short' ? (
             <div class="ed-content">
@@ -1085,7 +1105,7 @@ export function App({ api, host, chats, hostEl, onClose, registerClose, initialS
               title={accountFeatures === 'signIn' ? 'Sign in to use Ask and Debate' : accountFeatures === 'error' ? 'Couldn’t check sign-in' : 'Checking sign-in…'}
               text="Use Google or email and password. Digest remains available without an account."
               actions={accountFeatures !== 'checking' && (
-                <button class="ed-btn is-primary" onClick={() => void send({ type: 'openAccountSettings' })}>Open account settings</button>
+                <button class="ed-btn is-primary" onClick={() => openSetup('sign-in')}>Sign in</button>
               )}
             />
           </div>
@@ -1392,8 +1412,8 @@ function ErrorNotice({ error, onRetry, onSettings }: { error: AppError; onRetry:
       actions={
         <>
           {needsSettings && (
-            <button class="ed-btn is-primary" data-testid="open-settings" onClick={error.code === 'sign_in' ? () => void send({ type: 'openAccountSettings' }) : onSettings}>
-              Open settings
+            <button class="ed-btn is-primary" data-testid="open-settings" onClick={onSettings}>
+              {error.code === 'sign_in' ? 'Sign in' : error.code === 'no_key' ? 'Set up EasyDigest' : 'Open settings'}
             </button>
           )}
           {canRetry && (

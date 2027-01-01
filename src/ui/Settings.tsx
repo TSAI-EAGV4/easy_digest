@@ -27,9 +27,9 @@ export function PrivacyPolicyLink() {
 }
 
 export function Settings(props: {
-  onDone?: () => void;
   onConfigured?: () => void;
   onSignIn?: () => void;
+  embedded?: { saveLabel: string; requireKey?: boolean };
   /** Called when the theme choice changes, before saving, for a live preview. */
   onThemePreview?: (t: ThemeChoice) => void;
   onSaved?: (s: SettingsT) => void;
@@ -43,16 +43,16 @@ export function Settings(props: {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [keyAction, setKeyAction] = useState(false);
-  const extensionPage = !props.onDone;
   const onboarding = !!props.onConfigured;
+  const keySetup = onboarding || !!props.embedded?.requireKey;
 
   useEffect(() => {
-    const credentials = extensionPage ? send({ type: 'modelKeyStatus' }) : Promise.resolve(null);
+    const credentials = send({ type: 'modelKeyStatus' });
     Promise.all([send({ type: 'getSettings' }), credentials]).then(([view, keys]) => {
       setSettings({ ...DEFAULT_SETTINGS, ...view.settings });
       setEnvironmentModel(view.hasEnvKey ? view.settings.model : null);
-      if (keys?.ok) setStoredKeys(keys.data);
-      else if (keys) setError(keys.error.message);
+      if (keys.ok) setStoredKeys(keys.data);
+      else setError(keys.error.message);
     }).catch(() => setError(LOST));
   }, []);
 
@@ -96,7 +96,7 @@ export function Settings(props: {
   };
 
   const save = (forKey = false) => run(async () => {
-    if (extensionPage && key.trim()) {
+    if (key.trim()) {
       if (!acceptKeyResponse(await send({ type: 'modelKeySave', model: settings.model, key: key.trim() }))) return;
       setKey('');
     }
@@ -106,7 +106,7 @@ export function Settings(props: {
     setStatus(forKey ? `${provider} API key saved.` : 'Saved');
     props.onSaved?.(next);
     props.onConfigured?.();
-  }, forKey || onboarding);
+  }, forKey || keySetup);
 
   const testKey = () => run(async () => {
     const typedKey = key.trim();
@@ -120,11 +120,6 @@ export function Settings(props: {
       setStatus(`${provider} API key removed.`);
     }
   }, true);
-
-  const openAccountSettings = () => run(async () => {
-    const result = await send({ type: 'openAccountSettings' });
-    if (result.ok !== true) throw new Error('Extension settings could not be opened');
-  });
 
   const clear = () => run(async () => {
     const r = await send({ type: 'clearCache' });
@@ -147,76 +142,74 @@ export function Settings(props: {
 
   return (
     <div class="ed-settings ed-anim" data-testid="settings">
-      <h2>{onboarding ? 'Set up your model' : 'Settings'}</h2>
-      {!extensionPage && <p class="ed-field"><PrivacyPolicyLink /></p>}
+      <h2>{keySetup ? 'Set up your model' : props.embedded ? 'Model and reading preferences' : 'Settings'}</h2>
       {onboarding && (
         <p class="ed-settings-sub">
           Choose a model and save its API key. Digest works without an account. Sign in to EasyDigest to use Ask and Debate.
           Your chosen model provider receives page content and questions and bills you for API usage.
         </p>
       )}
+      {props.embedded?.requireKey && (
+        <p class="ed-settings-sub">Choose a model and save its API key. Your provider receives the content needed for model requests and bills you for usage.</p>
+      )}
 
-      {extensionPage ? <>
-        <div class="ed-field">
-          <label for="ed-model">Model</label>
-          <select
-            id="ed-model"
-            class="ed-select"
-            data-testid="model-select"
-            value={settings.model}
-            disabled={busy}
-            onChange={(e) => {
-              setKey('');
-              update({ model: e.currentTarget.value });
-            }}
-          >
-            {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-                {m.id === DEFAULT_SETTINGS.model ? '  (default)' : ''}
-              </option>
-            ))}
-          </select>
-          {!onboarding && <p class="ed-field-help">Writes your digests. The Ask tab has its own model switch.</p>}
-        </div>
+      <div class="ed-field">
+        <label for="ed-model">Model</label>
+        <select
+          id="ed-model"
+          class="ed-select"
+          data-testid="model-select"
+          value={settings.model}
+          disabled={busy}
+          onChange={(e) => {
+            setKey('');
+            update({ model: e.currentTarget.value });
+          }}
+        >
+          {MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+              {m.id === DEFAULT_SETTINGS.model ? '  (default)' : ''}
+            </option>
+          ))}
+        </select>
+        {!keySetup && <p class="ed-field-help">Writes your digests. The Ask tab has its own model switch.</p>}
+      </div>
 
-        <div class="ed-field">
-          <label for="ed-key">{provider} API key</label>
-          <input
-            id="ed-key"
-            class="ed-input"
-            type="password"
-            autocomplete="off"
-            data-testid="key-input"
-            placeholder={hasKey ? 'Key saved on this device' : hasEnvKey ? 'Using the key from .env' : 'Paste an API key'}
-            value={key}
-            disabled={busy}
-            onInput={(event) => {
-              setKey(event.currentTarget.value);
-              setStatus('');
-              setError('');
-            }}
-          />
-          <p class="ed-field-help">Your key stays with this Chrome profile and is sent directly to {provider} with model requests. Testing may count toward your usage.</p>
-          <div class="ed-settings-actions ed-key-actions">
-            <button class="ed-btn" data-testid="test-model-key" disabled={busy || (!key.trim() && !hasKey && !hasEnvKey)} onClick={testKey}>
-              Test key
+      <div class="ed-field">
+        <label for="ed-key">{provider} API key</label>
+        <input
+          id="ed-key"
+          class="ed-input"
+          type="password"
+          autocomplete="off"
+          data-testid="key-input"
+          placeholder={hasKey ? 'Key saved on this device' : hasEnvKey ? 'Using the key from .env' : 'Paste an API key'}
+          value={key}
+          disabled={busy}
+          onInput={(event) => {
+            setKey(event.currentTarget.value);
+            setStatus('');
+            setError('');
+          }}
+        />
+        <p class="ed-field-help">Your key stays with this Chrome profile and is sent directly to {provider} with model requests. Testing may count toward your usage.</p>
+        <div class="ed-settings-actions ed-key-actions">
+          <button class="ed-btn" data-testid="test-model-key" disabled={busy || (!key.trim() && !hasKey && !hasEnvKey)} onClick={testKey}>
+            Test key
+          </button>
+          {!keySetup && !props.embedded && (
+            <button class="ed-btn" disabled={busy || !key.trim()} onClick={() => save(true)}>
+              Save key
             </button>
-            {!onboarding && (
-              <button class="ed-btn" disabled={busy || !key.trim()} onClick={() => save(true)}>
-                Save key
-              </button>
-            )}
-            {hasKey && <button class="ed-btn" data-testid="remove-model-key" disabled={busy} onClick={removeKey}>Remove saved key</button>}
-          </div>
-          {keyAction && busy && <p class="ed-field-help" role="status">Working…</p>}
-          {keyAction && feedback}
+          )}
+          {hasKey && <button class="ed-btn" data-testid="remove-model-key" disabled={busy} onClick={removeKey}>Remove saved key</button>}
         </div>
-      </> : <div class="ed-field">
-        <button class="ed-btn" data-testid="open-extension-settings" disabled={busy} onClick={openAccountSettings}>Open account and model settings</button>
-      </div>}
+        {keyAction && busy && <p class="ed-field-help" role="status">Working…</p>}
+        {keyAction && feedback}
+      </div>
 
-      {!onboarding && <>
+      {!keySetup && <>
         <div class="ed-field">
           <label>Reasoning effort</label>
           <div class="ed-segment" role="group" aria-label="Reasoning effort">
@@ -279,18 +272,13 @@ export function Settings(props: {
         <button
           class="ed-btn is-primary"
           data-testid="save-settings"
-          disabled={busy || (onboarding && !key.trim() && !hasKey && !hasEnvKey)}
+          disabled={busy || (keySetup && !key.trim() && !hasKey && !hasEnvKey)}
           onClick={() => save()}
         >
-          {onboarding ? 'Save and continue' : 'Save'}
+          {props.embedded?.saveLabel ?? (onboarding ? 'Save and continue' : 'Save')}
         </button>
         {props.onSignIn && <button class="ed-btn" disabled={busy} onClick={props.onSignIn}>Sign in</button>}
-        {props.onDone && (
-          <button class="ed-btn" data-testid="settings-done" onClick={props.onDone}>
-            Back
-          </button>
-        )}
-        {!onboarding && <>
+        {!keySetup && <>
           <button class="ed-btn" style={{ marginLeft: 'auto' }} data-testid="clear-chats" onClick={clearChats}>
             Delete past chats
           </button>

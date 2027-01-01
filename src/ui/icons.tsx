@@ -16,6 +16,27 @@ export const IconClose = () => (
   </svg>
 );
 
+export const IconDigest = () => (
+  <svg {...base}>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M8.5 8h7m-7 4h7m-7 4h4.5" />
+  </svg>
+);
+
+export const IconAsk = () => (
+  <svg {...base}>
+    <path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.6-.8l-4.9 1.3 1.3-4.9a9 9 0 0 1-.8-3.6 8.5 8.5 0 0 1 16.5-.5z" />
+    <path d="M9.7 9a2.3 2.3 0 1 1 3.5 2c-.7.4-1.2.8-1.2 2m0 3h.01" />
+  </svg>
+);
+
+export const IconDebate = () => (
+  <svg {...base}>
+    <path d="M4 4h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-6l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+    <path d="M21 8a2 2 0 0 1 1 2v5a2 2 0 0 1-2 2h-1v4l-4-4h-4m-5-8h8" />
+  </svg>
+);
+
 export const IconGear = () => (
   <svg {...base}>
     <circle cx="12" cy="12" r="3" />

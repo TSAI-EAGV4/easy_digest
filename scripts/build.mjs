@@ -170,6 +170,7 @@ const entries = [
   // Injected only on PDFs, so other pages don't load pdf.js.
   entry('src/content/pdf-reader.ts', 'pdf-reader.js'),
   entry('src/options/index.tsx', 'options.js'),
+  entry('src/setup/index.tsx', 'setup.js'),
   entry('src/debate/index.tsx', 'debate.js'),
 ];
 
